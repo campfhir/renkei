@@ -34,6 +34,22 @@ export interface VersionRow {
   current: boolean;
 }
 
+/** A comment as the server lists it (lib/chat/artifact-comments.ts). */
+export interface CommentRow {
+  id: string;
+  /** The part it is pinned to; null for the file as a whole. */
+  partId: string | null;
+  anchor: string;
+  body: string;
+  authorName: string | null;
+  mine: boolean;
+  resolved: boolean;
+  createdAt: string;
+}
+
+/** Where a comment on the file as a whole is kept: no part has this id. */
+export const FILE_THREAD = '~file';
+
 export interface EditorState {
   /** `loading` until the first outline answers; `failed` when it will not open. */
   status: 'loading' | 'ready' | 'failed';
@@ -63,6 +79,11 @@ export interface EditorState {
   restoring: boolean;
   /** The sheet chosen in a workbook, which shows one at a time. */
   open: string | null;
+  comments: CommentRow[] | null;
+  /** The part whose comments are open (`FILE_THREAD` for the file's own); null when none is. */
+  thread: string | null;
+  /** A comment being written, by the thread it is for. */
+  commentDrafts: Readonly<Record<string, string>>;
 }
 
 export interface Loaded {
@@ -107,6 +128,13 @@ export type EditorAction =
   | { type: 'versionChosen'; version: number }
   /** The earlier version asked for has been read. */
   | { type: 'versionOpened'; version: number; outline: DocumentOutline }
+  | { type: 'commentsLoaded'; comments: CommentRow[] }
+  | { type: 'threadToggled'; thread: string }
+  | { type: 'commentTyped'; thread: string; text: string }
+  /** The comment went out: its box empties. */
+  | { type: 'commentSent'; thread: string }
+  /** It was refused: the words go back in the box, with why. */
+  | { type: 'commentFailed'; thread: string; text: string; error: string }
   | { type: 'restoreSent' }
   | { type: 'restoreFailed'; error: string };
 
@@ -131,6 +159,9 @@ export function initEditor(filename: string): EditorState {
     viewOutline: null,
     restoring: false,
     open: null,
+    comments: null,
+    thread: null,
+    commentDrafts: {},
   };
 }
 
@@ -246,6 +277,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         outline: action.file.outline,
         versions: state.versions,
         open: state.open,
+        comments: state.comments,
+        thread: state.thread,
+        commentDrafts: state.commentDrafts,
       };
     case 'loadFailed':
       return { ...state, status: 'failed', error: action.error };
@@ -354,6 +388,15 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         ...next,
         drafts,
         open: state.open === null ? null : now(state.open),
+        // A comment follows its part; one whose part is gone is the file's.
+        comments:
+          state.comments?.map((comment) =>
+            comment.partId === null ? comment : { ...comment, partId: now(comment.partId) }
+          ) ?? null,
+        thread:
+          state.thread === null || state.thread === FILE_THREAD
+            ? state.thread
+            : (now(state.thread) ?? FILE_THREAD),
         // The version list is of the file as it was.
         versions: null,
       };
@@ -387,6 +430,29 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return state.viewing === action.version ? { ...state, viewOutline: action.outline } : state;
     case 'partOpened':
       return partOf(state, action.part) ? { ...state, open: action.part } : state;
+    case 'commentsLoaded':
+      return { ...state, comments: action.comments };
+    case 'threadToggled':
+      return { ...state, thread: state.thread === action.thread ? null : action.thread };
+    case 'commentTyped':
+      return {
+        ...state,
+        commentDrafts: { ...state.commentDrafts, [action.thread]: action.text },
+      };
+    case 'commentSent': {
+      const { [action.thread]: _sent, ...commentDrafts } = state.commentDrafts;
+      return { ...state, commentDrafts, notice: null };
+    }
+    case 'commentFailed':
+      return {
+        ...state,
+        // Unless more was typed meanwhile, what was refused is back in the box.
+        commentDrafts: {
+          ...state.commentDrafts,
+          [action.thread]: state.commentDrafts[action.thread] ?? action.text,
+        },
+        notice: action.error,
+      };
     case 'restoreSent':
       return state.viewing !== null && state.canEdit ? { ...state, restoring: true } : state;
     case 'restoreFailed':
@@ -409,4 +475,54 @@ export function canRestore(state: EditorState): boolean {
 export function versionAuthor(row: VersionRow): string {
   const who = row.authorName ?? 'You';
   return row.authorKind === 'model' ? `Assistant, for ${who === 'You' ? 'you' : who}` : who;
+}
+
+/** Comments are made on the file as it is, by anyone who has it open. */
+export function canComment(state: EditorState): boolean {
+  return state.status === 'ready' && state.viewing === null;
+}
+
+/**
+ * A thread's comments, oldest first. The file's own thread also holds
+ * the comments whose part is no longer in the file.
+ */
+export function commentsOn(state: EditorState, thread: string): CommentRow[] {
+  const comments = state.comments ?? [];
+  if (thread !== FILE_THREAD) return comments.filter((comment) => comment.partId === thread);
+  const parts = new Set(state.outline?.parts.map((part) => part.id) ?? []);
+  return comments.filter((comment) => comment.partId === null || !parts.has(comment.partId));
+}
+
+/** How many of a thread's comments are still to be dealt with. */
+export function openComments(state: EditorState, thread: string): number {
+  return commentsOn(state, thread).filter((comment) => !comment.resolved).length;
+}
+
+/** The comment to post from a thread's box, or null while it says nothing. */
+export function commentRequest(
+  state: EditorState,
+  thread: string,
+  anchor: string
+): { partId: string | null; anchor: string; body: string } | null {
+  const body = (state.commentDrafts[thread] ?? '').trim();
+  if (!canComment(state) || body === '') return null;
+  return { partId: thread === FILE_THREAD ? null : thread, anchor, body };
+}
+
+/**
+ * What is put in the chat's message box to hand the open comments to
+ * the assistant, or null when there are none. Each is named by where
+ * its part is now, so "Slide 3" is the third slide of the file as it is.
+ */
+export function askPrompt(state: EditorState, partName: (index: number) => string): string | null {
+  const parts = state.outline?.parts ?? [];
+  const lines: string[] = [];
+  for (const comment of state.comments ?? []) {
+    if (comment.resolved) continue;
+    const index = parts.findIndex((part) => part.id === comment.partId);
+    const where = index === -1 ? 'The file' : partName(index);
+    lines.push(`- ${where}: ${comment.body.replace(/\s+/g, ' ').trim()}`);
+  }
+  if (lines.length === 0) return null;
+  return `Please update ${state.filename} to address these comments, changing nothing else:\n${lines.join('\n')}`;
 }

@@ -548,7 +548,14 @@ function TextPage({
   );
 }
 
-export default function ArtifactInline({ artifact }: { artifact: AttachmentView }) {
+export default function ArtifactInline({
+  artifact,
+  onAsk,
+}: {
+  artifact: AttachmentView;
+  /** Puts a question in the chat's message box, for the editor's "Ask in chat". */
+  onAsk?: (question: string) => void;
+}) {
   const kind = previewKind(artifact);
   const [ref, near] = useNearScreen<HTMLElement>();
   const [editing, setEditing] = useState(false);
@@ -650,6 +657,7 @@ export default function ArtifactInline({ artifact }: { artifact: AttachmentView 
       {editing ? (
         <DocumentEditor
           artifact={artifact}
+          onAsk={onAsk}
           onClose={() => {
             setEditing(false);
             setRevision((count) => count + 1);

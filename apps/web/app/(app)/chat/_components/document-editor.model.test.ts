@@ -1,6 +1,12 @@
 import type { DocumentOutline, OutlinePart } from '@renkei/document-edit/pure';
 import {
+  FILE_THREAD,
   NOTES_FIELD,
+  askPrompt,
+  canComment,
+  commentRequest,
+  commentsOn,
+  openComments,
   canMove,
   canRemove,
   canRestore,
@@ -17,6 +23,7 @@ import {
   supports,
   versionAuthor,
   type EditorAction,
+  type CommentRow,
   type EditorState,
   type VersionRow,
 } from './document-editor.model';
@@ -548,5 +555,112 @@ describe('a workbook', () => {
     ]);
     expect(nextRequest(fold(start, { type: 'renamed', part: '1', name: 'Sales' }))).toBeNull();
     expect(nextRequest(fold(start, { type: 'renamed', part: '1', name: '  ' }))).toBeNull();
+  });
+});
+
+describe('comments', () => {
+  const comment = (id: string, partId: string | null, body: string, over = {}): CommentRow => ({
+    id,
+    partId,
+    anchor: 'Slide',
+    body,
+    authorName: null,
+    mine: true,
+    resolved: false,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    ...over,
+  });
+  const commented = () =>
+    fold(opened(), {
+      type: 'commentsLoaded',
+      comments: [
+        comment('1', 'b', 'Tighten this'),
+        comment('2', 'b', 'Done already', { resolved: true }),
+        comment('3', null, 'Nice deck'),
+        comment('4', 'zz', 'On a slide since removed'),
+      ],
+    });
+
+  it('a part shows its own; the file’s thread also holds those whose part is gone', () => {
+    const state = commented();
+    expect(commentsOn(state, 'b').map((row) => row.id)).toEqual(['1', '2']);
+    expect(openComments(state, 'b')).toBe(1);
+    expect(commentsOn(state, FILE_THREAD).map((row) => row.id)).toEqual(['3', '4']);
+    expect(openComments(state, 'a')).toBe(0);
+  });
+
+  it('a thread opens, closes, and gives way to another', () => {
+    const open = fold(commented(), { type: 'threadToggled', thread: 'b' });
+    expect(open.thread).toBe('b');
+    expect(fold(open, { type: 'threadToggled', thread: 'b' }).thread).toBeNull();
+    expect(fold(open, { type: 'threadToggled', thread: 'a' }).thread).toBe('a');
+  });
+
+  it('a comment is posted once it says something, and its box empties', () => {
+    const start = commented();
+    expect(commentRequest(start, 'b', 'Slide 2')).toBeNull();
+    const blank = fold(start, { type: 'commentTyped', thread: 'b', text: '   ' });
+    expect(commentRequest(blank, 'b', 'Slide 2')).toBeNull();
+    const typed = fold(start, { type: 'commentTyped', thread: 'b', text: ' Fix the date ' });
+    expect(commentRequest(typed, 'b', 'Slide 2')).toEqual({
+      partId: 'b',
+      anchor: 'Slide 2',
+      body: 'Fix the date',
+    });
+    expect(fold(typed, { type: 'commentSent', thread: 'b' }).commentDrafts).toEqual({});
+  });
+
+  it('a comment on the file as a whole names no part', () => {
+    const typed = fold(commented(), { type: 'commentTyped', thread: FILE_THREAD, text: 'Ship it' });
+    expect(commentRequest(typed, FILE_THREAD, 'The file')?.partId).toBeNull();
+  });
+
+  it('a refused comment is back in its box, with why', () => {
+    const state = fold(
+      commented(),
+      { type: 'commentTyped', thread: 'b', text: 'Fix the date' },
+      { type: 'commentSent', thread: 'b' },
+      { type: 'commentFailed', thread: 'b', text: 'Fix the date', error: 'Not saved.' }
+    );
+    expect(state.commentDrafts.b).toBe('Fix the date');
+    expect(state.notice).toBe('Not saved.');
+  });
+
+  it('someone the file is shared with comments, though they change nothing', () => {
+    const reader = fold(opened(three(), false), { type: 'commentTyped', thread: 'a', text: 'Hi' });
+    expect(canComment(reader)).toBe(true);
+    expect(commentRequest(reader, 'a', 'Slide 1')).not.toBeNull();
+  });
+
+  it('nothing is commented on an earlier version', () => {
+    const viewing = fold(
+      commented(),
+      { type: 'versionsLoaded', versions },
+      { type: 'versionChosen', version: 1 },
+      { type: 'commentTyped', thread: 'b', text: 'Hi' }
+    );
+    expect(canComment(viewing)).toBe(false);
+    expect(commentRequest(viewing, 'b', 'Slide 2')).toBeNull();
+  });
+
+  it('comments follow a part an edit renamed, and go to the file when it is removed', () => {
+    const state = fold(
+      commented(),
+      { type: 'threadToggled', thread: 'b' },
+      { type: 'removed', part: 'a' },
+      { type: 'sent' },
+      { type: 'saved', version: 4, outline: deck(slide('b2', 'Body')), moved: { b: 'b2', a: null } }
+    );
+    expect(commentsOn(state, 'b2').map((row) => row.id)).toEqual(['1', '2']);
+    expect(state.thread).toBe('b2');
+  });
+
+  it('the open comments are handed to the chat by where their parts are now', () => {
+    const name = (index: number) => `Slide ${index + 1}`;
+    expect(askPrompt(commented(), name)).toBe(
+      'Please update deck.pptx to address these comments, changing nothing else:\n' +
+        '- Slide 2: Tighten this\n- The file: Nice deck\n- The file: On a slide since removed'
+    );
+    expect(askPrompt(opened(), name)).toBeNull();
   });
 });

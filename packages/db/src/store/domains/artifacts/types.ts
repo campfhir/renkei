@@ -76,6 +76,29 @@ export interface ArtifactVersionRecord {
 }
 
 /** A state to record: where its bytes are, what they are, who made it and when. */
+/** A comment on a file, pinned to one of its parts or to the file as a whole. */
+export interface ArtifactCommentRecord {
+  id: string;
+  artifactId: string;
+  /** The part's id in the file's outline; null for the file as a whole. */
+  partId: string | null;
+  /** What the part was called when the comment was made. */
+  anchor: string;
+  authorSubject: string;
+  /** Sealed under the artifact's key. */
+  body: string;
+  resolvedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface NewArtifactComment {
+  artifactId: string;
+  partId: string | null;
+  anchor: string;
+  authorSubject: string;
+  body: string;
+}
+
 export interface NewArtifactVersion {
   blobKey: string;
   filename: string;
@@ -181,6 +204,27 @@ export interface ArtifactStore {
     artifactIds: string[]
   ): Promise<{ artifactId: string; mode: string; spaceId: string; name: string; kind: string }[]>;
   /** The states a file has been in, newest first; none for a file that never changed. */
+  /** A file's comments, oldest first. */
+  listComments(artifactId: string): Promise<ArtifactCommentRecord[]>;
+  addComment(input: NewArtifactComment): Promise<ArtifactCommentRecord>;
+  /** Settles a comment (`resolvedAt` a time) or opens it again (null); false when the file has none such. */
+  resolveComment(input: {
+    artifactId: string;
+    id: string;
+    resolvedAt: Date | null;
+  }): Promise<boolean>;
+  /** Removes a comment; with `authorSubject`, only that person's own. */
+  deleteComment(input: {
+    artifactId: string;
+    id: string;
+    authorSubject?: string;
+  }): Promise<boolean>;
+  /**
+   * Follows parts an edit renamed: comments on the part `from` are now on
+   * `to`, or on the file as a whole when `to` is null (the part is gone).
+   * All at once, so a swap of two ids lands right.
+   */
+  remapComments(artifactId: string, moved: Readonly<Record<string, string | null>>): Promise<void>;
   listVersions(artifactId: string): Promise<ArtifactVersionRecord[]>;
   getVersion(artifactId: string, version: number): Promise<ArtifactVersionRecord | null>;
   /**

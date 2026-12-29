@@ -10,6 +10,7 @@
  * person's change is never applied to a file they were not looking at.
  */
 
+import { getDataStore } from '@renkei/db';
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import {
@@ -136,6 +137,8 @@ export async function editArtifact(input: {
       ? refused('CONTENT_KEY', 'The file is sealed under a key this session cannot open.')
       : refused('STORE', 'The file could not be saved.');
   }
+  // What is pinned to a part follows it to its new id.
+  await getDataStore().artifacts.remapComments(access.row.id, applied.moved);
   return ok({
     row: replaced.val,
     version: await currentVersionOf(access.row.id),

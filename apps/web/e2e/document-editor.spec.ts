@@ -3,7 +3,8 @@
  * end to end in a browser: the Open under a deck's picture opens the
  * editor with every slide drawn; a title typed and left is saved by the
  * app itself, with no model call, and becomes a new version; a slide
- * moves; an earlier version is looked at and brought back; a Word
+ * moves; an earlier version is looked at and brought back; a comment
+ * is pinned to a slide and handed to the chat's message box; a Word
  * file's paragraph and a workbook's cell take the same path; and at a
  * phone's width the editor is the whole screen and stays inside it.
  *
@@ -205,6 +206,24 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     );
     expect(file.status()).toBe(200);
     expect((await file.body()).subarray(0, 2).toString()).toBe('PK');
+
+    // A comment is pinned to a slide, and the open ones are handed to the chat's message box.
+    await editor.getByRole('button', { name: 'Comments on slide 2' }).click();
+    const thread = editor.getByTestId('document-editor-thread');
+    await thread.getByRole('textbox', { name: 'Comment on slide 2' }).fill('Name the team here');
+    const commented = page.waitForResponse(
+      (response) => response.url().endsWith('/comments') && response.request().method() === 'POST'
+    );
+    await thread.getByRole('button', { name: 'Comment', exact: true }).click();
+    expect((await commented).status()).toBe(200);
+    await expect(thread).toContainText('Name the team here');
+    await shot(page, testInfo, 'document-editor-desktop-comments.png');
+    await editor.getByTestId('document-editor-ask').click();
+    await expect(page.getByRole('textbox', { name: /Message/ })).toHaveValue(
+      /update\.pptx[\s\S]*Slide 2: Name the team here/
+    );
+    await thread.getByRole('button', { name: 'Resolve comment' }).click();
+    await expect(editor.getByTestId('document-editor-ask')).toHaveCount(0);
 
     await editor.getByRole('button', { name: 'Close' }).click();
     await expect(editor).toHaveCount(0);

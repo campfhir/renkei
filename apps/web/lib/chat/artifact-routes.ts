@@ -40,6 +40,14 @@ import {
   transferArtifact,
   type ArtifactActError,
 } from './artifact-library';
+import {
+  MAX_COMMENT_CHARS,
+  addArtifactComment,
+  deleteArtifactComment,
+  listArtifactComments,
+  resolveArtifactComment,
+  type CommentError,
+} from './artifact-comments';
 import { deferDigest } from './artifact-digest';
 import { parseOps } from '@renkei/document-edit';
 import { EDIT_ERROR_STATUS, editArtifact, readArtifactOutline } from './artifact-edit';
@@ -49,6 +57,7 @@ import { queryLibrary } from './artifact-library-query';
 import { createOutboundRedactor } from './outbound-redaction';
 import { parseExpiry } from './grant-input';
 import { resolveSpaceAccess } from './access';
+import { isString } from '@renkei/guards';
 import { chatRequestContext, jsonError, readJsonBody } from './route-support';
 import { notifyArtifactEvent } from './artifact-notifications';
 import { startCopyTransfer } from '@/lib/transfers/transfers';
@@ -304,6 +313,117 @@ export async function listVersionsRoute(
     versions: await listArtifactVersions(session.subject, access.row),
     canRestore: access.role === 'owner',
   });
+}
+
+/** GET: the file's comments, oldest first, for anyone who may open it. */
+export async function listCommentsRoute(
+  request: NextRequest,
+  artifactId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  return NextResponse.json({ comments: await listArtifactComments(session.subject, access) });
+}
+
+/** POST `{ partId, anchor, body }`: anyone who may open the file comments on it. */
+export async function addCommentRoute(request: NextRequest, artifactId: string): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  const body = await readJsonBody(request);
+  if (!isString(body.body) || !isString(body.anchor)) {
+    return jsonError(400, 'invalid', 'Say what the comment is and what it is on.');
+  }
+  if (body.partId !== null && body.partId !== undefined && !isString(body.partId)) {
+    return jsonError(400, 'invalid', 'The part is named by its id.');
+  }
+  const added = await addArtifactComment({
+    access,
+    authorSubject: session.subject,
+    partId: isString(body.partId) ? body.partId : null,
+    anchor: body.anchor,
+    body: body.body,
+  });
+  if (!added.ok) return commentError(added.err.type);
+  logger.info('{actor} commented on {anchor} of "{filename}"', {
+    component: 'chat/artifacts',
+    ...who(session),
+    artifactId,
+    filename: access.row.filename,
+    anchor: body.anchor.trim().slice(0, 200),
+  });
+  return NextResponse.json({
+    id: added.val.id,
+    comments: await listArtifactComments(session.subject, access),
+  });
+}
+
+/** PATCH `{ resolved }`: a comment is settled, or opened again. */
+export async function resolveCommentRoute(
+  request: NextRequest,
+  artifactId: string,
+  commentId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  const body = await readJsonBody(request);
+  if (typeof body.resolved !== 'boolean' || !UUID.test(commentId)) {
+    return jsonError(400, 'invalid', 'Say whether the comment is settled.');
+  }
+  const done = await resolveArtifactComment({
+    access,
+    id: commentId,
+    resolved: body.resolved,
+    now: new Date(),
+  });
+  if (!done.ok) return commentError(done.err.type);
+  return NextResponse.json({ comments: await listArtifactComments(session.subject, access) });
+}
+
+/** DELETE: the author takes a comment back; the file's owner may take back anyone's. */
+export async function deleteCommentRoute(
+  request: NextRequest,
+  artifactId: string,
+  commentId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (!UUID.test(commentId)) return jsonError(404, 'not-found', 'No such comment');
+  const done = await deleteArtifactComment({ access, subject: session.subject, id: commentId });
+  if (!done.ok) return commentError(done.err.type);
+  return NextResponse.json({ comments: await listArtifactComments(session.subject, access) });
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function commentError(error: CommentError): Response {
+  switch (error) {
+    case 'INVALID':
+      return jsonError(
+        400,
+        'invalid',
+        `A comment says something, in at most ${MAX_COMMENT_CHARS} characters.`
+      );
+    case 'CONTENT_KEY':
+      return jsonError(
+        409,
+        'content-key',
+        'The file is sealed under a key this session cannot open.'
+      );
+    case 'NOT_FOUND':
+      return jsonError(404, 'not-found', 'No such comment');
+  }
 }
 
 /** POST: the owner brings an earlier version back; that is a new version. */

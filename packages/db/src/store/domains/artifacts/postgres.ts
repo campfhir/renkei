@@ -4,6 +4,7 @@ import {
   ARTIFACT_COLUMNS,
   artifactFromRow,
   likePattern,
+  commentFromRow,
   versionFromRow,
   versionValues,
 } from './record';
@@ -333,6 +334,62 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         .whereRef('v.blob_key', '!=', 'a.blob_key')
         .executeTakeFirstOrThrow();
       return { count: Number(row.count), bytes: Number(row.bytes) + Number(earlier.bytes) };
+    },
+    async listComments(artifactId) {
+      const rows = await db()
+        .selectFrom('artifact_comments')
+        .selectAll()
+        .where('artifact_id', '=', artifactId)
+        .orderBy('created_at')
+        .orderBy('id')
+        .execute();
+      return rows.map(commentFromRow);
+    },
+    async addComment(input) {
+      const row = await db()
+        .insertInto('artifact_comments')
+        .values({
+          artifact_id: input.artifactId,
+          part_id: input.partId,
+          anchor: input.anchor,
+          author_subject: input.authorSubject,
+          body: input.body,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      return commentFromRow(row);
+    },
+    async resolveComment(input) {
+      const result = await db()
+        .updateTable('artifact_comments')
+        .set({ resolved_at: input.resolvedAt })
+        .where('artifact_id', '=', input.artifactId)
+        .where('id', '=', input.id)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async deleteComment(input) {
+      let query = db()
+        .deleteFrom('artifact_comments')
+        .where('artifact_id', '=', input.artifactId)
+        .where('id', '=', input.id);
+      if (input.authorSubject !== undefined) {
+        query = query.where('author_subject', '=', input.authorSubject);
+      }
+      const result = await query.executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
+    async remapComments(artifactId, moved) {
+      const from = Object.keys(moved);
+      if (from.length === 0) return;
+      // One statement: every row reads its old id, so a swap lands right.
+      const to = from.map((id) => moved[id]);
+      await sql`
+        UPDATE artifact_comments AS c
+        SET part_id = m.new_id
+        FROM unnest(${from}::text[], ${to}::text[]) AS m(old_id, new_id)
+        WHERE c.artifact_id = ${artifactId} AND c.part_id = m.old_id
+      `.execute(db());
     },
     async listVersions(artifactId) {
       const rows = await db()

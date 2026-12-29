@@ -367,6 +367,17 @@ export interface ArtifactReferences {
   space_id: string;
 }
 
+export interface ArtifactComments {
+  anchor: string;
+  artifact_id: string;
+  author_subject: string;
+  body: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  part_id: string | null;
+  resolved_at: Timestamp | null;
+}
+
 export interface ArtifactVersions {
   artifact_id: string;
   author_kind: string;
@@ -2470,6 +2481,7 @@ export interface DB {
   agents: Agents;
   artifact_bulk_jobs: ArtifactBulkJobs;
   artifact_references: ArtifactReferences;
+  artifact_comments: ArtifactComments;
   artifact_versions: ArtifactVersions;
   artifacts: Artifacts;
   audit_events: AuditEvents;

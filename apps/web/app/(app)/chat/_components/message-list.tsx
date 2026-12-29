@@ -866,7 +866,11 @@ function Reply({
       })}
       {segments.length === 0 && streaming ? <Cursor /> : null}
       {inline.map((artifact) => (
-        <ArtifactInline key={artifact.id} artifact={artifact} />
+        <ArtifactInline
+          key={artifact.id}
+          artifact={artifact}
+          onAsk={onAskFromMockup ?? undefined}
+        />
       ))}
       {permission ? <PermissionCard prompt={permission} call={askedCall} /> : null}
       {endNote ? (

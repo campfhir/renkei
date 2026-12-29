@@ -21,6 +21,7 @@ import type { SubagentRunView } from './subagent-runs';
 import type { ConnectorOption } from './tool-surface';
 import type { GrantView, GrantRole, ResourceKind } from './access';
 import type { ArtifactImpact, LibraryItem } from './artifact-library';
+import type { ArtifactCommentView } from './artifact-comments';
 import type { ArtifactVersionView } from './artifact-versions';
 import type { DocumentOutline, EditOp } from '@renkei/document-edit/pure';
 import type { SpaceArtifactListItem, QueuedSend } from './views';
@@ -581,6 +582,28 @@ export const chatClient = {
   artifactVersions: (artifactId: string) =>
     getJson<{ versions: ArtifactVersionView[]; canRestore: boolean }>(
       `${base()}/artifacts/${artifactId}/versions`
+    ),
+  artifactComments: (artifactId: string) =>
+    getJson<{ comments: ArtifactCommentView[] }>(`${base()}/artifacts/${artifactId}/comments`),
+  addArtifactComment: (
+    artifactId: string,
+    comment: { partId: string | null; anchor: string; body: string }
+  ) =>
+    sendJsonFull<{ comments: ArtifactCommentView[] }>(
+      `${base()}/artifacts/${artifactId}/comments`,
+      'POST',
+      comment
+    ),
+  resolveArtifactComment: (artifactId: string, commentId: string, resolved: boolean) =>
+    sendJsonFull<{ comments: ArtifactCommentView[] }>(
+      `${base()}/artifacts/${artifactId}/comments/${commentId}`,
+      'PATCH',
+      { resolved }
+    ),
+  deleteArtifactComment: (artifactId: string, commentId: string) =>
+    sendJsonFull<{ comments: ArtifactCommentView[] }>(
+      `${base()}/artifacts/${artifactId}/comments/${commentId}`,
+      'DELETE'
     ),
   restoreArtifactVersion: (artifactId: string, version: number) =>
     sendJsonFull(`${base()}/artifacts/${artifactId}/versions/${version}/restore`, 'POST'),

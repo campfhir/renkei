@@ -17,6 +17,7 @@
 import { getOrgSettings } from '@renkei/settings';
 import { MAX_OPS, editableKind, parseOps, type DocumentOutline } from '@renkei/document-edit/pure';
 import { resolveArtifactAccess } from './artifact-access';
+import { listArtifactComments } from './artifact-comments';
 import { editArtifact, readArtifactOutline } from './artifact-edit';
 import { findChatAttachment } from './attachments';
 import { errorResult, textResult, type LocalTool, type LocalToolContext } from './local-tools';
@@ -91,7 +92,7 @@ export function fileEditTools(): LocalTool[] {
         name: 'chat_outline_file',
         description:
           'Read a Word (.docx), PowerPoint (.pptx) or Excel (.xlsx) file of this chat as its parts — slides, paragraphs, sheets — each with an id, its text fields, and for a sheet its cells. ' +
-          'Call it before chat_edit_file: the ids and the version it answers with are what an edit names.',
+          'Call it before chat_edit_file: the ids and the version it answers with are what an edit names. Comments people left on the file that are still open come with it, each on the part it is about.',
         inputSchema: { type: 'object', properties: { ...FILE_PROPERTIES } },
       },
       readOnly: true,
@@ -101,11 +102,20 @@ export function fileEditTools(): LocalTool[] {
           return errorResult('No such file of yours in this chat; name it by id or name.');
         const read = await readArtifactOutline(access);
         if (!read.ok) return errorResult(read.err.message ?? 'The file could not be read.');
+        // What people have asked for on the file, by the part each is pinned to.
+        const comments = (await listArtifactComments(context.subject, access))
+          .filter((comment) => !comment.resolved)
+          .map((comment) => ({
+            part: comment.partId,
+            by: comment.authorName ?? 'the person',
+            text: clipped(comment.body),
+          }));
         return textResult(
           JSON.stringify({
             filename: access.row.filename,
             version: read.val.version,
             ...outlineForModel(read.val.outline),
+            ...(comments.length > 0 ? { openComments: comments } : {}),
           })
         );
       },

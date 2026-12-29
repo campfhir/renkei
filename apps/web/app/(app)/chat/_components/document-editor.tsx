@@ -22,6 +22,7 @@ import { createPortal } from 'react-dom';
 import {
   Badge,
   Button,
+  Count,
   IconButton,
   Input,
   MenuItem,
@@ -39,7 +40,13 @@ import { clientLogger } from '@/lib/client-logger';
 import type { AttachmentView } from '@/lib/chat/views';
 import { FRAME_DOC, SLIDE, Scaled, withoutMissingParts } from './artifact-inline';
 import {
+  FILE_THREAD,
   NOTES_FIELD,
+  askPrompt,
+  canComment,
+  commentRequest,
+  commentsOn,
+  openComments,
   canMove,
   canRemove,
   canRestore,
@@ -71,6 +78,124 @@ const FIELD_LABEL: Record<OutlineField['role'], string> = {
   paragraph: 'Paragraph',
   cell: 'Cell',
 };
+
+/** What the editor asks of the server for comments; the answers go to the reducer. */
+interface CommentCalls {
+  post: (thread: string, anchor: string) => void;
+  resolve: (id: string, resolved: boolean) => void;
+  remove: (id: string) => void;
+}
+
+/** The press that opens a thread, with how many of its comments are still open. */
+function CommentButton({
+  state,
+  dispatch,
+  thread,
+  name,
+}: {
+  state: EditorState;
+  dispatch: (action: EditorAction) => void;
+  thread: string;
+  name: string;
+}) {
+  const open = openComments(state, thread);
+  return (
+    <span className="relative">
+      <IconButton
+        size="sm"
+        label={`Comments on ${name}`}
+        aria-expanded={state.thread === thread}
+        onClick={() => dispatch({ type: 'threadToggled', thread })}
+      >
+        <Icon path={ICONS.chat} className="h-4 w-4" />
+      </IconButton>
+      {open > 0 ? (
+        <Count className="pointer-events-none absolute -top-1 -right-1">{open}</Count>
+      ) : null}
+    </span>
+  );
+}
+
+/** A thread: what has been said about a part, and a box to say more. */
+function Thread({
+  state,
+  dispatch,
+  calls,
+  thread,
+  name,
+}: {
+  state: EditorState;
+  dispatch: (action: EditorAction) => void;
+  calls: CommentCalls;
+  thread: string;
+  name: string;
+}) {
+  const comments = commentsOn(state, thread);
+  const draft = state.commentDrafts[thread] ?? '';
+  return (
+    <div
+      data-testid="document-editor-thread"
+      className="mt-3 space-y-2 rounded-md border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-950"
+    >
+      {comments.map((comment) => (
+        <div key={comment.id} className={`text-sm ${comment.resolved ? 'opacity-60' : ''}`}>
+          <div className="flex items-center gap-2 text-xs text-gray-500">
+            <span className="font-medium text-gray-700 dark:text-gray-300">
+              {comment.authorName ?? 'You'}
+            </span>
+            <span>{new Date(comment.createdAt).toLocaleString()}</span>
+            {comment.resolved ? <Badge tone="green">Resolved</Badge> : null}
+            <span className="ml-auto flex items-center gap-0.5">
+              <IconButton
+                size="sm"
+                label={comment.resolved ? 'Reopen comment' : 'Resolve comment'}
+                onClick={() => calls.resolve(comment.id, !comment.resolved)}
+              >
+                <Icon path={comment.resolved ? ICONS.undo : ICONS.check} className="h-4 w-4" />
+              </IconButton>
+              {comment.mine || state.canEdit ? (
+                <IconButton
+                  size="sm"
+                  label="Delete comment"
+                  onClick={() => calls.remove(comment.id)}
+                >
+                  <Icon path={ICONS.trash} className="h-4 w-4" />
+                </IconButton>
+              ) : null}
+            </span>
+          </div>
+          <p className="whitespace-pre-wrap text-gray-900 dark:text-gray-100">{comment.body}</p>
+        </div>
+      ))}
+      {canComment(state) ? (
+        <div className="flex items-end gap-2">
+          <Textarea
+            aria-label={`Comment on ${name}`}
+            placeholder="Add a comment"
+            rows={1}
+            value={draft}
+            onChange={(event) =>
+              dispatch({ type: 'commentTyped', thread, text: event.target.value })
+            }
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault();
+                calls.post(thread, name);
+              }
+            }}
+          />
+          <Button
+            size="sm"
+            disabled={commentRequest(state, thread, name) === null}
+            onClick={() => calls.post(thread, name)}
+          >
+            Comment
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 /** One slide of the deck's bytes, drawn in a frame no script runs in. */
 function SlidePicture({
@@ -147,9 +272,11 @@ function PartCard({
   part,
   number,
   bytes,
+  calls,
 }: {
   state: EditorState;
   dispatch: (action: EditorAction) => void;
+  calls: CommentCalls;
   part: OutlinePart;
   number: number;
   bytes: ArrayBuffer | null;
@@ -219,8 +346,18 @@ function PartCard({
             ))}
           </Select>
         ) : null}
+        <span className="ml-auto flex items-center gap-0.5">
+          {state.viewing === null ? (
+            <CommentButton
+              state={state}
+              dispatch={dispatch}
+              thread={part.id}
+              name={name.toLowerCase()}
+            />
+          ) : null}
+        </span>
         {canEdit ? (
-          <span className="ml-auto flex items-center gap-0.5">
+          <span className="flex items-center gap-0.5">
             {supports(state, 'move') ? (
               <>
                 <IconButton
@@ -353,6 +490,15 @@ function PartCard({
           />
         ) : null}
       </div>
+      {state.thread === part.id ? (
+        <Thread
+          state={state}
+          dispatch={dispatch}
+          calls={calls}
+          thread={part.id}
+          name={name.toLowerCase()}
+        />
+      ) : null}
     </li>
   );
 }
@@ -361,9 +507,11 @@ function PartCard({
 function Workbook({
   state,
   dispatch,
+  calls,
 }: {
   state: EditorState;
   dispatch: (action: EditorAction) => void;
+  calls: CommentCalls;
 }) {
   const sheets = shownParts(state);
   const sheet = openPart(state);
@@ -404,8 +552,8 @@ function Workbook({
           </IconButton>
         ) : null}
       </div>
-      {canEdit ? (
-        <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1">
+        {canEdit ? (
           <Input
             uiSize="sm"
             aria-label="Sheet name"
@@ -419,7 +567,14 @@ function Workbook({
             }}
             className="max-w-56"
           />
-          <span className="ml-auto flex items-center gap-0.5">
+        ) : null}
+        <span className="ml-auto flex items-center gap-0.5">
+          {state.viewing === null ? (
+            <CommentButton state={state} dispatch={dispatch} thread={sheet.id} name={sheet.label} />
+          ) : null}
+        </span>
+        {canEdit ? (
+          <span className="flex items-center gap-0.5">
             <IconButton
               size="sm"
               label={`Move ${sheet.label} left`}
@@ -445,7 +600,16 @@ function Workbook({
               <Icon path={ICONS.trash} className="h-4 w-4" />
             </IconButton>
           </span>
-        </div>
+        ) : null}
+      </div>
+      {state.thread === sheet.id ? (
+        <Thread
+          state={state}
+          dispatch={dispatch}
+          calls={calls}
+          thread={sheet.id}
+          name={sheet.label}
+        />
       ) : null}
       <div className="overflow-auto rounded-md border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
         <table
@@ -600,9 +764,12 @@ function VersionMenu({
 export default function DocumentEditor({
   artifact,
   onClose,
+  onAsk,
 }: {
   artifact: AttachmentView;
   onClose: () => void;
+  /** Puts a question in the chat's message box; left out, the comments stay the editor's. */
+  onAsk?: (question: string) => void;
 }) {
   const [state, dispatch] = useReducer(editorReducer, artifact.filename, initEditor);
   const [mounted, setMounted] = useState(false);
@@ -619,7 +786,39 @@ export default function DocumentEditor({
   useEffect(() => {
     setMounted(true);
     void load();
-  }, [load]);
+    void chatClient.artifactComments(artifact.id).then(({ data }) => {
+      if (data) dispatch({ type: 'commentsLoaded', comments: data.comments });
+    });
+  }, [load, artifact.id]);
+
+  const calls: CommentCalls = {
+    post: (thread, anchor) => {
+      const request = commentRequest(state, thread, anchor);
+      if (!request) return;
+      dispatch({ type: 'commentSent', thread });
+      void chatClient.addArtifactComment(artifact.id, request).then(({ data, error }) => {
+        if (data && !error) dispatch({ type: 'commentsLoaded', comments: data.comments });
+        else {
+          dispatch({
+            type: 'commentFailed',
+            thread,
+            text: request.body,
+            error: error ?? 'The comment was not saved.',
+          });
+        }
+      });
+    },
+    resolve: (id, resolved) => {
+      void chatClient.resolveArtifactComment(artifact.id, id, resolved).then(({ data, error }) => {
+        if (data && !error) dispatch({ type: 'commentsLoaded', comments: data.comments });
+      });
+    },
+    remove: (id) => {
+      void chatClient.deleteArtifactComment(artifact.id, id).then(({ data, error }) => {
+        if (data && !error) dispatch({ type: 'commentsLoaded', comments: data.comments });
+      });
+    },
+  };
 
   // The page makes room for the panel on a wide screen.
   useEffect(() => {
@@ -728,6 +927,9 @@ export default function DocumentEditor({
   if (!mounted) return null;
   const outline = shownOutline(state);
   const parts = shownParts(state);
+  const kind = state.outline?.kind ?? 'slides';
+  const question = onAsk ? askPrompt(state, (index) => `${PART_LABEL[kind]} ${index + 1}`) : null;
+  const fileOpen = openComments(state, FILE_THREAD);
   return createPortal(
     <aside
       aria-label={`Editing ${state.filename}`}
@@ -742,6 +944,9 @@ export default function DocumentEditor({
         >
           {state.filename}
         </h2>
+        {ready && state.viewing === null ? (
+          <CommentButton state={state} dispatch={dispatch} thread={FILE_THREAD} name="the file" />
+        ) : null}
         {ready ? <VersionMenu state={state} dispatch={dispatch} onOpen={loadVersions} /> : null}
         <DownloadLink
           href={`${url}?version=${shownVersion}`}
@@ -798,10 +1003,46 @@ export default function DocumentEditor({
             </Button>
           </Notice>
         ) : null}
+        {question !== null && onAsk ? (
+          <div className="mb-3 flex items-center gap-3 px-3 text-sm text-gray-600 dark:text-gray-400">
+            <span className="flex-1">
+              {state.comments?.filter((comment) => !comment.resolved).length} open
+              {fileOpen > 0 ? `, ${fileOpen} on the file` : ''}
+            </span>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid="document-editor-ask"
+              onClick={() => {
+                onAsk(question);
+                // On a phone the editor covers the chat the question went to.
+                if (!window.matchMedia('(min-width: 1024px)').matches) setClosing(true);
+              }}
+            >
+              <span className="flex items-center gap-1.5">
+                <Icon path={ICONS.sparkle} className="h-4 w-4" />
+                Ask in chat
+              </span>
+            </Button>
+          </div>
+        ) : null}
+        {state.thread === FILE_THREAD ? (
+          <div className="mb-3 px-3">
+            <Thread
+              state={state}
+              dispatch={dispatch}
+              calls={calls}
+              thread={FILE_THREAD}
+              name="the file"
+            />
+          </div>
+        ) : null}
         {state.status === 'loading' || (state.viewing !== null && !outline) ? (
           <p className="px-3 py-6 text-sm text-gray-500">Opening…</p>
         ) : null}
-        {outline?.kind === 'workbook' ? <Workbook state={state} dispatch={dispatch} /> : null}
+        {outline?.kind === 'workbook' ? (
+          <Workbook state={state} dispatch={dispatch} calls={calls} />
+        ) : null}
         {outline && outline.kind !== 'workbook' ? (
           <ol className="space-y-1">
             {parts.map((part, index) => (
@@ -812,6 +1053,7 @@ export default function DocumentEditor({
                 part={part}
                 number={index + 1}
                 bytes={bytes}
+                calls={calls}
               />
             ))}
           </ol>

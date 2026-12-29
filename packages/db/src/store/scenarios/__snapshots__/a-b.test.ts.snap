@@ -1387,6 +1387,22 @@ exports[`scenarios: a-b artifactBulkJobs.startQueued: a queued job, once; a runn
 }
 `;
 
+exports[`scenarios: a-b artifacts.addComment: on a part, and on the file as a whole 1`] = `
+[
+  {
+    "anchor": "The file",
+    "artifactId": "00000000-0000-4000-8000-000000001001",
+    "authorSubject": "bob",
+    "body": "sealed:looks good",
+    "createdAt": null,
+    "id": null,
+    "partId": null,
+    "resolvedAt": null,
+  },
+  1,
+]
+`;
+
 exports[`scenarios: a-b artifacts.addReference: attached, or the mode reset in place keeping the row 1`] = `
 [
   true,
@@ -1684,6 +1700,21 @@ exports[`scenarios: a-b artifacts.delete: the row goes and its references with i
 ]
 `;
 
+exports[`scenarios: a-b artifacts.deleteComment: the author’s own when an author is named; any when none is 1`] = `
+[
+  false,
+  true,
+  true,
+  false,
+  [
+    [
+      "00000000-0000-4000-8000-000000001501",
+      "256",
+    ],
+  ],
+]
+`;
+
 exports[`scenarios: a-b artifacts.detachFromChats: chat_id cleared on the named rows only; the rest, and an empty list, untouched 1`] = `
 [
   2,
@@ -1896,6 +1927,52 @@ exports[`scenarios: a-b artifacts.listByChat: per chat, by origin 1`] = `
   ],
   [
     "00000000-0000-4000-8000-000000001002",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listComments: oldest first; none for a file nobody has commented on 1`] = `
+[
+  [
+    {
+      "anchor": "Slide 1",
+      "artifactId": "00000000-0000-4000-8000-000000001002",
+      "authorSubject": "ann",
+      "body": "sealed:tighten the title",
+      "createdAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001501",
+      "partId": "256",
+      "resolvedAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+    },
+    {
+      "anchor": "Slide 2",
+      "artifactId": "00000000-0000-4000-8000-000000001002",
+      "authorSubject": "bob",
+      "body": "sealed:wrong number",
+      "createdAt": {
+        "$date": "2026-01-01T00:11:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001502",
+      "partId": "257",
+      "resolvedAt": null,
+    },
+    {
+      "anchor": "Slide 1",
+      "artifactId": "00000000-0000-4000-8000-000000001002",
+      "authorSubject": "bob",
+      "body": "sealed:agreed",
+      "createdAt": {
+        "$date": "2026-01-01T00:12:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001503",
+      "partId": "256",
+      "resolvedAt": null,
+    },
   ],
   [],
 ]
@@ -2248,6 +2325,39 @@ exports[`scenarios: a-b artifacts.referenceCounts: held ones only 1`] = `
 ]
 `;
 
+exports[`scenarios: a-b artifacts.remapComments: comments follow parts that swap ids, and go to the file when a part is gone 1`] = `
+[
+  [
+    [
+      "00000000-0000-4000-8000-000000001501",
+      "257",
+    ],
+    [
+      "00000000-0000-4000-8000-000000001502",
+      "256",
+    ],
+    [
+      "00000000-0000-4000-8000-000000001503",
+      "257",
+    ],
+  ],
+  [
+    [
+      "00000000-0000-4000-8000-000000001501",
+      "257",
+    ],
+    [
+      "00000000-0000-4000-8000-000000001502",
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-000000001503",
+      "257",
+    ],
+  ],
+]
+`;
+
 exports[`scenarios: a-b artifacts.removeReference: detached once; the artifact stays 1`] = `
 [
   true,
@@ -2271,6 +2381,30 @@ exports[`scenarios: a-b artifacts.rename: the owner’s row only 1`] = `
   false,
   "bob invoice.csv",
   "y.png",
+]
+`;
+
+exports[`scenarios: a-b artifacts.resolveComment: settles one and opens it again; not another file’s 1`] = `
+[
+  true,
+  true,
+  false,
+  [
+    [
+      "00000000-0000-4000-8000-000000001501",
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-000000001502",
+      {
+        "$date": "2026-01-01T00:40:00.000Z",
+      },
+    ],
+    [
+      "00000000-0000-4000-8000-000000001503",
+      null,
+    ],
+  ],
 ]
 `;
 

@@ -1,6 +1,11 @@
 import type { Selectable } from 'kysely';
-import type { ArtifactVersions, Artifacts } from '../../../db.types';
-import type { ArtifactRecord, ArtifactVersionRecord, NewArtifactVersion } from './types';
+import type { ArtifactComments, ArtifactVersions, Artifacts } from '../../../db.types';
+import type {
+  ArtifactCommentRecord,
+  ArtifactRecord,
+  ArtifactVersionRecord,
+  NewArtifactVersion,
+} from './types';
 
 /** Every column but the sealed text and the search index. */
 export const ARTIFACT_COLUMNS = [
@@ -54,6 +59,19 @@ export function artifactFromRow(row: ArtifactRow): ArtifactRecord {
     ocrMillis: row.ocr_millis,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
+  };
+}
+
+export function commentFromRow(row: Selectable<ArtifactComments>): ArtifactCommentRecord {
+  return {
+    id: row.id,
+    artifactId: row.artifact_id,
+    partId: row.part_id,
+    anchor: row.anchor,
+    authorSubject: row.author_subject,
+    body: row.body,
+    resolvedAt: row.resolved_at,
+    createdAt: row.created_at,
   };
 }
 

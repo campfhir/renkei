@@ -52,7 +52,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'added',
         title: 'Edit Word, PowerPoint and Excel files beside the chat',
         detail:
-          "Open under a file a reply produced opens it beside the chat: retitle and reword slides, add speaker notes, reorder, copy, add and remove them; rewrite, restyle and reorder a Word file's paragraphs; change a workbook's cells and rename, reorder, add and remove its sheets. Each change is made to the file itself, with no model call, and kept as a version you can look at, download and restore. The assistant can make the same small changes in place when asked, instead of writing the file again.",
+          "Open under a file a reply produced opens it beside the chat: retitle and reword slides, add speaker notes, reorder, copy, add and remove them; rewrite, restyle and reorder a Word file's paragraphs; change a workbook's cells and rename, reorder, add and remove its sheets. Each change is made to the file itself, with no model call, and kept as a version you can look at, download and restore. Anyone who can open the file can comment on a slide, paragraph or sheet; Ask in chat hands the open comments to the assistant, which can make the same small changes in place instead of writing the file again.",
       },
       {
         kind: 'added',

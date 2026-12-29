@@ -151,6 +151,45 @@ const versionFixture = {
     },
   ],
 };
+/** Three comments on the model's chart: two on slide 256 (one settled), one on slide 257. */
+const commentFixture = {
+  ...fixture,
+  artifact_comments: [
+    {
+      id: uid(1501),
+      artifact_id: A.annModel,
+      part_id: '256',
+      anchor: 'Slide 1',
+      author_subject: ANN,
+      body: 'sealed:tighten the title',
+      resolved_at: at(20),
+      created_at: at(10),
+    },
+    {
+      id: uid(1502),
+      artifact_id: A.annModel,
+      part_id: '257',
+      anchor: 'Slide 2',
+      author_subject: BOB,
+      body: 'sealed:wrong number',
+      resolved_at: null,
+      created_at: at(11),
+    },
+    {
+      id: uid(1503),
+      artifact_id: A.annModel,
+      part_id: '256',
+      anchor: 'Slide 1',
+      author_subject: BOB,
+      body: 'sealed:agreed',
+      resolved_at: null,
+      created_at: at(12),
+    },
+  ],
+};
+const where = (comments: { id: string; partId: string | null }[]) =>
+  comments.map((comment) => [comment.id, comment.partId]);
+
 const unnumbered = (version: { id: string } | null) => (version ? { ...version, id: null } : null);
 const state = (blobKey: string, minute: number, summary: string, authorKind = 'person') => ({
   blobKey,
@@ -455,6 +494,88 @@ export const artifactScenarios: Scenario<DataStore>[] = [
       await store.artifacts.ownedTotals(ANN),
       await store.artifacts.ownedTotals(BOB),
     ],
+  },
+  {
+    method: 'artifacts.listComments',
+    name: 'oldest first; none for a file nobody has commented on',
+    fixture: commentFixture,
+    run: async (store) => [
+      await store.artifacts.listComments(A.annModel),
+      await store.artifacts.listComments(A.annUpload),
+    ],
+  },
+  {
+    method: 'artifacts.addComment',
+    name: 'on a part, and on the file as a whole',
+    fixture: commentFixture,
+    run: async (store) => {
+      const added = await store.artifacts.addComment({
+        artifactId: A.annUpload,
+        partId: null,
+        anchor: 'The file',
+        authorSubject: BOB,
+        body: 'sealed:looks good',
+      });
+      return [
+        { ...added, id: null, createdAt: null },
+        (await store.artifacts.listComments(A.annUpload)).length,
+      ];
+    },
+  },
+  {
+    method: 'artifacts.resolveComment',
+    name: 'settles one and opens it again; not another file’s',
+    fixture: commentFixture,
+    run: async (store) => [
+      await store.artifacts.resolveComment({
+        artifactId: A.annModel,
+        id: uid(1502),
+        resolvedAt: new Date(at(40)),
+      }),
+      await store.artifacts.resolveComment({
+        artifactId: A.annModel,
+        id: uid(1501),
+        resolvedAt: null,
+      }),
+      await store.artifacts.resolveComment({
+        artifactId: A.annUpload,
+        id: uid(1503),
+        resolvedAt: new Date(at(40)),
+      }),
+      (await store.artifacts.listComments(A.annModel)).map((row) => [row.id, row.resolvedAt]),
+    ],
+  },
+  {
+    method: 'artifacts.deleteComment',
+    name: 'the author’s own when an author is named; any when none is',
+    fixture: commentFixture,
+    run: async (store) => [
+      await store.artifacts.deleteComment({
+        artifactId: A.annModel,
+        id: uid(1502),
+        authorSubject: ANN,
+      }),
+      await store.artifacts.deleteComment({
+        artifactId: A.annModel,
+        id: uid(1503),
+        authorSubject: BOB,
+      }),
+      await store.artifacts.deleteComment({ artifactId: A.annModel, id: uid(1502) }),
+      await store.artifacts.deleteComment({ artifactId: A.annUpload, id: uid(1501) }),
+      where(await store.artifacts.listComments(A.annModel)),
+    ],
+  },
+  {
+    method: 'artifacts.remapComments',
+    name: 'comments follow parts that swap ids, and go to the file when a part is gone',
+    fixture: commentFixture,
+    run: async (store) => {
+      await store.artifacts.remapComments(A.annModel, { '256': '257', '257': '256' });
+      const swapped = where(await store.artifacts.listComments(A.annModel));
+      await store.artifacts.remapComments(A.annModel, { '256': null });
+      await store.artifacts.remapComments(A.annModel, {});
+      return [swapped, where(await store.artifacts.listComments(A.annModel))];
+    },
   },
   {
     method: 'artifacts.listVersions',

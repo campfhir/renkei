@@ -7,6 +7,7 @@
 
 jest.mock('./attachments', () => ({ findChatAttachment: jest.fn() }));
 jest.mock('./artifact-access', () => ({ resolveArtifactAccess: jest.fn() }));
+jest.mock('./artifact-comments', () => ({ listArtifactComments: jest.fn() }));
 jest.mock('./artifact-edit', () => ({ editArtifact: jest.fn(), readArtifactOutline: jest.fn() }));
 jest.mock('@renkei/settings', () => ({
   getOrgSettings: jest.fn(async () => ({ ok: false, err: { type: 'NONE' } })),
@@ -15,6 +16,7 @@ jest.mock('@renkei/settings', () => ({
 import type { DocumentOutline } from '@renkei/document-edit/pure';
 import { findChatAttachment } from './attachments';
 import { resolveArtifactAccess } from './artifact-access';
+import { listArtifactComments } from './artifact-comments';
 import { editArtifact, readArtifactOutline } from './artifact-edit';
 import { resourceCipher } from './content-crypto';
 import { fileEditTools, outlineForModel } from './file-edit-tools';
@@ -24,6 +26,7 @@ const findMock = jest.mocked(findChatAttachment);
 const accessMock = jest.mocked(resolveArtifactAccess);
 const editMock = jest.mocked(editArtifact);
 const outlineMock = jest.mocked(readArtifactOutline);
+const commentsMock = jest.mocked(listArtifactComments);
 
 const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
   subject: 'auth0|alice',
@@ -77,6 +80,8 @@ beforeEach(() => {
   accessMock.mockReset();
   editMock.mockReset();
   outlineMock.mockReset();
+  commentsMock.mockReset();
+  commentsMock.mockResolvedValue([]);
 });
 
 describe('what the model is shown of a file', () => {
@@ -127,6 +132,26 @@ describe('chat_outline_file', () => {
       kind: 'slides',
       operations: ['move', 'setText', 'setNotes'],
     });
+  });
+
+  it('brings the comments still open, each on its part', async () => {
+    found('deck.pptx');
+    outlineMock.mockResolvedValue({ ok: true, val: { version: 3, outline: deck } });
+    const comment = {
+      id: 'c1',
+      partId: '256',
+      anchor: 'Slide 1',
+      body: 'Tighten the title',
+      authorName: null,
+      mine: true,
+      resolved: false,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    commentsMock.mockResolvedValue([comment, { ...comment, id: 'c2', resolved: true }]);
+    const answer = await call('chat_outline_file', { filename: 'deck.pptx' });
+    expect(JSON.parse(answer.text).openComments).toEqual([
+      { part: '256', by: 'the person', text: 'Tighten the title' },
+    ]);
   });
 
   it('says so when the chat has no such file', async () => {
