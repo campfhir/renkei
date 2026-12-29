@@ -1,6 +1,12 @@
 import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
-import { ARTIFACT_COLUMNS, artifactFromRow, likePattern } from './record';
+import {
+  ARTIFACT_COLUMNS,
+  artifactFromRow,
+  likePattern,
+  versionFromRow,
+  versionValues,
+} from './record';
 import type { ArtifactChatSelection, ArtifactPatch, ArtifactStore, LibraryFilter } from './types';
 
 /** The columns a patch sets, updated_at stamped. */
@@ -316,7 +322,68 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         ])
         .where('owner_subject', '=', ownerSubject)
         .executeTakeFirstOrThrow();
-      return { count: Number(row.count), bytes: Number(row.bytes) };
+      // A version that is the file as it is now shares the row's bytes.
+      const earlier = await db()
+        .selectFrom('artifact_versions as v')
+        .innerJoin('artifacts as a', 'a.id', 'v.artifact_id')
+        .select((eb) =>
+          eb.fn.coalesce(eb.fn.sum<string>('v.size_bytes'), sql<string>`0`).as('bytes')
+        )
+        .where('a.owner_subject', '=', ownerSubject)
+        .whereRef('v.blob_key', '!=', 'a.blob_key')
+        .executeTakeFirstOrThrow();
+      return { count: Number(row.count), bytes: Number(row.bytes) + Number(earlier.bytes) };
+    },
+    async listVersions(artifactId) {
+      const rows = await db()
+        .selectFrom('artifact_versions')
+        .selectAll()
+        .where('artifact_id', '=', artifactId)
+        .orderBy('version', 'desc')
+        .execute();
+      return rows.map(versionFromRow);
+    },
+    async getVersion(artifactId, version) {
+      const row = await db()
+        .selectFrom('artifact_versions')
+        .selectAll()
+        .where('artifact_id', '=', artifactId)
+        .where('version', '=', version)
+        .executeTakeFirst();
+      return row ? versionFromRow(row) : null;
+    },
+    async recordVersion(input) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          // The artifact's row is the lock: two changes number one after the other.
+          const artifact = await trx
+            .selectFrom('artifacts')
+            .select('id')
+            .where('id', '=', input.artifactId)
+            .forUpdate()
+            .executeTakeFirst();
+          if (!artifact) return null;
+          const last = await trx
+            .selectFrom('artifact_versions')
+            .select((eb) => eb.fn.max('version').as('version'))
+            .where('artifact_id', '=', input.artifactId)
+            .executeTakeFirstOrThrow();
+          let highest = last.version ?? 0;
+          if (highest === 0) {
+            await trx
+              .insertInto('artifact_versions')
+              .values(versionValues(input.artifactId, 1, input.previous))
+              .execute();
+            highest = 1;
+          }
+          const row = await trx
+            .insertInto('artifact_versions')
+            .values(versionValues(input.artifactId, highest + 1, input.next))
+            .returningAll()
+            .executeTakeFirstOrThrow();
+          return versionFromRow(row);
+        });
     },
     async countExisting(artifactIds) {
       if (artifactIds.length === 0) return 0;
@@ -562,7 +629,15 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         .selectFrom('artifacts')
         .select(['id', 'chat_id', 'blob_key'])
         .where('chat_id', 'in', [...chatIds])
+        .union((eb) =>
+          eb
+            .selectFrom('artifact_versions as v')
+            .innerJoin('artifacts as a', 'a.id', 'v.artifact_id')
+            .select(['a.id', 'a.chat_id', 'v.blob_key'])
+            .where('a.chat_id', 'in', [...chatIds])
+        )
         .orderBy('id')
+        .orderBy('blob_key')
         .execute();
       return rows.map((row) => ({ id: row.id, chatId: row.chat_id, blobKey: row.blob_key }));
     },

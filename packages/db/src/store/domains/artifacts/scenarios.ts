@@ -119,6 +119,50 @@ const page = { limit: 20, offset: 0 };
 const stamped = (record: ArtifactRecord | null) =>
   record ? { ...record, createdAt: null, updatedAt: record.updatedAt > at(1000) } : null;
 
+/** The model's chart has changed once: version 1 kept, version 2 the file as it is. */
+const versionFixture = {
+  ...fixture,
+  artifact_versions: [
+    {
+      id: uid(1401),
+      artifact_id: A.annModel,
+      version: 1,
+      blob_key: 'blob/chart-v1',
+      filename: 'chart.png',
+      content_type: 'image/png',
+      size_bytes: '150',
+      author_subject: ANN,
+      author_kind: 'model',
+      summary: 'Original',
+      created_at: at(2),
+    },
+    {
+      id: uid(1402),
+      artifact_id: A.annModel,
+      version: 2,
+      blob_key: `blob/${A.annModel}`,
+      filename: 'chart.png',
+      content_type: 'image/png',
+      size_bytes: '200',
+      author_subject: ANN,
+      author_kind: 'person',
+      summary: 'Replaced the file',
+      created_at: at(30),
+    },
+  ],
+};
+const unnumbered = (version: { id: string } | null) => (version ? { ...version, id: null } : null);
+const state = (blobKey: string, minute: number, summary: string, authorKind = 'person') => ({
+  blobKey,
+  filename: 'deck.pptx',
+  contentType: 'application/vnd.ms-powerpoint',
+  sizeBytes: minute * 10,
+  authorSubject: ANN,
+  authorKind,
+  summary,
+  createdAt: at(minute),
+});
+
 const W = {
   ocrA: uid(1011),
   ocrB: uid(1012),
@@ -401,6 +445,62 @@ export const artifactScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.artifacts.ownedTotals(ANN),
       await store.artifacts.ownedTotals('nobody'),
+    ],
+  },
+  {
+    method: 'artifacts.ownedTotals',
+    name: 'an earlier version’s bytes count, the current version’s only once',
+    fixture: versionFixture,
+    run: async (store) => [
+      await store.artifacts.ownedTotals(ANN),
+      await store.artifacts.ownedTotals(BOB),
+    ],
+  },
+  {
+    method: 'artifacts.listVersions',
+    name: 'newest first; none for a file that never changed',
+    fixture: versionFixture,
+    run: async (store) => [
+      await store.artifacts.listVersions(A.annModel),
+      await store.artifacts.listVersions(A.annUpload),
+    ],
+  },
+  {
+    method: 'artifacts.getVersion',
+    name: 'by number, of that artifact only',
+    fixture: versionFixture,
+    run: async (store) => [
+      await store.artifacts.getVersion(A.annModel, 1),
+      await store.artifacts.getVersion(A.annModel, 3),
+      await store.artifacts.getVersion(A.annUpload, 1),
+    ],
+  },
+  {
+    method: 'artifacts.recordVersion',
+    name: 'a first change records what it was as 1 and what it became as 2; later ones only the next',
+    fixture: versionFixture,
+    run: async (store) => [
+      unnumbered(
+        await store.artifacts.recordVersion({
+          artifactId: A.annUpload,
+          previous: state('blob/was', 1, 'Original', 'model'),
+          next: state('blob/became', 40, 'Moved slide 3'),
+        })
+      ),
+      (await store.artifacts.listVersions(A.annUpload)).map(unnumbered),
+      unnumbered(
+        await store.artifacts.recordVersion({
+          artifactId: A.annModel,
+          previous: state('blob/ignored', 1, 'Original'),
+          next: state('blob/third', 50, 'Restored version 1'),
+        })
+      ),
+      (await store.artifacts.listVersions(A.annModel)).map((row) => [row.version, row.blobKey]),
+      await store.artifacts.recordVersion({
+        artifactId: uid(1),
+        previous: state('blob/x', 1, 'Original'),
+        next: state('blob/y', 2, 'Replaced the file'),
+      }),
     ],
   },
   {
@@ -700,6 +800,12 @@ export const artifactScenarios: Scenario<DataStore>[] = [
       await store.artifacts.listBlobsInChats([CHAT.catPrivate]),
       await store.artifacts.listBlobsInChats([]),
     ],
+  },
+  {
+    method: 'artifacts.listBlobsInChats',
+    name: 'an attachment’s earlier versions too, its current bytes once',
+    fixture: versionFixture,
+    run: async (store) => store.artifacts.listBlobsInChats([CHAT.annA]),
   },
   {
     method: 'artifacts.listKeptInChats',

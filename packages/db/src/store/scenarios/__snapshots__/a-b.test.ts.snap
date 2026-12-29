@@ -1770,6 +1770,28 @@ exports[`scenarios: a-b artifacts.getText: sealed text or null 1`] = `
 ]
 `;
 
+exports[`scenarios: a-b artifacts.getVersion: by number, of that artifact only 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001002",
+    "authorKind": "model",
+    "authorSubject": "ann",
+    "blobKey": "blob/chart-v1",
+    "contentType": "image/png",
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "filename": "chart.png",
+    "id": "00000000-0000-4000-8000-000000001401",
+    "sizeBytes": 150,
+    "summary": "Original",
+    "version": 1,
+  },
+  null,
+  null,
+]
+`;
+
 exports[`scenarios: a-b artifacts.libraryCount: kinds, space, words in names and digests 1`] = `
 [
   6,
@@ -1813,6 +1835,31 @@ exports[`scenarios: a-b artifacts.libraryRows: owned first, newest first, ties b
     "00000000-0000-4000-8000-000000001001",
   ],
   [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listBlobsInChats: an attachment’s earlier versions too, its current bytes once 1`] = `
+[
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001001",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "id": "00000000-0000-4000-8000-000000001001",
+  },
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001002",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "id": "00000000-0000-4000-8000-000000001002",
+  },
+  {
+    "blobKey": "blob/chart-v1",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "id": "00000000-0000-4000-8000-000000001002",
+  },
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001007",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "id": "00000000-0000-4000-8000-000000001007",
+  },
 ]
 `;
 
@@ -2018,6 +2065,44 @@ exports[`scenarios: a-b artifacts.listUnsent: unsent rows of the selection with 
 ]
 `;
 
+exports[`scenarios: a-b artifacts.listVersions: newest first; none for a file that never changed 1`] = `
+[
+  [
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001002",
+      "authorKind": "person",
+      "authorSubject": "ann",
+      "blobKey": "blob/00000000-0000-4000-8000-000000001002",
+      "contentType": "image/png",
+      "createdAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "filename": "chart.png",
+      "id": "00000000-0000-4000-8000-000000001402",
+      "sizeBytes": 200,
+      "summary": "Replaced the file",
+      "version": 2,
+    },
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001002",
+      "authorKind": "model",
+      "authorSubject": "ann",
+      "blobKey": "blob/chart-v1",
+      "contentType": "image/png",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "filename": "chart.png",
+      "id": "00000000-0000-4000-8000-000000001401",
+      "sizeBytes": 150,
+      "summary": "Original",
+      "version": 1,
+    },
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: a-b artifacts.ocrSamples: finished runs, unfinished ones first as Postgres orders nulls 1`] = `
 [
   [
@@ -2039,6 +2124,19 @@ exports[`scenarios: a-b artifacts.ocrSamples: finished runs, unfinished ones fir
 ]
 `;
 
+exports[`scenarios: a-b artifacts.ownedTotals: an earlier version’s bytes count, the current version’s only once 1`] = `
+[
+  {
+    "bytes": 1950,
+    "count": 5,
+  },
+  {
+    "bytes": 900,
+    "count": 2,
+  },
+]
+`;
+
 exports[`scenarios: a-b artifacts.ownedTotals: count and bytes; none 1`] = `
 [
   {
@@ -2049,6 +2147,88 @@ exports[`scenarios: a-b artifacts.ownedTotals: count and bytes; none 1`] = `
     "bytes": 0,
     "count": 0,
   },
+]
+`;
+
+exports[`scenarios: a-b artifacts.recordVersion: a first change records what it was as 1 and what it became as 2; later ones only the next 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001001",
+    "authorKind": "person",
+    "authorSubject": "ann",
+    "blobKey": "blob/became",
+    "contentType": "application/vnd.ms-powerpoint",
+    "createdAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "filename": "deck.pptx",
+    "id": null,
+    "sizeBytes": 400,
+    "summary": "Moved slide 3",
+    "version": 2,
+  },
+  [
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001001",
+      "authorKind": "person",
+      "authorSubject": "ann",
+      "blobKey": "blob/became",
+      "contentType": "application/vnd.ms-powerpoint",
+      "createdAt": {
+        "$date": "2026-01-01T00:40:00.000Z",
+      },
+      "filename": "deck.pptx",
+      "id": null,
+      "sizeBytes": 400,
+      "summary": "Moved slide 3",
+      "version": 2,
+    },
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001001",
+      "authorKind": "model",
+      "authorSubject": "ann",
+      "blobKey": "blob/was",
+      "contentType": "application/vnd.ms-powerpoint",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "filename": "deck.pptx",
+      "id": null,
+      "sizeBytes": 10,
+      "summary": "Original",
+      "version": 1,
+    },
+  ],
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001002",
+    "authorKind": "person",
+    "authorSubject": "ann",
+    "blobKey": "blob/third",
+    "contentType": "application/vnd.ms-powerpoint",
+    "createdAt": {
+      "$date": "2026-01-01T00:50:00.000Z",
+    },
+    "filename": "deck.pptx",
+    "id": null,
+    "sizeBytes": 500,
+    "summary": "Restored version 1",
+    "version": 3,
+  },
+  [
+    [
+      3,
+      "blob/third",
+    ],
+    [
+      2,
+      "blob/00000000-0000-4000-8000-000000001002",
+    ],
+    [
+      1,
+      "blob/chart-v1",
+    ],
+  ],
+  null,
 ]
 `;
 

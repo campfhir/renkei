@@ -917,11 +917,20 @@ export async function removeSpaceReference(input: {
   return getDataStore().artifacts.removeReference(input);
 }
 
-/** Deletes the row and then the bytes; a missing object is not a failure. */
+/**
+ * Deletes the row and then the bytes, its earlier versions' with them; a
+ * missing object is not a failure.
+ */
 export async function deleteAttachment(row: AttachmentRow): Promise<boolean> {
-  if (!(await getDataStore().artifacts.delete(row.id))) return false;
+  const artifacts = getDataStore().artifacts;
+  // Read before the delete: the version rows go with the artifact's.
+  const versions = await artifacts.listVersions(row.id);
+  if (!(await artifacts.delete(row.id))) return false;
   const store = await resolveTenantBlobStore();
-  if (store.ok) await store.val.deleteObject(row.blobKey);
+  if (store.ok) {
+    const keys = new Set([row.blobKey, ...versions.map((version) => version.blobKey)]);
+    for (const key of keys) await store.val.deleteObject(key);
+  }
   return true;
 }
 

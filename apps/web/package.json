@@ -50,6 +50,7 @@
     "@renkei/crypto": "workspace:*",
     "@renkei/db": "workspace:*",
     "@renkei/delegate-client": "workspace:*",
+    "@renkei/document-edit": "workspace:*",
     "@renkei/document-render": "workspace:*",
     "@renkei/document-text": "workspace:*",
     "@renkei/email-sanitizer": "workspace:*",

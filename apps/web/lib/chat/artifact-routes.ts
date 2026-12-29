@@ -41,6 +41,9 @@ import {
   type ArtifactActError,
 } from './artifact-library';
 import { deferDigest } from './artifact-digest';
+import { parseOps } from '@renkei/document-edit';
+import { EDIT_ERROR_STATUS, editArtifact, readArtifactOutline } from './artifact-edit';
+import { listArtifactVersions, restoreArtifactVersion } from './artifact-versions';
 import { parseLibraryQuery } from './artifact-library-params';
 import { queryLibrary } from './artifact-library-query';
 import { createOutboundRedactor } from './outbound-redaction';
@@ -203,6 +206,140 @@ export async function replaceArtifactRoute(
   }
   deferDigest(session.subject, [replaced.val], after);
   return NextResponse.json({ ok: true, extractStatus: replaced.val.extractStatus });
+}
+
+/** GET: the file as parts and fields, for the editor, to anyone who may read it. */
+export async function outlineRoute(request: NextRequest, artifactId: string): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  const read = await readArtifactOutline(access);
+  if (!read.ok) {
+    return jsonError(
+      EDIT_ERROR_STATUS[read.err.type],
+      read.err.type.toLowerCase(),
+      read.err.message ?? 'The file could not be read.'
+    );
+  }
+  return NextResponse.json({
+    ...read.val,
+    filename: access.row.filename,
+    canEdit: access.role === 'owner',
+  });
+}
+
+/** POST `{ baseVersion, ops }`: the owner changes the file; the answer is the file as it is now. */
+export async function editRoute(request: NextRequest, artifactId: string): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') return actError('FORBIDDEN');
+  const body = await readJsonBody(request);
+  const parsed = parseOps(body.ops);
+  if (!parsed.ok) return jsonError(400, 'invalid', parsed.why);
+  if (!Number.isInteger(body.baseVersion)) {
+    return jsonError(400, 'invalid', 'Say which version the changes are to.');
+  }
+  const settingsResult = await getOrgSettings();
+  const settings = settingsResult.ok ? settingsResult.val : null;
+  const edited = await editArtifact({
+    access,
+    ops: parsed.ops,
+    baseVersion: Number(body.baseVersion),
+    maxBytes: settings?.maxAttachmentBytes ?? 20_971_520,
+    redactor: settings ? createOutboundRedactor(settings) : null,
+  });
+  if (!edited.ok) {
+    const code = edited.err.type;
+    if (code === 'CONTENT_KEY' || code === 'STORE' || code === 'UNREADABLE') {
+      logger.warn('{actor} tried to edit a file, but it failed ({error}); nothing was changed', {
+        component: 'chat/artifacts',
+        ...who(session),
+        artifactId,
+        error: code,
+      });
+    }
+    return jsonError(
+      EDIT_ERROR_STATUS[code],
+      code.toLowerCase(),
+      edited.err.message ?? 'The file could not be changed.'
+    );
+  }
+  deferDigest(session.subject, [edited.val.row], after);
+  logger.info('{actor} edited "{filename}": {summary}', {
+    component: 'chat/artifacts',
+    ...who(session),
+    artifactId,
+    filename: edited.val.row.filename,
+    summary: edited.val.summary,
+    version: edited.val.version,
+  });
+  return NextResponse.json({
+    version: edited.val.version,
+    outline: edited.val.outline,
+    summary: edited.val.summary,
+    moved: edited.val.moved,
+  });
+}
+
+/** GET: the file's versions, newest first, to anyone who may read it. */
+export async function listVersionsRoute(
+  request: NextRequest,
+  artifactId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  return NextResponse.json({
+    versions: await listArtifactVersions(session.subject, access.row),
+    canRestore: access.role === 'owner',
+  });
+}
+
+/** POST: the owner brings an earlier version back; that is a new version. */
+export async function restoreVersionRoute(
+  request: NextRequest,
+  artifactId: string,
+  version: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') return actError('FORBIDDEN');
+  const number = /^[1-9]\d{0,8}$/.test(version) ? Number(version) : 0;
+  if (!number) return jsonError(404, 'not-found', 'No such version');
+  const settingsResult = await getOrgSettings();
+  const settings = settingsResult.ok ? settingsResult.val : null;
+  const restored = await restoreArtifactVersion({
+    access,
+    version: number,
+    maxBytes: settings?.maxAttachmentBytes ?? 20_971_520,
+    redactor: settings ? createOutboundRedactor(settings) : null,
+  });
+  if (!restored.ok) {
+    if (restored.err.type === 'NOT_FOUND') return jsonError(404, 'not-found', 'No such version');
+    return actError(restored.err.type, { action: 'restore a version of', session, artifactId });
+  }
+  deferDigest(session.subject, [restored.val], after);
+  logger.info('{actor} restored version {version} of "{filename}"', {
+    component: 'chat/artifacts',
+    ...who(session),
+    artifactId,
+    version: number,
+    filename: restored.val.filename,
+  });
+  return NextResponse.json({
+    ok: true,
+    versions: await listArtifactVersions(session.subject, restored.val),
+  });
 }
 
 /** DELETE: the owner removes it for everyone; a person it was shared with takes it off their list. */

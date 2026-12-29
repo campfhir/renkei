@@ -255,7 +255,9 @@ function addSlide(pptx: Pptx, slide: Slide, index: number, titleSlide: boolean):
       autoPage: false,
     });
   });
-  page.addText(String(index + 1), {
+  // The deck's own slide-number field, not the number as text: a slide
+  // moved, added or removed later (@renkei/document-edit) still counts right.
+  page.slideNumber = {
     x: SLIDE.width - MARGIN - 0.6,
     y: SLIDE.height - 0.4,
     w: 0.6,
@@ -264,7 +266,7 @@ function addSlide(pptx: Pptx, slide: Slide, index: number, titleSlide: boolean):
     fontSize: 10,
     color: '8C8C8C',
     align: 'right',
-  });
+  };
 }
 
 export interface PptxOptions {

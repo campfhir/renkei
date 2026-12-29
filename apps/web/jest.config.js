@@ -71,6 +71,8 @@ export default {
     '^@renkei/user-prefs/prefs$': '<rootDir>/../../packages/user-prefs/src/prefs.ts',
     '^@renkei/gates$': '<rootDir>/../../packages/gates/src/index.ts',
     '^@renkei/redaction$': '<rootDir>/../../packages/redaction/src/index.ts',
+    '^@renkei/document-edit$': '<rootDir>/../../packages/document-edit/src/index.ts',
+    '^@renkei/document-edit/pure$': '<rootDir>/../../packages/document-edit/src/pure.ts',
     '^@renkei/document-render$': '<rootDir>/../../packages/document-render/src/index.ts',
     '^@renkei/document-text$': '<rootDir>/../../packages/document-text/src/index.ts',
     '^@renkei/knowledge$': '<rootDir>/../../packages/knowledge/src/index.ts',

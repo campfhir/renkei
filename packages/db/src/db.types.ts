@@ -367,6 +367,20 @@ export interface ArtifactReferences {
   space_id: string;
 }
 
+export interface ArtifactVersions {
+  artifact_id: string;
+  author_kind: string;
+  author_subject: string;
+  blob_key: string;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  filename: string;
+  id: Generated<string>;
+  size_bytes: Int8;
+  summary: string;
+  version: number;
+}
+
 export interface Artifacts {
   blob_key: string;
   chat_id: string | null;
@@ -2456,6 +2470,7 @@ export interface DB {
   agents: Agents;
   artifact_bulk_jobs: ArtifactBulkJobs;
   artifact_references: ArtifactReferences;
+  artifact_versions: ArtifactVersions;
   artifacts: Artifacts;
   audit_events: AuditEvents;
   batch_job_items: BatchJobItems;

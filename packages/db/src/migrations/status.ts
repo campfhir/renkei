@@ -287,6 +287,7 @@ export const EXPECTED_MIGRATIONS = [
   '261-project-milestone-color',
   '262-tool-script-runs',
   '263-reports',
+  '264-artifact-versions',
 ];
 
 export interface MigrationStatus {

@@ -57,6 +57,36 @@ export interface LibraryFilter {
   terms: string[];
 }
 
+/** One state a file has been in (migration 264); the highest number is the file as it is now. */
+export interface ArtifactVersionRecord {
+  id: string;
+  artifactId: string;
+  version: number;
+  blobKey: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  /** The person it was made as, whoever made it. */
+  authorSubject: string;
+  /** `person`, or `model` for a change the model made for them. */
+  authorKind: string;
+  /** What kind of change it was, never quoting the file. */
+  summary: string;
+  createdAt: Date;
+}
+
+/** A state to record: where its bytes are, what they are, who made it and when. */
+export interface NewArtifactVersion {
+  blobKey: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  authorSubject: string;
+  authorKind: string;
+  summary: string;
+  createdAt: Date;
+}
+
 /** A new artifact row; what is left out takes the column default. */
 export interface NewArtifactRecord {
   id: string;
@@ -150,6 +180,20 @@ export interface ArtifactStore {
   spacesUsing(
     artifactIds: string[]
   ): Promise<{ artifactId: string; mode: string; spaceId: string; name: string; kind: string }[]>;
+  /** The states a file has been in, newest first; none for a file that never changed. */
+  listVersions(artifactId: string): Promise<ArtifactVersionRecord[]>;
+  getVersion(artifactId: string, version: number): Promise<ArtifactVersionRecord | null>;
+  /**
+   * Records a change: `next` takes the number after the file's highest,
+   * and a file with no versions yet first gets `previous` as version 1.
+   * One transaction, one change to a file at a time; null when there is
+   * no such artifact.
+   */
+  recordVersion(input: {
+    artifactId: string;
+    previous: NewArtifactVersion;
+    next: NewArtifactVersion;
+  }): Promise<ArtifactVersionRecord | null>;
   /** A person's own files, newest first (ties by id). */
   listOwned(ownerSubject: string): Promise<ArtifactRecord[]>;
   /** Timings of the latest finished OCR runs org-wide (newest finish first, ties by id). */
@@ -170,7 +214,7 @@ export interface ArtifactStore {
    * shared — or null when the filter does not admit it.
    */
   libraryPosition(filter: LibraryFilter, focusId: string): Promise<number | null>;
-  /** How many files a person owns and how many bytes they hold. */
+  /** How many files a person owns and how many bytes they hold, earlier versions' bytes included. */
   ownedTotals(ownerSubject: string): Promise<{ count: number; bytes: number }>;
   /** How many of these ids are artifacts that exist. */
   countExisting(artifactIds: string[]): Promise<number>;
@@ -245,7 +289,10 @@ export interface ArtifactStore {
   setReferenceMode(input: { artifactId: string; spaceId: string; mode: string }): Promise<boolean>;
   /** Detaches; false when the space did not hold it. */
   removeReference(input: { artifactId: string; spaceId: string }): Promise<boolean>;
-  /** The stored objects of every attachment in these chats, by id; an empty list reads none. */
+  /**
+   * The stored objects of every attachment in these chats, each one's
+   * earlier versions included, by id then key; an empty list reads none.
+   */
   listBlobsInChats(chatIds: readonly string[]): Promise<ArtifactBlobRecord[]>;
   /**
    * The artifacts in these chats that must outlive them, by id: a space

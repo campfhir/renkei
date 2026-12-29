@@ -23,6 +23,7 @@ import { openAttachmentStream } from '@/lib/chat/attachments';
 import { parseRange, rangeStillApplies } from '@/lib/http-range';
 import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
 import { deleteArtifact, detachFromSpace } from '@/lib/chat/artifact-library';
+import { currentVersionOf, earlierVersion } from '@/lib/chat/artifact-versions';
 
 export const runtime = 'nodejs';
 
@@ -38,10 +39,28 @@ export async function GET(
   const { session } = ready.context;
   const access = await resolveArtifactAccess(session.subject, attachmentId);
   if (!access) return jsonError(404, 'not-found', 'No such file');
-  const { row } = access;
+  // `?version=` reads the file as it was (artifact-versions.ts); the
+  // newest version, like no version at all, is the file as it is now.
+  const askedVersion = new URL(request.url).searchParams.get('version');
+  let row: Pick<
+    typeof access.row,
+    'id' | 'blobKey' | 'filename' | 'contentType' | 'sizeBytes' | 'ownerSubject'
+  > = access.row;
+  let stamp = access.row.updatedAt.getTime().toString(36);
+  if (askedVersion !== null) {
+    if (!/^[1-9]\d{0,8}$/.test(askedVersion)) return jsonError(404, 'not-found', 'No such version');
+    const number = Number(askedVersion);
+    const earlier = await earlierVersion(access.row, number);
+    if (earlier) {
+      row = { ...earlier, id: access.row.id, ownerSubject: access.row.ownerSubject };
+      stamp = `v${number}`;
+    } else if (number !== (await currentVersionOf(access.row.id))) {
+      return jsonError(404, 'not-found', 'No such version');
+    }
+  }
   // The file as it is now: a replaced file is another one, and a download
   // of the old one does not resume into it.
-  const etag = `"${row.id}-${row.updatedAt.getTime().toString(36)}"`;
+  const etag = `"${row.id}-${stamp}"`;
   const asked = rangeStillApplies(request.headers.get('if-range'), etag)
     ? parseRange(request.headers.get('range'), row.sizeBytes)
     : 'whole';
