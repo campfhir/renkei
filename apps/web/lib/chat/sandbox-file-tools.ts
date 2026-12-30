@@ -30,12 +30,7 @@ import { sbReadFile, sbWriteFile, type SandboxTarget } from '@renkei/sandbox-cli
 import { outputMediaType } from '@renkei/connector-sandbox';
 import { findAttachment } from './attachment-tools';
 import { fileCipherFor } from './artifact-access';
-import {
-  listAttachments,
-  listSpaceArtifacts,
-  readAttachmentBytes,
-  type AttachmentRow,
-} from './attachments';
+import { listAttachments, listSpaceArtifacts, type AttachmentRow } from './attachments';
 import type { ContentCipher } from './content-crypto';
 import { formatByteSize } from '@/lib/byte-size';
 import { logger } from '@/lib/logger';

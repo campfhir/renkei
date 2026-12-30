@@ -16,7 +16,7 @@ import { sanitizeBytes } from '@renkei/document-render';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { fileCipherFor } from './artifact-access';
-import { listAttachments, readAttachmentBytes, type AttachmentRow } from './attachments';
+import { listAttachments, type AttachmentRow } from './attachments';
 import type { ContentCipher } from './content-crypto';
 
 /** What the picker needs of a stored file. */

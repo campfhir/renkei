@@ -16,12 +16,7 @@ import type { DataTable } from '@/lib/chart-data/table';
 import { readWorkbook } from '@/lib/chart-data/workbook';
 import { fileCipherFor } from './artifact-access';
 import { findAttachment } from './attachment-tools';
-import {
-  listAttachments,
-  listSpaceArtifacts,
-  readAttachmentBytes,
-  type AttachmentRow,
-} from './attachments';
+import { listAttachments, listSpaceArtifacts, type AttachmentRow } from './attachments';
 import type { ContentCipher } from './content-crypto';
 import type { LocalToolContext } from './local-tools';
 import { listMessages } from './messages';
