@@ -17,7 +17,11 @@ jest.mock('./attachments', () => ({
   ...jest.requireActual<typeof import('./attachments')>('./attachments'),
   listAttachments: jest.fn(),
 }));
-jest.mock('./artifact-access', () => ({ fileCipherFor: jest.fn() }));
+// No file here is a copy of one kept elsewhere: a missing object is not fetched again.
+jest.mock('./artifact-access', () => ({
+  fileCipherFor: jest.fn(),
+  resolveArtifactAccess: async () => null,
+}));
 jest.mock('@renkei/blob-store', () => ({ resolveTenantBlobStore: jest.fn() }));
 
 const { resolveTenantBlobStore } = jest.requireMock<{ resolveTenantBlobStore: jest.Mock }>(

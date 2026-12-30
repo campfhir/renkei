@@ -766,41 +766,10 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
     },
     async listCopiesInChats(chatIds) {
       if (chatIds.length === 0) return [];
-      const rows = await db()
-        .selectFrom('artifacts as a')
-        .innerJoin('artifact_sources as s', 's.artifact_id', 'a.id')
-        .innerJoin('chats as c', 'c.id', 'a.chat_id')
-        .select(['a.id', 'a.chat_id', 'a.blob_key'])
-        .where('a.chat_id', 'in', [...chatIds])
-        .whereRef('a.owner_subject', '=', 'c.owner_subject')
-        .where((eb) =>
-          eb.not(
-            eb.or([
-              eb.exists(
-                eb
-                  .selectFrom('artifact_versions as v')
-                  .select('v.id')
-                  .whereRef('v.artifact_id', '=', 'a.id')
-              ),
-              eb.exists(
-                eb
-                  .selectFrom('artifact_references as r')
-                  .select('r.id')
-                  .whereRef('r.artifact_id', '=', 'a.id')
-              ),
-              eb.exists(
-                eb
-                  .selectFrom('resource_access_grants as g')
-                  .select('g.id')
-                  .where('g.resource_kind', '=', 'artifact')
-                  .whereRef('g.resource_id', '=', 'a.id')
-              ),
-            ])
-          )
-        )
-        .orderBy('a.id')
-        .execute();
-      return rows.map((row) => ({ id: row.id, chatId: row.chat_id, blobKey: row.blob_key }));
+      return copies(copiesQuery(db()).where('a.chat_id', 'in', [...chatIds]));
+    },
+    async listCopiesInArchivedChats() {
+      return copies(copiesQuery(db()).where('c.archived_at', 'is not', null));
     },
     async listKeptInChats(chatIds) {
       if (chatIds.length === 0) return [];
@@ -846,4 +815,46 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
       return Number(result.numUpdatedRows);
     },
   };
+}
+
+/** Copies of SharePoint and OneDrive files that can go (types.ts, listCopiesInChats), before the chats are named. */
+function copiesQuery(db: Kysely<DB>) {
+  return db
+    .selectFrom('artifacts as a')
+    .innerJoin('artifact_sources as s', 's.artifact_id', 'a.id')
+    .innerJoin('chats as c', 'c.id', 'a.chat_id')
+    .select(['a.id', 'a.chat_id', 'a.blob_key'])
+    .whereRef('a.owner_subject', '=', 'c.owner_subject')
+    .where((eb) =>
+      eb.not(
+        eb.or([
+          eb.exists(
+            eb
+              .selectFrom('artifact_versions as v')
+              .select('v.id')
+              .whereRef('v.artifact_id', '=', 'a.id')
+          ),
+          eb.exists(
+            eb
+              .selectFrom('artifact_references as r')
+              .select('r.id')
+              .whereRef('r.artifact_id', '=', 'a.id')
+          ),
+          eb.exists(
+            eb
+              .selectFrom('resource_access_grants as g')
+              .select('g.id')
+              .where('g.resource_kind', '=', 'artifact')
+              .whereRef('g.resource_id', '=', 'a.id')
+          ),
+        ])
+      )
+    );
+}
+
+async function copies(
+  query: ReturnType<typeof copiesQuery>
+): Promise<{ id: string; chatId: string | null; blobKey: string }[]> {
+  const rows = await query.orderBy('a.id').execute();
+  return rows.map((row) => ({ id: row.id, chatId: row.chat_id, blobKey: row.blob_key }));
 }

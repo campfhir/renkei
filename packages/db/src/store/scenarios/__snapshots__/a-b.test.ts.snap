@@ -2005,6 +2005,13 @@ exports[`scenarios: a-b artifacts.listComments: oldest first; none for a file no
 ]
 `;
 
+exports[`scenarios: a-b artifacts.listCopiesInArchivedChats: the same copies, of archived chats only 1`] = `
+[
+  "00000000-0000-4000-8000-000000001011",
+  "00000000-0000-4000-8000-000000001015",
+]
+`;
+
 exports[`scenarios: a-b artifacts.listCopiesInChats: copies of a SharePoint file in the listed chats, less one with a change waiting and those a space or a person holds 1`] = `
 [
   [

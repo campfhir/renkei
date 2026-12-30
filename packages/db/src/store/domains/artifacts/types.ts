@@ -397,6 +397,8 @@ export interface ArtifactStore {
    * owner's own, held by no space and shared with nobody. By id; an empty list reads none.
    */
   listCopiesInChats(chatIds: readonly string[]): Promise<ArtifactBlobRecord[]>;
+  /** The same, of every archived chat: for the one pass over chats archived before copies were dropped. */
+  listCopiesInArchivedChats(): Promise<ArtifactBlobRecord[]>;
   /** Clears `chat_id` on these rows, leaving everything else; returns how many. */
   detachFromChats(artifactIds: readonly string[]): Promise<number>;
 }

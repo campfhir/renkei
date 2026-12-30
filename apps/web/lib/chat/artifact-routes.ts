@@ -58,7 +58,6 @@ import {
   listOriginalVersions,
   refreshFromOriginal,
   restoreOriginalVersion,
-  fetchCopyAgain,
   saveArtifactBack,
   sourceViewOf,
   takeOptions,
@@ -247,12 +246,7 @@ export async function outlineRoute(request: NextRequest, artifactId: string): Pr
   if (asked === null && (await refreshFromOriginal(session.subject, access, await takeOptions()))) {
     opened = (await resolveArtifactAccess(session.subject, artifactId)) ?? access;
   }
-  let read = await readArtifactOutline(opened, asked === null ? null : Number(asked));
-  // The copy of a file in an archived chat is gone: it is fetched again.
-  if (!read.ok && read.err.type === 'STORE' && asked === null) {
-    const again = await fetchCopyAgain(session.subject, artifactId);
-    if (again) read = await readArtifactOutline(again, null);
-  }
+  const read = await readArtifactOutline(opened, asked === null ? null : Number(asked));
   if (!read.ok) {
     return jsonError(
       EDIT_ERROR_STATUS[read.err.type],

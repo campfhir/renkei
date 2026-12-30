@@ -184,6 +184,15 @@ test('a SharePoint file is brought into a chat, changed, and saved back over the
       .filter({ visible: true });
     await expect(picture.getByText(`after-${tag}`)).toBeVisible();
 
+    // The editor does the same when it is what finds the copy gone.
+    await page.request.patch(`/api/chat/chats/${chatId}`, { data: { archived: false } });
+    await page.request.patch(`/api/chat/chats/${chatId}`, { data: { archived: true } });
+    const artifactId = (await picture.getByTestId('artifact-download').getAttribute('href'))
+      ?.split('/')
+      .pop();
+    const outline = await page.request.get(`/api/chat/artifacts/${artifactId}/outline`);
+    expect(outline.ok(), await outline.text()).toBe(true);
+
     // A copy that cannot be fetched again says so in the picture's place.
     await page.route('**/api/chat/attachments/*/preview*', (route) =>
       route.fulfill({ status: 404, json: { error: 'The file is unavailable.', code: 'store' } })

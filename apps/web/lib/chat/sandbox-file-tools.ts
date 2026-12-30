@@ -25,6 +25,7 @@
  * verb that can only fail.
  */
 
+import { readFileBytes } from './artifact-save-back';
 import { sbReadFile, sbWriteFile, type SandboxTarget } from '@renkei/sandbox-client';
 import { outputMediaType } from '@renkei/connector-sandbox';
 import { findAttachment } from './attachment-tools';
@@ -144,6 +145,7 @@ export function sandboxFileTools(): LocalTool[] {
           return errorResult('Name the file: attachmentId, or filename (or "last").');
         }
         let file: {
+          id: string;
           filename: string;
           contentType: string;
           blobKey: string;
@@ -176,7 +178,7 @@ export function sandboxFileTools(): LocalTool[] {
           file = { ...picked.file, cipher: await fileCipherFor(context, picked.file) };
         }
         if (!file.cipher) return errorResult('No key opens this file for you.');
-        const object = await readAttachmentBytes(file, file.cipher);
+        const object = await readFileBytes(context.subject, file.id, file, file.cipher);
         if (!object.ok) {
           return errorResult(
             object.err.type === 'UNCONFIGURED'

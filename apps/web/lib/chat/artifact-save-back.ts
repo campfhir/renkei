@@ -38,6 +38,7 @@ import {
   type OriginalVersionView,
 } from './artifact-source';
 import { readAttachmentBytes, type AttachmentRow, type ReadBytesError } from './attachments';
+import type { ContentCipher } from './content-crypto';
 import { currentVersionOf } from './artifact-versions';
 import { executeUpload } from '@/lib/upload-executors';
 import {
@@ -302,4 +303,20 @@ export async function fetchCopyAgain(
   if (!access || access.role !== 'owner') return null;
   const taken = await takeOriginal(subject, access, await takeOptions());
   return taken.ok ? resolveArtifactAccess(subject, artifactId) : null;
+}
+
+/**
+ * A file's bytes for a reader acting as `subject`: as kept, or, when the
+ * copy of a SharePoint or OneDrive file is gone, as fetched again.
+ */
+export async function readFileBytes(
+  subject: string,
+  artifactId: string,
+  file: { blobKey: string; sizeBytes?: number },
+  cipher: ContentCipher
+): Promise<Awaited<ReturnType<typeof readAttachmentBytes>>> {
+  const bytes = await readAttachmentBytes(file, cipher);
+  if (bytes.ok || bytes.err.type !== 'NOT_FOUND') return bytes;
+  const again = await fetchCopyAgain(subject, artifactId);
+  return again ? readAttachmentBytes(again.row, again.cipher) : bytes;
 }

@@ -25,6 +25,7 @@ import {
 import type { ArtifactAccess } from './artifact-access';
 import { replaceArtifactBytes, type VersionAuthor } from './artifact-library';
 import { currentVersionOf, earlierVersion } from './artifact-versions';
+import { readFileBytes } from './artifact-save-back';
 import { readAttachmentBytes, type AttachmentRow } from './attachments';
 import type { OutboundRedactor } from './outbound-redaction';
 
@@ -61,10 +62,14 @@ async function bytesOf(
   if (file.sizeBytes > MAX_EDITABLE_BYTES) {
     return refused('TOO_LARGE', 'The file is too large to edit here.');
   }
-  const bytes = await readAttachmentBytes(
-    { blobKey: file.blobKey, sizeBytes: file.sizeBytes },
-    access.cipher
-  );
+  // Only its owner fetches a dropped copy again: it is read on their connection.
+  const bytes =
+    earlier || access.role !== 'owner'
+      ? await readAttachmentBytes(
+          { blobKey: file.blobKey, sizeBytes: file.sizeBytes },
+          access.cipher
+        )
+      : await readFileBytes(row.ownerSubject, row.id, row, access.cipher);
   if (bytes.ok) return ok(bytes.val);
   return bytes.err.type === 'CONTENT_KEY'
     ? refused('CONTENT_KEY', 'The file is sealed under a key this session cannot open.')

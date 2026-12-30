@@ -16,6 +16,7 @@ import { isUuid } from '@/lib/uuid';
 import { jsonError, readBytesError } from '@/lib/chat/route-support';
 import { openAttachmentStream } from '@/lib/chat/attachments';
 import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
+import { fetchCopyAgain } from '@/lib/chat/artifact-save-back';
 import { officeContentType } from '@/lib/chat/office-app';
 import { openLinkKey, openOpenLink } from '@/lib/chat/open-link';
 
@@ -30,7 +31,14 @@ async function answer(request: NextRequest, withBody: boolean): Promise<Response
   if (!claim || !isUuid(claim.artifactId)) return jsonError(404, 'not-found', 'No such file');
   const access = await resolveArtifactAccess(claim.subject, claim.artifactId);
   if (!access) return jsonError(404, 'not-found', 'No such file');
-  const { row } = access;
+  // The copy of a SharePoint or OneDrive file in an archived chat is gone: it is fetched again.
+  let opened = access;
+  let file = withBody ? await openAttachmentStream(access.row, access.cipher) : null;
+  if (file && !file.ok && file.err.type === 'NOT_FOUND') {
+    opened = (await fetchCopyAgain(claim.subject, claim.artifactId)) ?? access;
+    if (opened !== access) file = await openAttachmentStream(opened.row, opened.cipher);
+  }
+  const { row } = opened;
   const encodedName = encodeURIComponent(row.filename).replace(/'/g, '%27');
   const headers = {
     'Content-Type': officeContentType(row.filename) ?? 'application/octet-stream',
@@ -40,8 +48,7 @@ async function answer(request: NextRequest, withBody: boolean): Promise<Response
     'Cache-Control': 'private, no-store',
     Allow: ALLOWED,
   };
-  if (!withBody) return new Response(null, { status: 200, headers });
-  const file = await openAttachmentStream(row, access.cipher);
+  if (!file) return new Response(null, { status: 200, headers });
   if (!file.ok) return readBytesError(file.err.type);
   logger.info('{actor} opened "{filename}" in a desktop app', {
     component: 'web/open-link',

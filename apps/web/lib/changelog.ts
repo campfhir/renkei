@@ -52,7 +52,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'added',
         title: 'Work on SharePoint and OneDrive files here, and save them back',
         detail:
-          'Ask a chat to open a SharePoint or OneDrive file and it shows under the reply. Edit opens it as it is there now; your changes go back as one new version when you press Save, or close the editor. If someone changed it meanwhile, it asks first: take their version, or overwrite it. The version list is SharePoint’s or OneDrive’s own, and the file does not count against your storage here. Archiving a chat drops its copies; they are fetched again if you look at the chat.',
+          'Ask a chat to open a SharePoint or OneDrive file and it shows under the reply. Edit opens it as it is there now; your changes go back as one new version when you press Save, or close the editor. If someone changed it meanwhile, it asks first: take their version, or overwrite it. The version list is SharePoint’s or OneDrive’s own, and the file does not count against your storage here. Archiving a chat drops its copies; they are fetched again when you, or the model working for you, next open the file.',
       },
       {
         kind: 'added',

@@ -1052,6 +1052,25 @@ export const artifactScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'artifacts.listCopiesInArchivedChats',
+    name: 'the same copies, of archived chats only',
+    fixture: {
+      ...writeFixture,
+      chats: (world.chats ?? []).map((chat) =>
+        chat.id === CHAT.annA ? { ...chat, archived_at: at(50) } : chat
+      ),
+      artifact_sources: [W.ocrA, W.sent, A.bobShared].map((id) => ({
+        artifact_id: id,
+        connector: 'sharepoint',
+        drive_id: 'drive-1',
+        item_id: `item-${id}`,
+        web_url: 'https://contoso.sharepoint.com/sites/ops/file.xlsx',
+        created_at: at(2),
+      })),
+    },
+    run: async (store) => ids(await store.artifacts.listCopiesInArchivedChats()),
+  },
+  {
     method: 'artifacts.listKeptInChats',
     name: 'referenced, shared or foreign-owned rows of the listed chats only, by id',
     fixture: writeFixture,
