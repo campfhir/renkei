@@ -731,6 +731,11 @@ export async function replaceArtifactBytes(input: {
   author?: VersionAuthor;
   /** What kind of change this is, for the version list; never the file's words. */
   summary?: string;
+  /**
+   * For an undo: the bytes are those of this earlier version, which the
+   * file steps back to. No version is added; the ones after it go.
+   */
+  rewindTo?: number;
 }): Promise<Result<AttachmentRow, ArtifactActError>> {
   const { row } = input.access;
   if (input.access.role !== 'owner') return err('FORBIDDEN' as const);
@@ -764,6 +769,12 @@ export async function replaceArtifactBytes(input: {
   const artifacts = getDataStore().artifacts;
   // The old digest described the old bytes: it starts over.
   await artifacts.adoptContent(row.id, temp.val.id);
+  if (input.rewindTo !== undefined) {
+    const gone = await artifacts.rewindVersions(row.id, input.rewindTo, temp.val.blobKey);
+    for (const key of gone ?? []) await store.val.deleteObject(key);
+    const rewound = await getAttachment(row.id);
+    return rewound ? ok(rewound) : err('NOT_FOUND' as const);
+  }
   const author = input.author ?? { subject: row.ownerSubject, kind: 'person' as const };
   await artifacts.recordVersion({
     artifactId: row.id,

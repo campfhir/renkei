@@ -2511,6 +2511,23 @@ exports[`scenarios: a-b artifacts.resolveComment: settles one and opens it again
 ]
 `;
 
+exports[`scenarios: a-b artifacts.rewindVersions: the later versions go and the one stepped back to is told by the new bytes; no such version changes nothing 1`] = `
+[
+  null,
+  [
+    "blob/00000000-0000-4000-8000-000000001002",
+    "blob/chart-v1",
+  ],
+  [
+    [
+      1,
+      "blob/again",
+    ],
+  ],
+  null,
+]
+`;
+
 exports[`scenarios: a-b artifacts.setReferenceMode: held: changed; not held: false 1`] = `
 [
   true,

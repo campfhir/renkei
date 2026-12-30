@@ -1,6 +1,10 @@
 import type { DocumentOutline, OutlinePart } from '@renkei/document-edit/pure';
 import {
   FILE_THREAD,
+  canRedo,
+  canUndo,
+  undoRequest,
+  threadName,
   NOTES_FIELD,
   askPrompt,
   canComment,
@@ -1059,6 +1063,83 @@ describe('a file copied from SharePoint', () => {
     ).toBeNull();
     // A file of here keeps its own numbered versions.
     expect(statusLine(opened())).toBe('Version 3');
+  });
+
+  describe('undo and redo', () => {
+    const first = () => opened().outline?.parts[0].id ?? '';
+    /** A change made and answered: the file is at the next version. */
+    const changed = (state = opened()) => {
+      const out = fold(state, { type: 'removed', part: first() }, { type: 'sent' });
+      return fold(out, { type: 'saved', version: out.version + 1, outline: three() });
+    };
+
+    it('a change that landed can be taken back to the version it was made to', () => {
+      expect(canUndo(opened())).toBe(false);
+      const once = changed();
+      expect(undoRequest(once)).toEqual({ version: opened().version });
+      const twice = changed(once);
+      expect(undoRequest(twice)).toEqual({ version: once.version });
+    });
+
+    it('undone, a change can be made again, and making it again can be undone', () => {
+      const going = fold(changed(), { type: 'undoStarted' });
+      expect(canUndo(going)).toBe(false);
+      const back = fold(going, { type: 'undid', version: 3, outline: three() });
+      expect(back.version).toBe(3);
+      expect(canUndo(back)).toBe(false);
+      expect(canRedo(back)).toBe(true);
+
+      const again = fold(back, { type: 'redone' });
+      expect(nextRequest(again)).toEqual({
+        baseVersion: 3,
+        ops: [{ op: 'remove', part: first() }],
+      });
+      const landed = fold(again, { type: 'sent' }, { type: 'saved', version: 4, outline: three() });
+      expect(canRedo(landed)).toBe(false);
+      expect(undoRequest(landed)).toEqual({ version: 3 });
+    });
+
+    it('a new change after an undo leaves nothing to make again', () => {
+      const back = fold(
+        changed(),
+        { type: 'undoStarted' },
+        { type: 'undid', version: 3, outline: three() }
+      );
+      expect(canRedo(fold(back, { type: 'duplicated', part: first() }))).toBe(false);
+    });
+
+    it('text still being typed keeps the keys for the browser’s own undo', () => {
+      const part = opened().outline?.parts[0];
+      const field = part?.fields[0];
+      if (!part || !field) throw new Error('fixture');
+      const typing = fold(changed(), { type: 'typed', part: part.id, field: field.id, text: 'x' });
+      expect(canUndo(typing)).toBe(false);
+    });
+
+    it('a refused undo says why and lets the steps go', () => {
+      const refused = fold(
+        changed(),
+        { type: 'undoStarted' },
+        { type: 'undoFailed', error: 'No such version' }
+      );
+      expect(refused.notice).toBe('No such version');
+      expect(canUndo(refused)).toBe(false);
+    });
+
+    it('nothing is undone in a file that is only read, or while a change is on its way', () => {
+      expect(canUndo({ ...changed(), canEdit: false })).toBe(false);
+      expect(canUndo(fold(changed(), { type: 'removed', part: first() }))).toBe(false);
+    });
+  });
+
+  it('one thread is open at a time, named for its part, and Escape closes it', () => {
+    const second = opened().outline?.parts[1].id ?? '';
+    const open = fold(opened(), { type: 'threadToggled', thread: second });
+    expect(threadName(open)).toBe('slide 2');
+    expect(threadName(fold(open, { type: 'threadToggled', thread: FILE_THREAD }))).toBe('the file');
+    expect(threadName(fold(open, { type: 'threadClosed' }))).toBeNull();
+    const shut = opened();
+    expect(fold(shut, { type: 'threadClosed' })).toBe(shut);
   });
 
   it('a refused save says why and can be pressed again', () => {

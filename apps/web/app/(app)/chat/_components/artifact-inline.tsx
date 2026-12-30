@@ -700,7 +700,8 @@ export default function ArtifactInline({
         filename={artifact.filename}
         sizeBytes={artifact.sizeBytes}
         icon={iconFor(kind)}
-        onEdit={editableKind(artifact.filename) ? () => setEditing(true) : undefined}
+        onEdit={() => setEditing(true)}
+        viewOnly={!editableKind(artifact.filename)}
         onOpen={officeScheme(artifact.filename) ? () => void openInApp(artifact) : undefined}
       />
       {editing ? (

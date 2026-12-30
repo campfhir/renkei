@@ -103,6 +103,14 @@ export interface EditorState {
   thread: string | null;
   /** A comment being written, by the thread it is for. */
   commentDrafts: Readonly<Record<string, string>>;
+  /** The changes made since the file was opened, oldest first: the version each was made to, and what it was. */
+  done: readonly { from: number; ops: readonly EditOp[] }[];
+  /** The changes undone, the next to make again last; a new change empties it. */
+  undone: readonly (readonly EditOp[])[];
+  /** True while the file is on its way back a step. */
+  undoing: boolean;
+  /** True while the request that is out makes an undone change again. */
+  redoing: boolean;
 }
 
 export interface Loaded {
@@ -171,7 +179,15 @@ export type EditorAction =
   /** The earlier version asked for has been read. */
   | { type: 'versionOpened'; version: number; outline: DocumentOutline }
   | { type: 'commentsLoaded'; comments: CommentRow[] }
+  /** Undo was pressed, and the request to step back went out. */
+  | { type: 'undoStarted' }
+  | { type: 'undid'; version: number; outline: DocumentOutline }
+  | { type: 'undoFailed'; error: string }
+  /** Redo was pressed: the last change undone waits to go out again. */
+  | { type: 'redone' }
   | { type: 'threadToggled'; thread: string }
+  /** Escape, or a press outside the open thread. */
+  | { type: 'threadClosed' }
   | { type: 'commentTyped'; thread: string; text: string }
   /** The comment went out: its box empties. */
   | { type: 'commentSent'; thread: string }
@@ -210,6 +226,10 @@ export function initEditor(filename: string): EditorState {
     comments: null,
     thread: null,
     commentDrafts: {},
+    done: [],
+    undone: [],
+    undoing: false,
+    redoing: false,
   };
 }
 
@@ -248,7 +268,29 @@ export function supports(state: EditorState, op: EditOpName): boolean {
 }
 
 function queued(state: EditorState, op: EditOp): EditorState {
-  return { ...state, queue: [...state.queue, op], notice: null };
+  // A new change is the end of what could be made again.
+  return { ...state, queue: [...state.queue, op], notice: null, undone: [] };
+}
+
+const idle = (state: EditorState): boolean =>
+  editable(state) && !saving(state) && !state.undoing && !state.savingBack && !state.conflict;
+
+/**
+ * Whether the last change can be taken back now. Not while text typed in
+ * a field has yet to be handed over: there the browser's own undo, of
+ * the typing, is what the keys mean.
+ */
+export function canUndo(state: EditorState): boolean {
+  return idle(state) && state.done.length > 0 && Object.keys(state.drafts).length === 0;
+}
+
+export function canRedo(state: EditorState): boolean {
+  return idle(state) && state.undone.length > 0 && Object.keys(state.drafts).length === 0;
+}
+
+/** The version an undo goes back to; null when there is nothing to undo now. */
+export function undoRequest(state: EditorState): { version: number } | null {
+  return canUndo(state) ? { version: state.done[state.done.length - 1].from } : null;
 }
 
 /**
@@ -586,6 +628,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         outline: action.outline,
         sending: null,
         queue,
+        // One request is one step to take back, whatever it carried.
+        done: [...state.done, { from: state.version, ops: state.sending ?? [] }],
+        redoing: false,
       };
       // A draft the file now agrees with has been saved; one typed since stays.
       const drafts: Record<string, string> = {};
@@ -624,6 +669,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         drafts: {},
         notice: action.error,
         stale: action.stale,
+        // A change that would not be made again leaves nothing behind it to make.
+        undone: state.redoing ? [] : state.undone,
+        redoing: false,
       };
     case 'noticeDismissed':
       return { ...state, notice: null };
@@ -649,6 +697,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         version: action.version,
         originals: null,
         source: state.source ? { ...state.source, savedVersion: action.version } : null,
+        // The steps back were versions kept here, which saving let go.
+        done: [],
+        undone: [],
       };
     case 'saveBackFailed':
       return { ...state, savingBack: false, conflict: false, notice: action.error };
@@ -704,6 +755,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...state, comments: action.comments };
     case 'threadToggled':
       return { ...state, thread: state.thread === action.thread ? null : action.thread };
+    case 'threadClosed':
+      return state.thread === null ? state : { ...state, thread: null };
     case 'commentTyped':
       return {
         ...state,
@@ -723,6 +776,36 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         },
         notice: action.error,
       };
+    case 'undoStarted':
+      return canUndo(state) ? { ...state, undoing: true, notice: null } : state;
+    case 'undid': {
+      const last = state.done[state.done.length - 1];
+      if (!state.undoing || !last) return state;
+      return {
+        ...state,
+        undoing: false,
+        version: action.version,
+        outline: action.outline,
+        done: state.done.slice(0, -1),
+        undone: [...state.undone, last.ops],
+        editing: null,
+        renaming: null,
+        versions: null,
+      };
+    }
+    case 'undoFailed':
+      // The file is not where the steps thought it was: they are let go.
+      return { ...state, undoing: false, done: [], undone: [], notice: action.error };
+    case 'redone': {
+      if (!canRedo(state)) return state;
+      return {
+        ...state,
+        queue: [...state.undone[state.undone.length - 1]],
+        undone: state.undone.slice(0, -1),
+        redoing: true,
+        notice: null,
+      };
+    }
     case 'restoreSent':
       return state.viewing !== null && state.canEdit ? { ...state, restoring: true } : state;
     case 'restoreFailed':
@@ -809,6 +892,17 @@ export function canComment(state: EditorState): boolean {
  * A thread's comments, oldest first. The file's own thread also holds
  * the comments whose part is no longer in the file.
  */
+/** What the open thread is about, in the words its comments are filed under; null with none open. */
+export function threadName(state: EditorState): string | null {
+  if (state.thread === null) return null;
+  const outline = state.outline;
+  const index = outline?.parts.findIndex((part) => part.id === state.thread) ?? -1;
+  if (!outline || index === -1) return 'the file';
+  if (outline.kind === 'slides') return `slide ${index + 1}`;
+  if (outline.kind === 'document') return `paragraph ${index + 1}`;
+  return outline.parts[index].label;
+}
+
 export function commentsOn(state: EditorState, thread: string): CommentRow[] {
   const comments = state.comments ?? [];
   if (thread !== FILE_THREAD) return comments.filter((comment) => comment.partId === thread);

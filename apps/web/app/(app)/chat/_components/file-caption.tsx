@@ -21,9 +21,12 @@ export default function FileCaption({
   icon,
   as: Tag = 'figcaption',
   onEdit,
+  viewOnly = false,
   onOpen,
 }: {
-  /** Shows the file beside the chat for a look and small changes; left out for a kind with no editor. */
+  /** True for a kind the panel only shows: the press then reads View. */
+  viewOnly?: boolean;
+  /** Shows the file beside the chat, for a look and, where its kind has an editor, small changes. */
   onEdit?: () => void;
   /** Hands the file to the desktop app that opens its kind; left out for a kind no such app opens. */
   onOpen?: () => void;
@@ -51,8 +54,8 @@ export default function FileCaption({
           data-testid="artifact-edit"
           className="ml-1 flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950"
         >
-          <Icon path={ICONS.pencil} className="h-3.5 w-3.5" />
-          Edit
+          <Icon path={viewOnly ? ICONS.file : ICONS.pencil} className="h-3.5 w-3.5" />
+          {viewOnly ? 'View' : 'Edit'}
         </button>
       ) : null}
       {onOpen ? (

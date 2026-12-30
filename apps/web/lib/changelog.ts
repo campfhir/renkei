@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-30',
     entries: [
       {
+        kind: 'changed',
+        title: 'Undo, floating comments, and a viewer for pictures and PDFs in the file panel',
+        detail:
+          'In the editor, Ctrl+Z (⌘Z) takes the last change back without adding a version, and Ctrl+Shift+Z or Ctrl+Y makes it again. A comment thread now floats over the slide, paragraph or sheet it is about instead of pushing the content down. Pictures and PDFs open in the same panel to be looked at; any other kind says it is unsupported and offers its download.',
+      },
+      {
         kind: 'added',
         title: 'Work on SharePoint and OneDrive files here, and save them back',
         detail:

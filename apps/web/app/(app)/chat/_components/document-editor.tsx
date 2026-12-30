@@ -18,8 +18,10 @@
  */
 
 import { SOURCE_NAME } from '@/lib/chat/artifact-source';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { editableKind } from '@renkei/document-edit/pure';
+import FileViewer from './file-viewer';
 import {
   Badge,
   Button,
@@ -58,7 +60,9 @@ import {
   canRemove,
   canRestore,
   cellText,
+  canRedo,
   canRestoreOriginal,
+  canUndo,
   canSaveBack,
   chartPlaces,
   conflictText,
@@ -79,6 +83,8 @@ import {
   shownOutline,
   shownParts,
   statusLine,
+  threadName,
+  undoRequest,
   supports,
   versionAuthor,
   type EditorAction,
@@ -138,6 +144,7 @@ function CommentButton({
       <IconButton
         size="sm"
         label={`Comments on ${name}`}
+        data-thread-anchor={thread}
         aria-expanded={state.thread === thread}
         onClick={() => dispatch({ type: 'threadToggled', thread })}
       >
@@ -150,7 +157,13 @@ function CommentButton({
   );
 }
 
-/** A thread: what has been said about a part, and a box to say more. */
+const THREAD_WIDTH = 320;
+
+/**
+ * The open thread: what has been said about a part, and a box to say
+ * more. It floats over the content beside the press that opened it, and
+ * on a phone along the bottom; Escape or a press elsewhere closes it.
+ */
 function Thread({
   state,
   dispatch,
@@ -166,10 +179,57 @@ function Thread({
 }) {
   const comments = commentsOn(state, thread);
   const draft = state.commentDrafts[thread] ?? '';
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const box = panel.current;
+      const anchor = document.querySelector(`[data-thread-anchor="${CSS.escape(thread)}"]`);
+      if (!box || !anchor) return;
+      const at = anchor.getBoundingClientRect();
+      const left = Math.max(
+        8,
+        Math.min(at.right - THREAD_WIDTH, window.innerWidth - THREAD_WIDTH - 8)
+      );
+      // Under the press, or above it where the window ends first.
+      const under = at.bottom + 6;
+      const top =
+        under + box.offsetHeight > window.innerHeight - 8 ? at.top - 6 - box.offsetHeight : under;
+      box.style.setProperty('--thread-left', `${left}px`);
+      box.style.setProperty('--thread-top', `${Math.max(8, top)}px`);
+    };
+    place();
+    const close = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Node) || panel.current?.contains(target)) return;
+      // The press that opened it closes it itself.
+      if (target instanceof Element && target.closest('[data-thread-anchor]')) return;
+      dispatch({ type: 'threadClosed' });
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      // Only the thread goes: the panel's own Escape, which closes it, stands down.
+      event.preventDefault();
+      dispatch({ type: 'threadClosed' });
+    };
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', key);
+    };
+  }, [thread, comments.length, dispatch]);
   return (
     <div
+      ref={panel}
+      role="dialog"
+      aria-label={`Comments on ${name}`}
       data-testid="document-editor-thread"
-      className="mt-3 space-y-2 rounded-md border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-950"
+      style={{ width: THREAD_WIDTH }}
+      className={`${menuClass()} fixed top-[var(--thread-top,-9999px)] left-[var(--thread-left,0px)] z-30 max-h-[60vh] space-y-2 overflow-y-auto p-3 max-sm:inset-x-2 max-sm:top-auto max-sm:bottom-2 max-sm:!w-auto`}
     >
       {comments.map((comment) => (
         <div key={comment.id} className={`text-sm ${comment.resolved ? 'opacity-60' : ''}`}>
@@ -306,11 +366,9 @@ function PartCard({
   part,
   number,
   bytes,
-  calls,
 }: {
   state: EditorState;
   dispatch: (action: EditorAction) => void;
-  calls: CommentCalls;
   part: OutlinePart;
   number: number;
   bytes: ArrayBuffer | null;
@@ -511,15 +569,6 @@ function PartCard({
           />
         ) : null}
       </div>
-      {state.thread === part.id ? (
-        <Thread
-          state={state}
-          dispatch={dispatch}
-          calls={calls}
-          thread={part.id}
-          name={name.toLowerCase()}
-        />
-      ) : null}
     </li>
   );
 }
@@ -557,11 +606,9 @@ const NUMERIC = /^[-(]?[$€£¥]?[\d.,]+%?\)?$/;
 function Workbook({
   state,
   dispatch,
-  calls,
 }: {
   state: EditorState;
   dispatch: (action: EditorAction) => void;
-  calls: CommentCalls;
 }) {
   const sheets = shownParts(state);
   const sheet = openPart(state);
@@ -799,15 +846,6 @@ function Workbook({
           </span>
         </div>
       ) : null}
-      {tabbed && state.thread === sheet.id ? (
-        <Thread
-          state={state}
-          dispatch={dispatch}
-          calls={calls}
-          thread={sheet.id}
-          name={sheet.label}
-        />
-      ) : null}
     </div>
   );
 }
@@ -926,13 +964,11 @@ function BlockMenu({
 function Block({
   state,
   dispatch,
-  calls,
   part,
   number,
 }: {
   state: EditorState;
   dispatch: (action: EditorAction) => void;
-  calls: CommentCalls;
   part: OutlinePart;
   number: number;
 }) {
@@ -1002,6 +1038,7 @@ function Block({
             <button
               type="button"
               aria-label={`Comments on ${name}`}
+              data-thread-anchor={part.id}
               aria-expanded={state.thread === part.id}
               onClick={() => dispatch({ type: 'threadToggled', thread: part.id })}
               className={`${grip} ${quiet}`}
@@ -1079,11 +1116,6 @@ function Block({
           ) : null}
         </div>
       </div>
-      {state.thread === part.id ? (
-        <div className="ml-7">
-          <Thread state={state} dispatch={dispatch} calls={calls} thread={part.id} name={name} />
-        </div>
-      ) : null}
     </li>
   );
 }
@@ -1231,7 +1263,23 @@ function OriginalVersions({
   );
 }
 
-export default function DocumentEditor({
+/**
+ * The panel a file opens in: the editor for a kind it changes, and for
+ * any other the viewer, which shows it or says it is unsupported.
+ */
+export default function DocumentEditor(props: {
+  /** The whole page, where there is no chat to keep beside it (the Library); otherwise the side of it. */
+  fullPage?: boolean;
+  artifact: AttachmentView;
+  onClose: () => void;
+  /** Puts a question in the chat's message box; left out, the comments stay the editor's. */
+  onAsk?: (question: string) => void;
+}) {
+  if (editableKind(props.artifact.filename)) return <Editor {...props} />;
+  return <FileViewer artifact={props.artifact} onClose={props.onClose} fullPage={props.fullPage} />;
+}
+
+function Editor({
   artifact,
   onClose,
   onAsk,
@@ -1302,6 +1350,41 @@ export default function DocumentEditor({
       root.style.removeProperty('--doc-panel');
     };
   }, [fullPage]);
+
+  const undo = async () => {
+    const request = undoRequest(state);
+    if (!request) return;
+    dispatch({ type: 'undoStarted' });
+    const { data, error } = await chatClient.undoArtifact(artifact.id, request.version);
+    if (data && !error) dispatch({ type: 'undid', version: data.version, outline: data.outline });
+    else dispatch({ type: 'undoFailed', error: error ?? 'The change could not be undone.' });
+  };
+  const redo = () => dispatch({ type: 'redone' });
+  // Ctrl or ⌘ with Z undoes, with Shift+Z or Y redoes. While there is
+  // nothing of the file's to step through (text still being typed, say),
+  // the keys are left to the browser.
+  const keys = useRef({ undo, redo, state });
+  useEffect(() => {
+    keys.current = { undo, redo, state };
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      const now = keys.current;
+      const back = key === 'z' && !event.shiftKey;
+      const forward = (key === 'z' && event.shiftKey) || key === 'y';
+      if (back && canUndo(now.state)) {
+        event.preventDefault();
+        void now.undo();
+      } else if (forward && canRedo(now.state)) {
+        event.preventDefault();
+        now.redo();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   // One request at a time: the waiting changes go when none is out.
   const sendingRef = useRef(false);
@@ -1461,6 +1544,26 @@ export default function DocumentEditor({
         ) : ready ? (
           <VersionMenu state={state} dispatch={dispatch} onOpen={loadVersions} />
         ) : null}
+        {ready && state.canEdit && state.viewing === null ? (
+          <>
+            <IconButton
+              label="Undo"
+              disabled={!canUndo(state)}
+              data-testid="document-editor-undo"
+              onClick={() => void undo()}
+            >
+              <Icon path={ICONS.undo} className="h-4 w-4" />
+            </IconButton>
+            <IconButton
+              label="Redo"
+              disabled={!canRedo(state)}
+              data-testid="document-editor-redo"
+              onClick={redo}
+            >
+              <Icon path={ICONS.undo} className="h-4 w-4 -scale-x-100" />
+            </IconButton>
+          </>
+        ) : null}
         {saveBack ? (
           <Button
             variant="secondary"
@@ -1580,6 +1683,15 @@ export default function DocumentEditor({
             </Button>
           </Notice>
         ) : null}
+        {state.thread !== null ? (
+          <Thread
+            state={state}
+            dispatch={dispatch}
+            calls={calls}
+            thread={state.thread}
+            name={threadName(state) ?? 'the file'}
+          />
+        ) : null}
         {question !== null && onAsk ? (
           <div className="mb-3 flex items-center gap-3 px-3 text-sm text-gray-600 dark:text-gray-400">
             <span className="flex-1">
@@ -1603,22 +1715,11 @@ export default function DocumentEditor({
             </Button>
           </div>
         ) : null}
-        {state.thread === FILE_THREAD ? (
-          <div className="mb-3 px-3">
-            <Thread
-              state={state}
-              dispatch={dispatch}
-              calls={calls}
-              thread={FILE_THREAD}
-              name="the file"
-            />
-          </div>
-        ) : null}
         {state.status === 'loading' || (state.viewing !== null && !outline) ? (
           <p className="px-3 py-6 text-sm text-gray-500">Opening…</p>
         ) : null}
         {outline?.kind === 'workbook' || outline?.kind === 'table' ? (
-          <Workbook state={state} dispatch={dispatch} calls={calls} />
+          <Workbook state={state} dispatch={dispatch} />
         ) : null}
         {outline?.kind === 'document' ? (
           <ol className="mx-auto max-w-3xl rounded-sm bg-white px-2 py-6 shadow-md sm:px-6 sm:py-10 dark:bg-gray-950">
@@ -1627,7 +1728,6 @@ export default function DocumentEditor({
                 key={part.id}
                 state={state}
                 dispatch={dispatch}
-                calls={calls}
                 part={part}
                 number={index + 1}
               />
@@ -1644,7 +1744,6 @@ export default function DocumentEditor({
                 part={part}
                 number={index + 1}
                 bytes={bytes}
-                calls={calls}
               />
             ))}
           </ol>

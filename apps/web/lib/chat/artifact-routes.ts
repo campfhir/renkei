@@ -64,7 +64,7 @@ import {
   takeOriginal,
   type TakeOriginalOutcome,
 } from './artifact-save-back';
-import { listArtifactVersions, restoreArtifactVersion } from './artifact-versions';
+import { listArtifactVersions, restoreArtifactVersion, undoArtifactTo } from './artifact-versions';
 import { parseLibraryQuery } from './artifact-library-params';
 import { queryLibrary } from './artifact-library-query';
 import { createOutboundRedactor } from './outbound-redaction';
@@ -635,6 +635,48 @@ export async function restoreVersionRoute(
     ok: true,
     versions: await listArtifactVersions(session.subject, restored.val),
   });
+}
+
+/** POST: the owner undoes back to an earlier version; the answer is the file as it then is. */
+export async function undoRoute(request: NextRequest, artifactId: string): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') return actError('FORBIDDEN');
+  const body = await readJsonBody(request);
+  const version = Number.isInteger(body.version) ? Number(body.version) : 0;
+  if (version < 1) return jsonError(400, 'invalid', 'Say which version to go back to.');
+  const settingsResult = await getOrgSettings();
+  const settings = settingsResult.ok ? settingsResult.val : null;
+  const undone = await undoArtifactTo({
+    access,
+    version,
+    maxBytes: settings?.maxAttachmentBytes ?? 20_971_520,
+    redactor: settings ? createOutboundRedactor(settings) : null,
+  });
+  if (!undone.ok) {
+    if (undone.err.type === 'NOT_FOUND') return jsonError(404, 'not-found', 'No such version');
+    return actError(undone.err.type, { action: 'undo a change to', session, artifactId });
+  }
+  deferDigest(session.subject, [undone.val], after);
+  const read = await readArtifactOutline({ ...access, row: undone.val });
+  if (!read.ok) {
+    return jsonError(
+      EDIT_ERROR_STATUS[read.err.type],
+      read.err.type.toLowerCase(),
+      read.err.message ?? 'The file could not be read.'
+    );
+  }
+  logger.info('{actor} undid a change to "{filename}", back to version {version}', {
+    component: 'chat/artifacts',
+    ...who(session),
+    artifactId,
+    version,
+    filename: undone.val.filename,
+  });
+  return NextResponse.json({ version: read.val.version, outline: read.val.outline });
 }
 
 /** DELETE: the owner removes it for everyone; a person it was shared with takes it off their list. */

@@ -162,6 +162,17 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     await title.fill('Basis: latest Webex message');
     expect(await edited(page, () => title.blur())).toBe(2);
     await expect(editor.getByTestId('document-editor-versions')).toContainText('Version 2');
+
+    // Ctrl+Z takes the change back, adding no version; Ctrl+Shift+Z makes it again.
+    const undone = page.waitForResponse((response) => response.url().endsWith('/undo'));
+    await page.keyboard.press('Control+z');
+    expect((await undone).status()).toBe(200);
+    await expect(title).toHaveValue('Latest message');
+    await expect(editor.getByTestId('document-editor-versions')).toContainText('Version 1');
+    await expect(editor.getByTestId('document-editor-undo')).toBeDisabled();
+    expect(await edited(page, () => page.keyboard.press('Control+Shift+z'))).toBe(2);
+    await expect(title).toHaveValue('Basis: latest Webex message');
+    await expect(editor.getByTestId('document-editor-redo')).toBeDisabled();
     await expect(
       parts.nth(1).frameLocator('iframe').getByText('Basis: latest Webex message')
     ).toBeVisible();
@@ -218,12 +229,18 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     await thread.getByRole('button', { name: 'Comment', exact: true }).click();
     expect((await commented).status()).toBe(200);
     await expect(thread).toContainText('Name the team here');
+    // The thread floats over the deck beside its slide, and Escape puts it away.
+    await expect(thread).toHaveCSS('position', 'fixed');
     await shot(page, testInfo, 'document-editor-desktop-comments.png');
+    await page.keyboard.press('Escape');
+    await expect(thread).toHaveCount(0);
     await editor.getByTestId('document-editor-ask').click();
     await expect(page.getByRole('textbox', { name: /Message/ })).toHaveValue(
       /update\.pptx[\s\S]*Slide 2: Name the team here/
     );
+    await editor.getByRole('button', { name: 'Comments on slide 2' }).click();
     await thread.getByRole('button', { name: 'Resolve comment' }).click();
+    await page.keyboard.press('Escape');
     await expect(editor.getByTestId('document-editor-ask')).toHaveCount(0);
 
     await editor.getByRole('button', { name: 'Close' }).click();

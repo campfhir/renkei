@@ -209,6 +209,21 @@ test('the files a reply produced are shown as pictures of their first page, each
     const saved = page.waitForEvent('download');
     await docx.getByRole('link', { name: 'Download memo.docx' }).click();
     expect((await saved).suggestedFilename()).toBe('memo.docx');
+    // A kind with no editor opens to be looked at: a PDF's pages, and for
+    // a kind nothing here draws, a line saying so with its download.
+    await pdf.getByTestId('artifact-edit').click();
+    const viewer = page.getByTestId('file-viewer');
+    await expect(viewer.locator('canvas[aria-label="Page 1"]')).toBeVisible();
+    await shot(page, testInfo, 'file-viewer-pdf.png');
+    await viewer.getByRole('button', { name: 'Close' }).click();
+    await expect(viewer).toHaveCount(0);
+    await notes.getByTestId('artifact-edit').click();
+    await expect(viewer.getByTestId('file-viewer-unsupported')).toContainText('Unsupported file');
+    await expect(viewer.getByRole('link', { name: 'Download', exact: true })).toBeVisible();
+    await shot(page, testInfo, 'file-viewer-unsupported.png');
+    await page.keyboard.press('Escape');
+    await expect(viewer).toHaveCount(0);
+
     await shot(page, testInfo, 'artifact-inline.png');
 
     // Each card on its own: the thread scrolls inside the page, so a page shot shows only the last.
