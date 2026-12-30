@@ -20,6 +20,7 @@ import { ATLASSIAN, ATLASSIAN_CONFLUENCE, MICROSOFT } from '@renkei/provider-gra
 import { readAtlassianMetadata } from '@renkei/provider-grants';
 import { atlassianFetch } from '@renkei/connector-atlassian';
 import { graphRequest, sharepointRefId } from '@renkei/connector-microsoft';
+import { htmlToText } from '@renkei/email-sanitizer';
 import { delegateGrants, grantFetch, type AuthedFetch } from '@renkei/delegate-client';
 import { isRecord, isString, recordOrNull } from '@renkei/guards';
 
@@ -65,20 +66,14 @@ function list(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
-/** A vendor's excerpt as plain text: highlight tags and entities off, on one line. */
+/**
+ * A vendor's excerpt as plain text: highlight tags and entities off, on one
+ * line. Tags are taken off by a scan and entities decoded once
+ * (`htmlToText`), so no order of replacements can leave a tag behind.
+ */
 export function plainSnippet(raw: string): string {
-  return raw
-    .replace(/<ddd\s*\/>/g, '…')
-    .replace(/<[^>]+>/g, '')
-    .replace(/@@@(?:end)?hl@@@/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
+  const marked = raw.replace(/<ddd\s*\/>/g, '…').replace(/@@@(?:end)?hl@@@/g, '');
+  return htmlToText(marked).replace(/\s+/g, ' ').trim();
 }
 
 /** The words as a quoted string inside JQL or CQL: no quote or backslash can end it early. */
@@ -86,13 +81,20 @@ function quoted(query: string): string {
   return `"${query.replace(/[\\"]/g, ' ').trim()}"`;
 }
 
-/** A person's own drive, by where Microsoft serves it from. */
+/** Where Microsoft serves SharePoint from, by cloud. */
+const SHAREPOINT_DOMAINS = ['sharepoint.com', 'sharepoint.us', 'sharepoint.de', 'sharepoint.cn'];
+
+/**
+ * A person's own drive, by the host Microsoft serves it from: the tenant's
+ * `-my` SharePoint host, or consumer OneDrive. The host is compared whole,
+ * label by label, never searched for a piece of a name.
+ */
 function isOneDriveUrl(url: string): boolean {
   try {
     const host = new URL(url).hostname.toLowerCase();
-    return (
-      host.includes('-my.sharepoint.') || host.endsWith('onedrive.live.com') || host === '1drv.ms'
-    );
+    if (host === '1drv.ms' || host === 'onedrive.live.com') return true;
+    const [tenant, ...rest] = host.split('.');
+    return tenant.endsWith('-my') && SHAREPOINT_DOMAINS.includes(rest.join('.'));
   } catch {
     return false;
   }

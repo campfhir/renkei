@@ -52,6 +52,9 @@ describe('what a tool’s answer becomes', () => {
       'the VPN drops… on & off'
     );
     expect(plainSnippet('@@@hl@@@VPN@@@endhl@@@ setup&nbsp;guide')).toBe('VPN setup guide');
+    // An entity is decoded once, after the tags are off: text that spells a tag stays text.
+    expect(plainSnippet('&amp;lt;b&amp;gt; and &lt;script&gt;')).toBe('&lt;b&gt; and <script>');
+    expect(plainSnippet('<scr<b>ipt>x')).toBe('ipt>x');
   });
 
   it('Graph: files under the index’s own ref, folders left out, a person’s own drive told apart', () => {
