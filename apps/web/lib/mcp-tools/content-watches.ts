@@ -41,6 +41,8 @@ export interface WatchRecord {
   scopeType: string;
   scopeKey: string;
   scopeLabel: string | null;
+  /** Graph's kind of drive: `personal` or `business` for a OneDrive; null where none was recorded. */
+  driveType: string | null;
   enabled: boolean;
   lastSyncedAt: Date | null;
   lastRunItems: number;
@@ -92,10 +94,17 @@ export async function upsertWatch(
   provider: WatchProvider,
   scopeType: WatchScopeType,
   scopeKey: string,
-  scopeLabel: string | null
+  scopeLabel: string | null,
+  driveType?: string
 ): Promise<WatchResult<{ created: boolean }>> {
   return guarded(() =>
-    getDataStore().contentWatches.watch(owner, { provider, scopeType, scopeKey, scopeLabel })
+    getDataStore().contentWatches.watch(owner, {
+      provider,
+      scopeType,
+      scopeKey,
+      scopeLabel,
+      ...(driveType ? { driveType } : {}),
+    })
   );
 }
 

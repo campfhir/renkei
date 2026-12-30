@@ -291,6 +291,7 @@ export const EXPECTED_MIGRATIONS = [
   '265-artifact-comments',
   '266-artifact-sources',
   '267-knowledge-scope-key',
+  '268-content-watch-drive-type',
 ];
 
 export interface MigrationStatus {

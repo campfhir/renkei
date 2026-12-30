@@ -425,6 +425,8 @@ export function createKnowledgeIngestDocumentHandler(): EventHandler {
         cTag,
         scopeKey: str(payload.scopeKey),
         scopeLabel: str(payload.scopeLabel),
+        // What search calls the file's source: a OneDrive, or a library.
+        driveType: str(payload.driveType) || undefined,
         syncEpoch: str(payload.syncEpoch),
         truncated: extracted.val.truncated || undefined,
       },

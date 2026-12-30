@@ -172,6 +172,48 @@ describe('POST /watches — sharepoint', () => {
   });
 });
 
+describe('POST /watches — onedrive', () => {
+  const onedrive = () =>
+    postWatch(
+      postRequest('https://renkei.example.com/api/watches', {
+        provider: 'sharepoint',
+        onedrive: true,
+      })
+    );
+
+  it('watches the drive Graph names as the person’s own, as a drive, and says it is a OneDrive', async () => {
+    routes = [{ match: '/me/drive?', body: { id: 'drive-ada', driveType: 'business' } }];
+
+    const response = await onedrive();
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      created: true,
+      scopeKey: 'drive-ada',
+      label: 'OneDrive',
+    });
+    expect(upsertWatch).toHaveBeenCalledWith(
+      { subject: 'subject-1', accountId: 'acct-1' },
+      'sharepoint',
+      'drive',
+      'drive-ada',
+      'OneDrive',
+      'business'
+    );
+    // Nothing of SharePoint's is asked: no site, no library listing.
+    expect(requests.some((url) => url.includes('/sites'))).toBe(false);
+  });
+
+  it('nothing is watched when Graph refuses the drive', async () => {
+    routes = [{ match: '/me/drive?', status: 403, body: { error: { code: 'accessDenied' } } }];
+
+    const response = await onedrive();
+
+    expect(response.status).toBe(400);
+    expect(upsertWatch).not.toHaveBeenCalled();
+  });
+});
+
 describe('GET /watches/options — sharepoint', () => {
   it('opens on the sites the user follows, with no search term', async () => {
     routes = [

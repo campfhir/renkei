@@ -353,6 +353,31 @@ describe('the document opened', () => {
     expect(fold([{ type: 'closed' }], failed).askError).toBeNull();
   });
 
+  it('a file from a OneDrive says so, and where it sits is its folder; a library’s file names the library', () => {
+    const file = (metadata: Record<string, unknown>) =>
+      hit({
+        provider: 'sharepoint',
+        refId: `drive-1/${String(metadata.name)}`,
+        metadata: { title: String(metadata.name), ...metadata },
+      });
+    const mine = file({
+      name: 'Rota.xlsx',
+      driveType: 'business',
+      path: '/Documents/Plans/Rota.xlsx',
+      scopeLabel: 'OneDrive',
+      site: 'OneDrive',
+      library: 'OneDrive',
+    });
+    const shared = file({ name: 'Policy.docx', site: 'Engineering', library: 'Plans' });
+    const state = answered(answer({ hits: [mine, shared] }));
+    const [first, second] = resultRows(state);
+    expect(first).toMatchObject({ source: 'OneDrive', where: 'Documents / Plans' });
+    expect(second).toMatchObject({ source: 'SharePoint', where: 'Engineering / Plans' });
+    const opened = openDocument(fold([{ type: 'opened', key: first.key }], state));
+    expect(opened?.source).toBe('OneDrive');
+    expect(opened?.foot).toBe('Checked against OneDrive for your access just now.');
+  });
+
   it('a new answer closes a document open over the old one', () => {
     const state = answered();
     const opened = fold([{ type: 'opened', key: resultRows(state)[0].key }], state);

@@ -53,7 +53,7 @@ const VERIFY_TIMEOUT_MS = 2_500;
  * indistinguishable from "nothing is indexed".
  *
  * Return null to deny everything — no credential, no disclosure. Returning
- * null when the grant lacks Files.Read.All is deliberate and cheaper than
+ * null when the grant carries no Files scope is deliberate and cheaper than
  * discovering it as 20 sub-request 403s.
  */
 export interface MicrosoftCredentialLookup {

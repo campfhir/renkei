@@ -16,7 +16,7 @@ import SourcesList from './sources-list';
 
 /**
  * What this person's knowledge is built from: the Jira projects, Confluence
- * spaces and SharePoint libraries they chose to index, in one list.
+ * spaces, SharePoint libraries and OneDrive they chose to index, in one list.
  * Connecting is Connectors' business; indexing is only here. The list and
  * its figures are read here and arrive with the page; the list reads them
  * again only while a source is still being indexed.
@@ -42,6 +42,7 @@ export default async function KnowledgeSourcesPage(): Promise<React.ReactNode> {
         provider: source.provider,
         scopeKey: source.scopeKey,
         scopeLabel: source.scopeLabel,
+        driveType: source.driveType,
         enabled: source.enabled,
         lastSyncedAt: source.lastSyncedAt ? new Date(source.lastSyncedAt).toISOString() : null,
         indexedObjects: source.indexedObjects,
@@ -68,11 +69,11 @@ export default async function KnowledgeSourcesPage(): Promise<React.ReactNode> {
       {sources.length === 0 && (
         <Card className="mb-4">
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Nothing can be added yet. Connect Jira, Confluence or SharePoint on{' '}
+            Nothing can be added yet. Connect Jira, Confluence or Microsoft 365 on{' '}
             <Link href="/connectors" className="text-blue-600 hover:underline dark:text-blue-400">
               Connectors
             </Link>{' '}
-            and its projects, spaces or libraries can be indexed here.
+            and its projects, spaces, libraries or your OneDrive can be indexed here.
           </p>
         </Card>
       )}

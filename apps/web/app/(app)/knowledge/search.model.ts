@@ -188,6 +188,18 @@ const PROVIDER: Record<string, { label: string; tone: SourceTone; option: string
 
 export type SourceTone = 'purple' | 'blue' | 'teal' | 'indigo' | 'green' | 'neutral';
 
+/** A drive Graph calls personal or business is the person's OneDrive, not a library. */
+function fromOneDrive(hit: Pick<KnowledgeSearchHit, 'provider' | 'metadata'>): boolean {
+  const driveType = str(hit.metadata.driveType);
+  return hit.provider === 'sharepoint' && (driveType === 'personal' || driveType === 'business');
+}
+
+/** What a hit's source is called: its provider's name, and OneDrive for a file from one. */
+function sourceOf(hit: Pick<KnowledgeSearchHit, 'provider' | 'metadata'>) {
+  const provider = providerOf(hit.provider);
+  return fromOneDrive(hit) ? { ...provider, label: 'OneDrive' } : provider;
+}
+
 function providerOf(provider: string) {
   return (
     PROVIDER[provider] ?? {
@@ -216,6 +228,9 @@ function whereOf(hit: KnowledgeSearchHit): string {
       case 'confluence':
         return [str(meta.space)];
       case 'sharepoint':
+        // A OneDrive has no site or library: where a file sits is its folder.
+        if (fromOneDrive(hit))
+          return [str(meta.path).split('/').slice(0, -1).filter(Boolean).join(' / ')];
         return [[str(meta.site), str(meta.library)].filter(Boolean).join(' / ')];
       case 'zoom':
         return [str(meta.kind) === 'summary' ? 'Meeting summary' : '', str(meta.host)];
@@ -377,7 +392,7 @@ export interface ResultRow {
 
 function rowOf(group: DocumentGroup, terms: readonly string[], open: string | null): ResultRow {
   const hit = group.best;
-  const provider = providerOf(hit.provider);
+  const provider = sourceOf(hit);
   const title = titleOf(hit);
   const passages = group.others.length + 1;
   const worded = [hit, ...group.others].some(
@@ -496,7 +511,7 @@ export function openDocument(state: SearchState): DocumentDetail | null {
   const group = groupByDocument(state.result?.hits ?? []).find((each) => each.key === state.open);
   if (!group) return null;
   const hit = group.best;
-  const provider = providerOf(hit.provider);
+  const provider = sourceOf(hit);
   const title = titleOf(hit);
   const href = linkOf(hit);
   const passages = [hit, ...group.others].sort((a, b) =>

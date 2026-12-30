@@ -166,9 +166,12 @@ async function atlassianCredentialFor(
  * Freshness is the delegate's job now: the fetcher it hands back refreshes
  * the hour-long Graph token before a call and retries once on a 401, so a
  * stale token no longer presents as "SharePoint search returns nothing".
- * What stays here is the scope check — returning null on a missing
- * Files.Read.All denies immediately, which is cheaper than 20 sub-request
- * 403s and gives one place to see why a user's SharePoint results are empty.
+ * What stays here is the scope check: a grant with no Files scope at all
+ * cannot read a drive item, and returning null denies at once, which is
+ * cheaper than 20 sub-request 403s and gives one place to see why a
+ * user's results are empty. Files.Read is enough to be asked: it reads the
+ * person's own OneDrive, and Graph refuses it a library's file item by
+ * item, which the verifier takes as a denial.
  */
 async function microsoftCredentialFor(userEmail: string): Promise<{ auth: AuthedFetch } | null> {
   const subject = await subjectOf(userEmail);
@@ -179,9 +182,9 @@ async function microsoftCredentialFor(userEmail: string): Promise<{ auth: Authed
   const { accountId, grantedScopes, requestedScopes } = described.val;
 
   const scopes = grantedScopes ?? requestedScopes;
-  if (!scopes.includes('Files.Read.All')) {
+  if (!scopes.some((scope) => scope.startsWith('Files.'))) {
     logger.info(
-      "{actor}'s Microsoft grant lacks Files.Read.All, so SharePoint and OneDrive results are withheld from their knowledge search",
+      "{actor}'s Microsoft grant carries no Files scope, so SharePoint and OneDrive results are withheld from their knowledge search",
       {
         component: 'knowledge/verify',
         ...(await whoIs(subject)),

@@ -963,6 +963,7 @@ export interface ContentWatches {
   account_id: string;
   created_at: Generated<Timestamp>;
   cursor: string | null;
+  drive_type: string | null;
   enabled: Generated<boolean>;
   id: string;
   last_error: string | null;

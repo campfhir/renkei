@@ -15,6 +15,8 @@ import {
 } from '@renkei/ui';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import {
+  addLabel,
+  addableNow,
   canAdd,
   filterOptions,
   removalOf,
@@ -162,7 +164,19 @@ export default function SourcesList({
       ...(site ? { site } : {}),
     });
     if (!answer.ok) return dispatch({ type: 'failed', error: answer.error });
-    dispatch({ type: 'added', provider, created: answer.data.created === true });
+    dispatch({ type: 'added', kind: provider, created: answer.data.created === true });
+    await load();
+  }
+
+  /** The person's own OneDrive, whole: there is nothing to choose, so no picker opens. */
+  async function addOneDrive() {
+    dispatch({ type: 'sent' });
+    const answer = await send('POST', '/api/watches', 'Could not start indexing.', {
+      provider: 'sharepoint',
+      onedrive: true,
+    });
+    if (!answer.ok) return dispatch({ type: 'failed', error: answer.error });
+    dispatch({ type: 'added', kind: 'onedrive', created: answer.data.created === true });
     await load();
   }
 
@@ -200,7 +214,7 @@ export default function SourcesList({
     if (!answer.ok) return dispatch({ type: 'failed', error: answer.error });
     dispatch({
       type: 'rebuilt',
-      provider: row.provider,
+      kind: row.kind,
       purged: Number(answer.data.purged ?? 0),
       discarded: Number(answer.data.discarded ?? 0),
     });
@@ -216,7 +230,7 @@ export default function SourcesList({
       'Could not remove the source.'
     );
     if (!answer.ok) return dispatch({ type: 'failed', error: answer.error });
-    dispatch({ type: 'removed', provider: row.provider });
+    dispatch({ type: 'removed', kind: row.kind });
     await load();
   }
 
@@ -224,6 +238,7 @@ export default function SourcesList({
   const removal = removalOf(state, now);
   const rows = sourceRows(state, now);
   const filters = filterOptions(state);
+  const offered = addableNow(addable, state);
   const picker = state.picker;
 
   return (
@@ -248,10 +263,10 @@ export default function SourcesList({
           <div role="group" aria-label="Show sources from" className="flex flex-wrap gap-2">
             {filters.map((option) => (
               <button
-                key={option.provider}
+                key={option.kind}
                 type="button"
                 aria-pressed={option.on}
-                onClick={() => dispatch({ type: 'filterToggled', provider: option.provider })}
+                onClick={() => dispatch({ type: 'filterToggled', kind: option.kind })}
                 className={cx(
                   chipClass(),
                   option.on &&
@@ -263,17 +278,20 @@ export default function SourcesList({
             ))}
           </div>
         )}
-        {addable.length > 0 && !picker && (
+        {offered.length > 0 && !picker && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-500 dark:text-gray-400">Index a</span>
-            {addable.map((source) => (
+            {offered.map((source) => (
               <Button
-                key={source.provider}
+                key={source.kind}
                 variant="secondary"
                 size="sm"
-                onClick={() => void openPicker(source.provider)}
+                disabled={state.busy}
+                onClick={() =>
+                  void (source.kind === 'onedrive' ? addOneDrive() : openPicker(source.kind))
+                }
               >
-                {source.title} {sourceWords(source.provider).one}
+                {addLabel(source)}
               </Button>
             ))}
           </div>
@@ -386,7 +404,9 @@ export default function SourcesList({
               >
                 <div className="min-w-0 flex-1 basis-48">
                   <p className="truncate text-sm font-medium">{row.name}</p>
-                  <p className="truncate text-xs text-gray-500 dark:text-gray-400">{row.kind}</p>
+                  <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                    {row.kindLabel}
+                  </p>
                 </div>
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="flex flex-wrap items-center gap-2 text-sm">

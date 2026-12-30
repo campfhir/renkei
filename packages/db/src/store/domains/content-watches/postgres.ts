@@ -54,7 +54,7 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
         .executeTakeFirst();
       return Number(result.numUpdatedRows ?? 0);
     },
-    async watch(owner, { provider, scopeType, scopeKey, scopeLabel }) {
+    async watch(owner, { provider, scopeType, scopeKey, scopeLabel, driveType }) {
       const existing = await db()
         .selectFrom('content_watches')
         .select(['id', 'enabled'])
@@ -70,6 +70,7 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
           .set({
             enabled: true,
             scope_label: scopeLabel,
+            ...(driveType === undefined ? {} : { drive_type: driveType }),
             account_id: owner.accountId,
             reader_failed_at: null,
             updated_at: sql<Date>`NOW()`,
@@ -107,6 +108,7 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
           scope_type: scopeType,
           scope_key: scopeKey,
           scope_label: scopeLabel,
+          drive_type: driveType ?? null,
           // The source's state, as its other rows have it.
           ...(sibling ?? {}),
         })

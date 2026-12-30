@@ -109,6 +109,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const body = await request.json().catch(() => null);
   const provider = rec(body).provider;
   const scopeKey = str(rec(body).scopeKey).trim();
+  // A person has one OneDrive, so it is asked for by name, not by key.
+  if (provider === 'sharepoint' && rec(body).onedrive === true) return watchOneDrive(session);
   if (!isWatchProvider(provider) || !scopeKey) {
     return NextResponse.json({ error: 'provider and scopeKey are required' }, { status: 400 });
   }
@@ -279,6 +281,46 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: result.error }, { status: 500 });
   }
   return NextResponse.json({ found: result.found });
+}
+
+/**
+ * Start watching the caller's own OneDrive, the whole of it. To Graph it is
+ * a drive like a library, so it is the same watch: what makes it theirs is
+ * that /me/drive answered for it on their own connection, and its drive
+ * type is recorded so the list can call it OneDrive.
+ */
+async function watchOneDrive(owner: Session): Promise<NextResponse> {
+  const access = await resolveSharePointAccess(owner.subject);
+  if (typeof access === 'string') return NextResponse.json({ error: access }, { status: 400 });
+
+  const drive = await sharePointGet(access, '/me/drive?$select=id,driveType');
+  if (!drive.ok) return NextResponse.json({ error: drive.error }, { status: 400 });
+  const driveId = gstr(drive.body.id);
+  if (!driveId) {
+    return NextResponse.json({ error: 'Microsoft did not name your OneDrive.' }, { status: 400 });
+  }
+
+  const result = await upsertWatch(
+    { subject: owner.subject, accountId: access.accountId },
+    'sharepoint',
+    'drive',
+    driveId,
+    'OneDrive',
+    // What /me/drive names is a OneDrive whatever else it says: `business`
+    // is a work or school one, `personal` a consumer one.
+    gstr(drive.body.driveType) || 'business'
+  );
+  if (!result.ok) {
+    logger.error('{actor} asked to index their OneDrive, but the watch was not saved: {error}', {
+      component: 'api/watches',
+      ...who(owner),
+      accountId: access.accountId,
+      driveId,
+      error: result.error,
+    });
+    return NextResponse.json({ error: result.error }, { status: 500 });
+  }
+  return NextResponse.json({ created: result.created, scopeKey: driveId, label: 'OneDrive' });
 }
 
 /**

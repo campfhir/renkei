@@ -115,6 +115,16 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
         { subject: 'cy', accountId: 'acct-c' },
         { ...space('NEW'), scopeLabel: 'New' }
       );
+      // A drive says what kind it is; watching it again without one keeps it.
+      const drive = { provider: 'sharepoint', scopeType: 'drive', scopeKey: 'drive-cy' };
+      await store.contentWatches.watch(
+        { subject: 'cy', accountId: 'acct-c' },
+        { ...drive, scopeLabel: 'OneDrive', driveType: 'business' }
+      );
+      await store.contentWatches.watch(
+        { subject: 'cy', accountId: 'acct-c' },
+        { ...drive, scopeLabel: 'OneDrive' }
+      );
       return {
         reEnabled,
         again,
@@ -125,6 +135,9 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
         cy: await rows(store, 'cy'),
         cyJira: (await store.contentWatches.list('cy', 'jira')).map(
           ({ id: _id, ...watch }) => watch
+        ),
+        cyDrives: (await store.contentWatches.list('cy', 'sharepoint')).map(
+          ({ scopeKey, scopeLabel, driveType }) => ({ scopeKey, scopeLabel, driveType })
         ),
       };
     },
