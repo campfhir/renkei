@@ -9,17 +9,6 @@
 # line, or renew the date with a reason.
 
 
-# guava 33.7.1 under the Eclipse JDT language server in the sandbox image
-# (usr/local/jdtls/plugins/com.google.guava_*.jar; CVE-2026-102554, denial
-# of service via unthrottled allocation during deserialization; fixed in
-# 33.7.2). jdtls 1.63.0, the latest milestone, and the 1.64.0 snapshots
-# bundle guava 33.7.1, so no jdtls build carries the fix yet. Bump
-# JDTLS_VERSION in docker/Dockerfile once a milestone ships guava >= 33.7.2
-# and delete this line. Not a pnpm dependency, so no auditConfig counterpart.
-# Renewed 2026-11-30 for 30 days: 1.63.0 is still the latest milestone and
-# still bundles guava 33.7.1.
-CVE-2026-102554 exp:2026-12-30
-
 # tar 7.5.24 in the sandbox image, in the one bundled copy that cannot
 # move to tar 8: inside the npm the Salesforce CLI bundles
 # (…/@salesforce/cli/node_modules/npm/node_modules/tar). Eighteen HIGH
@@ -28,8 +17,8 @@ CVE-2026-102554 exp:2026-12-30
 # stream, which tar 8 no longer returns, so `npm pack` fails on it and
 # no npm release bundles tar 8 yet. docker/Dockerfile raises that copy
 # from 7.5.22 to 7.5.24, which closes CVE-2026-140242. The image's other
-# copies are on tar 8: the CLI's own is replaced with 8.0.5 and the
-# workspace pnpm is 12, which bundles 8.0.2. This copy unpacks what
+# copies are on tar 8: the CLI's own is replaced with 8.1.12 and the
+# workspace pnpm is 12.31.0, which bundles 8.1.12. This copy unpacks what
 # `sf plugins install` fetches inside a person's sandbox. Not a workspace
 # dependency, so no auditConfig counterpart.
 # Listed 2026-12-03; review by 2027-01-02: bump SALESFORCE_CLI_VERSION
