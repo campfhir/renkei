@@ -19,7 +19,6 @@
  * already has a client; this layer only owns the row.
  */
 
-import { QUEUED_SCOPE_PATH } from '@/lib/knowledge-queued-scope';
 import { getDataStore } from '@renkei/db';
 
 /**
@@ -137,10 +136,10 @@ export async function listWatches(
     // Counted by OBJECT, not by chunk row: one issue becomes several
     // chunks, and "1,004 indexed" meaning chunks would not line up with
     // the page count an admin recognises.
-    const counts = await store.objectCounts(provider, {
-      scopeKeys: rows.map((row) => row.scopeKey),
-      queuedScopePath: QUEUED_SCOPE_PATH[provider],
-    });
+    const counts = await store.objectCounts(
+      provider,
+      rows.map((row) => row.scopeKey)
+    );
     const indexedByScope = new Map(counts.indexed.map((row) => [row.scope, row.objects]));
     const queuedByScope = new Map(counts.queued.map((row) => [row.scope, row.objects]));
 

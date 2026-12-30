@@ -26,9 +26,12 @@ import { type Kysely, sql } from 'kysely';
  * The index holds `ref_id` too, so the count of a source's documents is
  * answered from the index alone.
  *
- * And for the other half of that list's read, pending embedding jobs by
- * provider: the count of what is still being indexed scanned the whole
- * queue table for them.
+ * And for the other half of that list's read, what is still being indexed:
+ * pending embedding jobs by provider and source. A job names its source in
+ * its payload, a drive's at the top and Jira's and Confluence's under
+ * `metadata`, beside the content waiting to be embedded. Counting them
+ * read every pending job's whole payload to find it; from this index a
+ * source's count never opens one.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`
@@ -48,13 +51,22 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       ON knowledge_chunks (provider, scope_key, ref_id)
   `.execute(db);
   await sql`
-    CREATE INDEX idx_embedding_jobs_pending_provider
-      ON embedding_jobs ((payload ->> 'provider')) WHERE status = 'pending'
+    CREATE INDEX idx_embedding_jobs_pending_scope
+      ON embedding_jobs (
+        (payload ->> 'provider'),
+        (COALESCE(
+          payload ->> 'scopeKey',
+          CASE payload ->> 'provider'
+            WHEN 'jira' THEN payload #>> '{metadata,projectKey}'
+            WHEN 'confluence' THEN payload #>> '{metadata,spaceId}'
+          END
+        ))
+      ) WHERE status = 'pending'
   `.execute(db);
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
-  await sql`DROP INDEX IF EXISTS idx_embedding_jobs_pending_provider`.execute(db);
+  await sql`DROP INDEX IF EXISTS idx_embedding_jobs_pending_scope`.execute(db);
   await sql`DROP INDEX IF EXISTS idx_knowledge_chunks_scope`.execute(db);
   await sql`ALTER TABLE knowledge_chunks DROP COLUMN scope_key`.execute(db);
 }

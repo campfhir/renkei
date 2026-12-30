@@ -7,6 +7,20 @@ import type { ContentSourceDue, ContentWatchStore } from './types';
 const onSourceOf = (id: string) =>
   sql<boolean>`(provider, scope_type, scope_key) = (SELECT provider, scope_type, scope_key FROM content_watches WHERE id = ${id})`;
 
+/**
+ * The source a queued job belongs to, spelled as migration 267's
+ * idx_embedding_jobs_pending_scope spells it: Postgres uses the index only
+ * for the same expression. A drive's job names its source at the top of
+ * the payload, Jira's and Confluence's under `metadata`.
+ */
+const QUEUED_SCOPE = sql<string | null>`COALESCE(
+  payload ->> 'scopeKey',
+  CASE payload ->> 'provider'
+    WHEN 'jira' THEN payload #>> '{metadata,projectKey}'
+    WHEN 'confluence' THEN payload #>> '{metadata,spaceId}'
+  END
+)`;
+
 export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore {
   return {
     async listForSubject(subject) {
@@ -155,9 +169,9 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
         .execute();
       return rows.map(contentWatchFromRow);
     },
-    async objectCounts(provider, { scopeKeys, queuedScopePath }) {
+    async objectCounts(provider, scopeKeys) {
       if (scopeKeys.length === 0) return { indexed: [], queued: [] };
-      const keys = [...scopeKeys];
+      const keys = [...new Set(scopeKeys)];
       // Kept to the sources asked about, and answered from the index
       // alone (idx_knowledge_chunks_scope holds ref_id): the list of one
       // person's sources never reads the rest of the organization's.
@@ -172,22 +186,25 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
         .groupBy('scope_key')
         .orderBy('scope_key')
         .execute();
-      // GROUP BY the output ALIAS, never a repeat of the expression: the
-      // path becomes its own bound parameter each time it is written, so
-      // Postgres would see two different expressions and reject the query.
-      const path = sql`${`{${queuedScopePath.join(',')}}`}::text[]`;
-      const queued = await db()
-        .selectFrom('embedding_jobs')
-        .select([sql<string>`payload #>> ${path}`.as('scope'), sql<string>`count(*)`.as('objects')])
-        .where('status', '=', 'pending')
-        .where(sql<boolean>`payload ->> 'provider' = ${provider}`)
-        .where(sql<boolean>`payload #>> ${path} IN (${sql.join(keys.map((key) => sql`${key}`))})`)
-        .groupBy(sql`scope`)
-        .orderBy(sql`scope`)
-        .execute();
+      // One count per source, each from idx_embedding_jobs_pending_scope.
+      // Grouping pending jobs by their scope instead would read every
+      // matching job's payload, content and all, to find it.
+      const queued = await sql<{ scope: string; objects: string }>`
+        SELECT asked.scope, pending.objects
+        FROM unnest(${keys}::text[]) AS asked(scope)
+        CROSS JOIN LATERAL (
+          SELECT count(*) AS objects
+          FROM embedding_jobs
+          WHERE status = 'pending'
+            AND payload ->> 'provider' = ${provider}
+            AND ${QUEUED_SCOPE} = asked.scope
+        ) AS pending
+        WHERE pending.objects > 0
+        ORDER BY asked.scope
+      `.execute(db());
       const counts = (rows: { scope: string | null; objects: string }[]) =>
         rows.map((row) => ({ scope: row.scope, objects: Number(row.objects) }));
-      return { indexed: counts(indexed), queued: counts(queued) };
+      return { indexed: counts(indexed), queued: counts(queued.rows) };
     },
     async getSyncState(id) {
       const row = await db()

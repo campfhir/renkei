@@ -71,13 +71,14 @@ export interface ContentWatchStore {
   /**
    * For the named sources of one provider, by scope key ascending:
    * distinct objects in the index (`ref_id` up to its `#` chunk suffix),
-   * and pending embedding jobs, whose scope key sits at `queuedScopePath`
-   * in the job's payload. A source with nothing has no row; with no scope
-   * keys there is nothing to ask.
+   * and pending embedding jobs: a drive's job names its source as
+   * `scopeKey` at the top of its payload, Jira's and Confluence's as
+   * `metadata.projectKey` and `metadata.spaceId`. A source with nothing
+   * has no row; with no scope keys there is nothing to ask.
    */
   objectCounts(
     provider: string,
-    scope: { scopeKeys: readonly string[]; queuedScopePath: readonly string[] }
+    scopeKeys: readonly string[]
   ): Promise<{ indexed: ContentWatchScopeCount[]; queued: ContentWatchScopeCount[] }>;
   /** One watch's poller state — its cursor and tallies — by id, or null. */
   getSyncState(id: string): Promise<ContentWatchSyncState | null>;

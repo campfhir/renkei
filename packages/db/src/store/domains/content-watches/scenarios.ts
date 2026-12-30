@@ -161,7 +161,7 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'contentWatches.objectCounts',
-    name: 'distinct objects and pending jobs of the named sources, one provider; the queued scope by its path',
+    name: 'distinct objects and pending jobs of the named sources, one provider; the queued scope where each provider puts it',
     fixture: {
       knowledge_chunks: [
         { provider: 'confluence', refId: 'page-1#0001', metadata: { spaceId: 'ENG' } },
@@ -183,6 +183,7 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
         { provider: 'confluence', status: 'pending', metadata: { spaceId: 'OPS' } },
         { provider: 'confluence', status: 'done', metadata: { spaceId: 'ENG' } },
         { provider: 'jira', status: 'pending', metadata: { spaceId: 'ENG' } },
+        { provider: 'jira', status: 'pending', metadata: { projectKey: 'ENG' } },
         { provider: 'confluence', status: 'pending' },
         // A drive's job names its source at the top of the payload.
         { provider: 'sharepoint', status: 'pending', scopeKey: 'drive-1' },
@@ -195,23 +196,12 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
       })),
     },
     run: async (store) => [
-      await store.contentWatches.objectCounts('confluence', {
-        scopeKeys: ['ENG', 'OPS', 'NONE'],
-        queuedScopePath: ['metadata', 'spaceId'],
-      }),
+      await store.contentWatches.objectCounts('confluence', ['ENG', 'OPS', 'NONE']),
       // Only the sources asked about are counted.
-      await store.contentWatches.objectCounts('confluence', {
-        scopeKeys: ['OPS'],
-        queuedScopePath: ['metadata', 'spaceId'],
-      }),
-      await store.contentWatches.objectCounts('sharepoint', {
-        scopeKeys: ['drive-1'],
-        queuedScopePath: ['scopeKey'],
-      }),
-      await store.contentWatches.objectCounts('jira', {
-        scopeKeys: [],
-        queuedScopePath: ['metadata', 'projectKey'],
-      }),
+      await store.contentWatches.objectCounts('confluence', ['OPS']),
+      await store.contentWatches.objectCounts('sharepoint', ['drive-1']),
+      await store.contentWatches.objectCounts('jira', ['ENG', 'ENG']),
+      await store.contentWatches.objectCounts('jira', []),
     ],
   },
   {
