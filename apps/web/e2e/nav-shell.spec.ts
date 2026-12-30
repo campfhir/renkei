@@ -55,17 +55,18 @@ test('app menu column: open by default, toggles and is remembered', async ({
   // Code waits on a code host: this person has neither Bitbucket nor GitHub
   // connected (cli.spec.ts connects one and sees it come).
   await expect(column.getByRole('link', { name: 'Code', exact: true })).toHaveCount(0);
-  // What a person keeps is one door: it opens on Knowledge, stays lit across
-  // the Library's three pages, and the strip on each moves between them.
+  // What a person keeps is one door: the Library is its own page, and the
+  // row stays lit on the two pages it links to.
   const library = column.getByRole('link', { name: 'Library', exact: true });
   await library.click();
-  await expect(page).toHaveURL(/\/knowledge$/);
+  await expect(page).toHaveURL(/\/library$/);
   await expect(library).toHaveAttribute('aria-current', 'page');
-  const strip = page.getByRole('main').getByRole('navigation', { name: 'Library' });
-  await strip.getByRole('link', { name: 'Files' }).click();
+  const main = page.getByRole('main');
+  await main.getByRole('link', { name: 'Files', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Files' })).toBeVisible();
   await expect(library).toHaveAttribute('aria-current', 'page');
-  await strip.getByRole('link', { name: 'Artifacts' }).click();
+  await library.click();
+  await main.getByRole('link', { name: 'Artifacts', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Artifacts' })).toBeVisible();
   await expect(library).toHaveAttribute('aria-current', 'page');
   // The chat list lives in the menu on every page; search is in the top bar.

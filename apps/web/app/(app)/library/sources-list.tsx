@@ -31,7 +31,7 @@ import {
   type Source,
   type SourceRow,
   type WatchProvider,
-} from '../sources.model';
+} from './sources.model';
 import Modal from '@/components/modal';
 import SitePicker from './site-picker';
 

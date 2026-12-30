@@ -1,14 +1,18 @@
 /**
- * The Knowledge search page: what the person asked for, the answer, and
- * what the page says of it. The results are a list of documents, best
- * match first, one line of each; a press opens the whole document in a
- * dialog. The component makes the call and renders; nothing here reads the
- * clock or the network.
+ * The Library's search: what the person asked for, the answers, and what
+ * the page says of them. The index answers first: a list of documents,
+ * best match first, one line of each; a press opens the whole document in
+ * a dialog. The person's connected tools answer after, each in its own
+ * time: what they found that the index does not hold is listed under it,
+ * and a tool that did not answer is said so. The component makes the calls
+ * and renders; nothing here reads the clock or the network.
  */
 
+import { isRecord } from '@renkei/guards';
 import { parseBlocks, withoutEchoedTitle } from './content-blocks';
 import { detailRows, type DetailRow } from './detail-rows';
-import { SOURCE_OPTIONS } from './source-options';
+import type { LiveHit, LiveSourceAnswer, LiveSourceId } from '@/lib/library/live-search';
+import { LIBRARY_KINDS, kindOfSource, liveOfKinds, sourcesOfKinds } from './kinds';
 
 /** One indexed passage, as the search answers it. */
 export interface KnowledgeSearchHit {
@@ -70,8 +74,8 @@ export const DATE_PRESETS: { id: string; label: string; days: number | null }[] 
 
 export interface SearchState {
   query: string;
-  /** Source option ids, in the order chosen; none is every source. */
-  sources: string[];
+  /** Kind ids (kinds.ts), in the order chosen; none is every kind. */
+  kinds: string[];
   date: string;
   k: number;
   /** Whether the matches beyond the relevance cutoff are asked for too. */
@@ -80,6 +84,12 @@ export interface SearchState {
   result: KnowledgeSearchResult | null;
   /** The query `result` answers: what the highlights mark. */
   answered: string;
+  /** The words last sent: an answer to older words is not this search's. */
+  asked: string;
+  /** Whether the person's tools are still being asked. */
+  liveBusy: boolean;
+  /** What each connected tool answered for `asked`; null before they have. */
+  live: LiveSourceAnswer[] | null;
   /** The document open in the dialog, by its key. */
   open: string | null;
   /** Why "Ask about this" did not open a chat, shown in the dialog. */
@@ -88,25 +98,29 @@ export interface SearchState {
 
 export type SearchAction =
   | { type: 'queryChanged'; query: string }
-  | { type: 'sourcesChanged'; sources: string[] }
+  | { type: 'kindToggled'; kind: string }
   | { type: 'dateChanged'; date: string }
   | { type: 'kChanged'; k: number }
   | { type: 'weakAsked' }
-  | { type: 'sent' }
+  | { type: 'sent'; query: string; live: boolean }
   | { type: 'answered'; query: string; result: KnowledgeSearchResult }
+  | { type: 'liveAnswered'; query: string; answers: LiveSourceAnswer[] }
   | { type: 'opened'; key: string }
   | { type: 'closed' }
   | { type: 'askFailed'; error: string };
 
 export const initialSearch: SearchState = {
   query: '',
-  sources: [],
+  kinds: [],
   date: 'any',
   k: 10,
   weak: false,
   busy: false,
   result: null,
   answered: '',
+  asked: '',
+  liveBusy: false,
+  live: null,
   open: null,
   askError: null,
 };
@@ -116,8 +130,13 @@ export function searchReducer(state: SearchState, action: SearchAction): SearchS
     case 'queryChanged':
       // Other words are another search: the weaker matches were asked for of this one.
       return { ...state, query: action.query, weak: false };
-    case 'sourcesChanged':
-      return { ...state, sources: action.sources };
+    case 'kindToggled':
+      return {
+        ...state,
+        kinds: state.kinds.includes(action.kind)
+          ? state.kinds.filter((kind) => kind !== action.kind)
+          : [...state.kinds, action.kind],
+      };
     case 'dateChanged':
       return { ...state, date: action.date };
     case 'kChanged':
@@ -126,7 +145,8 @@ export function searchReducer(state: SearchState, action: SearchAction): SearchS
       // Asked of the words that were answered: the box says those again.
       return { ...state, weak: true, query: state.answered };
     case 'sent':
-      return { ...state, busy: true };
+      // What the tools said of the search before is not this one's.
+      return { ...state, busy: true, asked: action.query, liveBusy: action.live, live: null };
     case 'answered':
       // The list is another list: a document open over the old one closes.
       return {
@@ -137,6 +157,10 @@ export function searchReducer(state: SearchState, action: SearchAction): SearchS
         open: null,
         askError: null,
       };
+    case 'liveAnswered':
+      // A slow tool answering words the person has moved on from is dropped.
+      if (action.query !== state.asked) return state;
+      return { ...state, liveBusy: false, live: action.answers };
     case 'opened':
       return { ...state, open: action.key, askError: null };
     case 'closed':
@@ -154,7 +178,7 @@ export function canSearch(state: SearchState): boolean {
 
 /** What the search is sent as. `now` is the time the date preset counts back from. */
 export function requestOf(
-  state: Pick<SearchState, 'sources' | 'date' | 'k' | 'weak'>,
+  state: Pick<SearchState, 'kinds' | 'date' | 'k' | 'weak'>,
   query: string,
   now: number
 ): { query: string; k: number; filters: KnowledgeSearchFilters } {
@@ -163,11 +187,23 @@ export function requestOf(
     query,
     k: state.k,
     filters: {
-      sources: state.sources,
+      sources: sourcesOfKinds(state.kinds),
       ...(days === null ? {} : { after: new Date(now - days * 24 * 3600 * 1000).toISOString() }),
       ...(state.weak ? { weak: true } : {}),
     },
   };
+}
+
+/**
+ * The tools to ask live for these words, or none: browsing the newest
+ * asks nobody, and neither does a search of only `key:value` filters,
+ * which are the index's own details.
+ */
+export function liveRequestOf(state: Pick<SearchState, 'kinds'>, query: string): LiveSourceId[] {
+  const words = query
+    .split(/\s+/)
+    .filter((word) => word !== '' && !/^[\w.-]+:\S/.test(word) && !/^(&&|\|\||[()]+)$/.test(word));
+  return words.length === 0 ? [] : liveOfKinds(state.kinds);
 }
 
 // ——— a hit in the person's words ———
@@ -448,12 +484,14 @@ export function summaryOf(state: SearchState): string | null {
 export function emptyText(state: SearchState): string | null {
   const result = state.result;
   if (!result || result.error || result.hits.length > 0) return null;
-  const narrowed = state.sources.length > 0 || state.date !== 'any';
+  const narrowed = state.kinds.length > 0 || state.date !== 'any';
   if (result.browsing) {
     return narrowed
       ? 'Nothing indexed yet for those filters.'
-      : 'Nothing indexed for you yet. Add a source on the Sources tab.';
+      : 'Nothing indexed for you yet. Add a source under Sources.';
   }
+  // The tools may still find it, or have: the list under says so itself.
+  if (state.liveBusy || liveSections(state).some((section) => section.rows.length > 0)) return null;
   return narrowed ? 'No accessible results for those filters.' : 'No accessible results.';
 }
 
@@ -464,19 +502,114 @@ export function weakHidden(state: SearchState): string | null {
   return `${plural(weak, 'weaker match', 'weaker matches')} hidden.`;
 }
 
+/** A kind chip: whether it is on, and how many of the results are its own. */
+export interface KindChip {
+  id: string;
+  label: string;
+  pressed: boolean;
+  /** Shown beside the label once there is an answer to count. */
+  count: number | null;
+}
+
 /**
- * The source box's options, each with how many of the results are its own.
- * While the box narrows the search, a source left out has no results to
- * count, so it says nothing rather than "none".
+ * The kind chips. With none pressed every kind is searched, and each chip
+ * counts its own results; while some narrow the search, the ones left out
+ * have nothing to count and say nothing.
  */
-export function sourceOptions(state: SearchState): { id: string; label: string; note?: string }[] {
+export function kindChips(state: SearchState): KindChip[] {
   const groups = groupByDocument(state.result?.hits ?? []);
   const counted = state.result !== null && !state.result.error;
-  return SOURCE_OPTIONS.map((option) => {
-    if (!counted || (state.sources.length > 0 && !state.sources.includes(option.id))) return option;
-    const count = groups.filter((group) => sourceOf(group.best).option === option.id);
-    return { ...option, note: count.length === 0 ? 'none' : plural(count.length, 'result') };
+  return LIBRARY_KINDS.map((kind) => {
+    const pressed = state.kinds.includes(kind.id);
+    const counts = counted && (state.kinds.length === 0 || pressed);
+    return {
+      id: kind.id,
+      label: kind.label,
+      pressed,
+      count: counts
+        ? groups.filter((group) => kindOfSource(sourceOf(group.best).option) === kind.id).length
+        : null,
+    };
   });
+}
+
+// ——— what the person's tools found ———
+
+/** The live route's answer, read from the wire: anything that is not one is no answer. */
+export function liveAnswersOf(body: unknown): LiveSourceAnswer[] {
+  const sources = isRecord(body) && Array.isArray(body.sources) ? body.sources : [];
+  return sources.filter(
+    (source): source is LiveSourceAnswer =>
+      isRecord(source) &&
+      (source.id === 'microsoft' || source.id === 'jira' || source.id === 'confluence') &&
+      (source.status === 'ok' || source.status === 'timeout' || source.status === 'failed') &&
+      Array.isArray(source.hits)
+  );
+}
+
+const LIVE_NAME: Record<LiveSourceId, string> = {
+  microsoft: 'Microsoft 365',
+  jira: 'Jira',
+  confluence: 'Confluence',
+};
+
+/** One thing a tool found that the index does not hold: a line that leads to it there. */
+export interface LiveRow {
+  key: string;
+  source: string;
+  tone: SourceTone;
+  where: string;
+  date: string | null;
+  title: string;
+  snippet: TextPart[];
+  href: string | null;
+}
+
+export interface LiveSection {
+  id: LiveSourceId;
+  name: string;
+  /** Why there are no rows from a tool that did not answer; null when it did. */
+  problem: string | null;
+  rows: LiveRow[];
+}
+
+function liveRowOf(hit: LiveHit, terms: readonly string[]): LiveRow {
+  const provider = hit.onedrive
+    ? { ...providerOf(hit.provider), label: 'OneDrive' }
+    : providerOf(hit.provider);
+  return {
+    key: `${hit.provider}:${hit.refId}`,
+    source: provider.label,
+    tone: provider.tone,
+    where: hit.where,
+    date: hit.updatedAt,
+    title: hit.title,
+    snippet: markedParts(hit.snippet, terms),
+    href: hit.url,
+  };
+}
+
+/**
+ * What each tool found, less what the index already answered with (the
+ * same document under the same ref). A tool with nothing more to add is
+ * left out; one that did not answer stays, saying so.
+ */
+export function liveSections(state: SearchState): LiveSection[] {
+  const held = new Set(groupByDocument(state.result?.hits ?? []).map((group) => group.key));
+  const terms = highlightTerms(state.asked);
+  return (state.live ?? [])
+    .map((answer) => ({
+      id: answer.id,
+      name: LIVE_NAME[answer.id],
+      problem:
+        answer.status === 'timeout'
+          ? `${LIVE_NAME[answer.id]} did not answer in time.`
+          : answer.status === 'failed'
+            ? `${LIVE_NAME[answer.id]} could not be searched.`
+            : null,
+      rows: answer.hits.map((hit) => liveRowOf(hit, terms)).filter((row) => !held.has(row.key)),
+    }))
+    .filter((section) => section.problem !== null || section.rows.length > 0);
 }
 
 export interface DocumentSection {

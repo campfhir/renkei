@@ -63,9 +63,9 @@ export default function GitHubConnector({
           connectAnchor="github-connect"
           pickerNote={
             <>
-              Your organization allows at most these. Uncheck anything you don&apos;t want Renkei
-              to use — GitHub&apos;s own permissions are fixed on the App either way, but Renkei
-              only exercises what you check here.
+              Your organization allows at most these. Uncheck anything you don&apos;t want Renkei to
+              use — GitHub&apos;s own permissions are fixed on the App either way, but Renkei only
+              exercises what you check here.
             </>
           }
         />

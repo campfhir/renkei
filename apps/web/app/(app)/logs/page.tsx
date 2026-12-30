@@ -8,7 +8,9 @@ import { defaultLogWindow, DEFAULT_LOG_LEVELS } from './window';
  * calls `searchLogs` for every subsequent filter change. Role and scope are
  * resolved inside that action, so there is nothing to decide here.
  */
-export default async function LogsPage({ searchParams }: {
+export default async function LogsPage({
+  searchParams,
+}: {
   searchParams: Promise<{ accountId?: string }>;
 }) {
   const { accountId } = await searchParams;
@@ -28,11 +30,5 @@ export default async function LogsPage({ searchParams }: {
     accountId: accountId ?? null,
   });
 
-  return (
-    <LogsViewer
-      accountId={accountId ?? null}
-      initial={initial}
-      initialWindow={window}
-    />
-  );
+  return <LogsViewer accountId={accountId ?? null} initial={initial} initialWindow={window} />;
 }

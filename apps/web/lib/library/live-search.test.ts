@@ -1,0 +1,285 @@
+/**
+ * Live results: what each tool's answer becomes, and what the page is told
+ * when a tool is slow, broken or not connected.
+ */
+
+import {
+  confluenceSearchHits,
+  driveSearchHits,
+  graphSearchHits,
+  jiraSearchHits,
+  liveSourcesFor,
+  renderLiveAnswers,
+  plainSnippet,
+  searchLive,
+  type LiveGrant,
+} from './live-search';
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+type Send = (url: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+function grant(send: Send, scopes: string[] = []): LiveGrant {
+  return {
+    auth: Object.assign(send, { grantKey: 'grant:ann' }),
+    cloudId: 'cloud-1',
+    siteUrl: 'https://acme.atlassian.net',
+    scopes,
+  };
+}
+
+const JIRA_ANSWER = {
+  issues: [
+    {
+      key: 'OPS-7',
+      fields: {
+        summary: 'VPN drops on wake',
+        status: { name: 'In Progress' },
+        project: { name: 'Operations' },
+        updated: '2026-12-20T10:00:00.000+0000',
+      },
+    },
+    { fields: { summary: 'no key' } },
+  ],
+};
+
+describe('what a tool’s answer becomes', () => {
+  it('a snippet loses its highlight tags and entities', () => {
+    expect(plainSnippet('the <c0>VPN</c0> drops<ddd/> on &amp; off')).toBe(
+      'the VPN drops… on & off'
+    );
+    expect(plainSnippet('@@@hl@@@VPN@@@endhl@@@ setup&nbsp;guide')).toBe('VPN setup guide');
+  });
+
+  it('Graph: files under the index’s own ref, folders left out, a person’s own drive told apart', () => {
+    const hits = graphSearchHits({
+      value: [
+        {
+          hitsContainers: [
+            {
+              hits: [
+                {
+                  summary: 'the <c0>rota</c0> for March',
+                  resource: {
+                    id: 'item-1',
+                    name: 'Rota.xlsx',
+                    webUrl: 'https://acme-my.sharepoint.com/personal/ann/Documents/Rota.xlsx',
+                    lastModifiedDateTime: '2026-12-01T00:00:00Z',
+                    parentReference: { driveId: 'drive-1' },
+                  },
+                },
+                {
+                  summary: '',
+                  resource: {
+                    id: 'item-2',
+                    name: 'Policy.docx',
+                    webUrl: 'https://acme.sharepoint.com/sites/eng/Policy.docx',
+                    parentReference: { driveId: 'drive-2', siteId: 'site-1' },
+                  },
+                },
+                {
+                  resource: {
+                    id: 'item-3',
+                    name: 'Plans',
+                    folder: { childCount: 2 },
+                    parentReference: { driveId: 'drive-2' },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(hits).toEqual([
+      expect.objectContaining({
+        provider: 'sharepoint',
+        refId: 'drive-1/item-1',
+        title: 'Rota.xlsx',
+        snippet: 'the rota for March',
+        onedrive: true,
+      }),
+      expect.objectContaining({ refId: 'drive-2/item-2', title: 'Policy.docx', updatedAt: null }),
+    ]);
+    expect(hits[1].onedrive).toBeUndefined();
+  });
+
+  it('a search of the person’s own drive is all OneDrive', () => {
+    const [hit] = driveSearchHits({
+      value: [
+        {
+          id: 'i',
+          name: 'Notes.txt',
+          webUrl: 'https://x.example/Notes.txt',
+          parentReference: { driveId: 'd' },
+        },
+      ],
+    });
+    expect(hit).toMatchObject({ refId: 'd/i', onedrive: true });
+  });
+
+  it('Jira: an issue by its key, with its link, project and status', () => {
+    expect(jiraSearchHits(JIRA_ANSWER, 'https://acme.atlassian.net/')).toEqual([
+      {
+        provider: 'jira',
+        refId: 'OPS-7',
+        title: 'OPS-7 VPN drops on wake',
+        snippet: 'In Progress',
+        url: 'https://acme.atlassian.net/browse/OPS-7',
+        where: 'Operations',
+        updatedAt: '2026-12-20T10:00:00.000+0000',
+      },
+    ]);
+  });
+
+  it('Confluence: a page by its id, under the site’s own base', () => {
+    expect(
+      confluenceSearchHits(
+        {
+          results: [
+            {
+              content: { id: '991', title: 'VPN setup' },
+              title: '@@@hl@@@VPN@@@endhl@@@ setup',
+              excerpt: 'Install the <b>client</b>',
+              url: '/spaces/IT/pages/991/VPN+setup',
+              resultGlobalContainer: { title: 'IT' },
+              lastModified: '2026-11-02T00:00:00.000Z',
+            },
+            { title: 'no content' },
+          ],
+          _links: { base: 'https://acme.atlassian.net/wiki' },
+        },
+        'https://acme.atlassian.net'
+      )
+    ).toEqual([
+      {
+        provider: 'confluence',
+        refId: '991',
+        title: 'VPN setup',
+        snippet: 'Install the client',
+        url: 'https://acme.atlassian.net/wiki/spaces/IT/pages/991/VPN+setup',
+        where: 'IT',
+        updatedAt: '2026-11-02T00:00:00.000Z',
+      },
+    ]);
+  });
+});
+
+describe('searchLive', () => {
+  const asked: { url: string; body: string }[] = [];
+  const answering =
+    (body: unknown): Send =>
+    async (url, init) => {
+      asked.push({ url: String(url), body: typeof init?.body === 'string' ? init.body : '' });
+      return json(body);
+    };
+  beforeEach(() => {
+    asked.length = 0;
+  });
+
+  it('asks each connected tool as the person and leaves out one they have not connected', async () => {
+    const answers = await searchLive({
+      subject: 'ann',
+      query: 'vpn "wake"',
+      sources: ['microsoft', 'jira', 'confluence'],
+      grants: async (provider) =>
+        provider === 'atlassian'
+          ? grant(answering(JIRA_ANSWER))
+          : provider === 'atlassian-confluence'
+            ? grant(answering({ results: [] }))
+            : null,
+    });
+    expect(answers.map((answer) => [answer.id, answer.status, answer.hits.length])).toEqual([
+      ['jira', 'ok', 1],
+      ['confluence', 'ok', 0],
+    ]);
+    // The words are a quoted string: a quote in them cannot end it and add a clause.
+    const jira = asked.find((call) => call.url.includes('/search/jql'));
+    expect(JSON.parse(jira?.body ?? '{}').jql).toBe('text ~ "vpn  wake" ORDER BY updated DESC');
+  });
+
+  it('Microsoft on Files.Read searches the person’s own drive; with the wide scope, everything', async () => {
+    await searchLive({
+      subject: 'ann',
+      query: "ann's rota",
+      sources: ['microsoft'],
+      grants: async () => grant(answering({ value: [] }), ['Files.Read']),
+    });
+    await searchLive({
+      subject: 'ann',
+      query: 'rota',
+      sources: ['microsoft'],
+      grants: async () => grant(answering({ value: [] }), ['Files.Read.All']),
+    });
+    expect(asked[0].url).toContain("/me/drive/root/search(q='ann''s%20rota')");
+    expect(asked[1].url).toMatch(/\/search\/query$/);
+  });
+
+  it('a tool that does not answer in time is said to have timed out, and the others still answer', async () => {
+    const never = () => new Promise<Response>(() => undefined);
+    const problems: string[] = [];
+    const answers = await searchLive({
+      subject: 'ann',
+      query: 'vpn',
+      sources: ['jira', 'confluence'],
+      budgetMs: 20,
+      grants: async (provider) =>
+        provider === 'atlassian' ? grant(never) : grant(answering({ results: [] })),
+      onProblem: (id, status) => problems.push(`${id}:${status}`),
+    });
+    expect(answers).toEqual([
+      { id: 'jira', status: 'timeout', hits: [] },
+      { id: 'confluence', status: 'ok', hits: [] },
+    ]);
+    expect(problems).toEqual(['jira:timeout']);
+  });
+
+  it('a tool that refuses is said to have failed', async () => {
+    const answers = await searchLive({
+      subject: 'ann',
+      query: 'vpn',
+      sources: ['jira'],
+      grants: async () => grant(async () => json({ errorMessages: ['nope'] }, 403)),
+    });
+    expect(answers).toEqual([{ id: 'jira', status: 'failed', hits: [] }]);
+  });
+
+  it('keeps to the date asked for, and asks nothing without words', async () => {
+    const answers = await searchLive({
+      subject: 'ann',
+      query: 'vpn',
+      sources: ['jira'],
+      after: '2026-12-25T00:00:00.000Z',
+      grants: async () => grant(answering(JIRA_ANSWER)),
+    });
+    expect(answers).toEqual([{ id: 'jira', status: 'ok', hits: [] }]);
+    expect(await searchLive({ subject: 'ann', query: '  ', sources: ['jira'] })).toEqual([]);
+  });
+});
+
+describe('the live arm of search_knowledge', () => {
+  it('asks the tools of the sources named, and all of them when none is', () => {
+    expect(liveSourcesFor([])).toEqual(['microsoft', 'jira', 'confluence']);
+    expect(liveSourcesFor(['onedrive', 'jira', 'notes'])).toEqual(['microsoft', 'jira']);
+    expect(liveSourcesFor(['zoom'])).toEqual([]);
+  });
+
+  it('lists what the index did not answer with, says which tool is missing, and nothing when there is nothing', () => {
+    const hits = jiraSearchHits(JIRA_ANSWER, 'https://acme.atlassian.net');
+    const text = renderLiveAnswers(
+      [
+        { id: 'jira', status: 'ok', hits },
+        { id: 'confluence', status: 'timeout', hits: [] },
+      ],
+      new Set()
+    );
+    expect(text).toContain(
+      '- OPS-7 VPN drops on wake — jira — Operations — https://acme.atlassian.net/browse/OPS-7'
+    );
+    expect(text).toContain('Confluence did not answer in time; its live results are missing.');
+    expect(renderLiveAnswers([{ id: 'jira', status: 'ok', hits }], new Set(['jira:OPS-7']))).toBe(
+      ''
+    );
+  });
+});

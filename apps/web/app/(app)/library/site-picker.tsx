@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { buttonClass, fieldClass, menuItemClass } from '@renkei/ui';
 import { BackButton } from '@/components/back-link';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import type { SourceOption } from '../sources.model';
+import type { SourceOption } from './sources.model';
 
 interface Site {
   id: string;

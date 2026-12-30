@@ -1,6 +1,7 @@
 /**
- * The Knowledge search page: what is sent, how the answer is listed, what
- * a row says of a document, and what the dialog shows of the one opened.
+ * The Library's search: what is sent, how the answer is listed, what a row
+ * says of a document, what the dialog shows of the one opened, and what
+ * the person's connected tools add under the list.
  */
 
 import {
@@ -13,7 +14,10 @@ import {
   requestOf,
   resultRows,
   searchReducer,
-  sourceOptions,
+  kindChips,
+  liveAnswersOf,
+  liveRequestOf,
+  liveSections,
   summaryOf,
   weakHidden,
   type KnowledgeSearchHit,
@@ -21,6 +25,7 @@ import {
   type SearchAction,
   type SearchState,
 } from './search.model';
+import type { LiveHit, LiveSourceAnswer } from '@/lib/library/live-search';
 
 const NOW = Date.UTC(2026, 10, 20, 12);
 
@@ -76,7 +81,11 @@ const fold = (actions: SearchAction[], from: SearchState = initialSearch) =>
   actions.reduce(searchReducer, from);
 
 const answered = (result = answer(), query = 'vpn password') =>
-  fold([{ type: 'queryChanged', query }, { type: 'sent' }, { type: 'answered', query, result }]);
+  fold([
+    { type: 'queryChanged', query },
+    { type: 'sent', query, live: false },
+    { type: 'answered', query, result },
+  ]);
 
 describe('what is sent', () => {
   it('Search needs words, and waits while a search is out', () => {
@@ -84,7 +93,7 @@ describe('what is sent', () => {
     expect(canSearch(fold([{ type: 'queryChanged', query: '  ' }]))).toBe(false);
     const typed = fold([{ type: 'queryChanged', query: 'vpn' }]);
     expect(canSearch(typed)).toBe(true);
-    expect(canSearch(fold([{ type: 'sent' }], typed))).toBe(false);
+    expect(canSearch(fold([{ type: 'sent', query: 'vpn', live: false }], typed))).toBe(false);
   });
 
   it('sends the words, how many to show and every source, with no date bound', () => {
@@ -95,16 +104,19 @@ describe('what is sent', () => {
     });
   });
 
-  it('sends the sources chosen and the date preset as a time counted back from now', () => {
+  it('sends the sources of the kinds chosen and the date preset as a time counted back from now', () => {
     const state = fold([
-      { type: 'sourcesChanged', sources: ['jira', 'notes'] },
+      { type: 'kindToggled', kind: 'tickets' },
+      { type: 'kindToggled', kind: 'mine' },
+      { type: 'kindToggled', kind: 'pages' },
+      { type: 'kindToggled', kind: 'pages' },
       { type: 'dateChanged', date: '30' },
       { type: 'kChanged', k: 20 },
     ]);
     expect(requestOf(state, 'vpn', NOW)).toEqual({
       query: 'vpn',
       k: 20,
-      filters: { sources: ['jira', 'notes'], after: '2026-10-21T12:00:00.000Z' },
+      filters: { sources: ['jira', 'files', 'notes'], after: '2026-10-21T12:00:00.000Z' },
     });
   });
 
@@ -185,7 +197,7 @@ describe('the list', () => {
 
   it('with no words searched the newest items are listed, and said to be', () => {
     const browsing = fold([
-      { type: 'sent' },
+      { type: 'sent', query: 'vpn', live: false },
       { type: 'answered', query: '', result: answer({ browsing: true }) },
     ]);
     expect(summaryOf(browsing)).toBe('The 3 most recent items, newest first');
@@ -224,14 +236,14 @@ describe('nothing to list', () => {
     expect(emptyText(answered(none()))).toBe('No accessible results.');
     const narrowed = fold(
       [{ type: 'answered', query: 'vpn', result: none() }],
-      fold([{ type: 'sourcesChanged', sources: ['jira'] }])
+      fold([{ type: 'kindToggled', kind: 'tickets' }])
     );
     expect(emptyText(narrowed)).toBe('No accessible results for those filters.');
   });
 
-  it('someone with nothing indexed is pointed at the Sources tab', () => {
+  it('someone with nothing indexed is pointed at Sources', () => {
     const state = fold([{ type: 'answered', query: '', result: none({ browsing: true }) }]);
-    expect(emptyText(state)).toBe('Nothing indexed for you yet. Add a source on the Sources tab.');
+    expect(emptyText(state)).toBe('Nothing indexed for you yet. Add a source under Sources.');
   });
 
   it('says nothing of emptiness before an answer, over a list, or beside an error', () => {
@@ -253,37 +265,158 @@ describe('weaker matches', () => {
   });
 });
 
-describe('the source box', () => {
-  it('has no counts before an answer', () => {
-    expect(sourceOptions(initialSearch).every((option) => option.note === undefined)).toBe(true);
+describe('the kind chips', () => {
+  const counts = (state: SearchState) =>
+    Object.fromEntries(kindChips(state).map((chip) => [chip.label, chip.count]));
+
+  it('have no counts before an answer, and none is pressed', () => {
+    expect(kindChips(initialSearch).every((chip) => chip.count === null && !chip.pressed)).toBe(
+      true
+    );
   });
 
-  it('counts each source’s results, a note under My notes, and says none where there are none', () => {
-    const notes = Object.fromEntries(
-      sourceOptions(answered()).map((option) => [option.label, option.note])
-    );
-    expect(notes).toEqual({
-      Confluence: '1 result',
-      Jira: '1 result',
-      'My files': 'none',
-      OneDrive: 'none',
-      SharePoint: 'none',
-      Zoom: 'none',
-      WebEx: 'none',
-      'My notes': '1 result',
+  it('count each kind’s results, a note among My files', () => {
+    expect(counts(answered())).toEqual({
+      Documents: 0,
+      Tickets: 1,
+      Pages: 1,
+      Conversations: 0,
+      'My files': 1,
     });
   });
 
-  it('a source the box leaves out says nothing: it was not searched', () => {
+  it('a press narrows to the kind and a second press lets go; a kind left out says nothing', () => {
     const narrowed = fold(
       [{ type: 'answered', query: 'vpn', result: answer({ hits: [hit()] }) }],
-      fold([{ type: 'sourcesChanged', sources: ['jira'] }])
+      fold([{ type: 'kindToggled', kind: 'tickets' }])
     );
-    const notes = Object.fromEntries(
-      sourceOptions(narrowed).map((option) => [option.label, option.note])
+    expect(kindChips(narrowed).find((chip) => chip.id === 'tickets')?.pressed).toBe(true);
+    expect(counts(narrowed)).toMatchObject({ Tickets: 1, Pages: null });
+    expect(fold([{ type: 'kindToggled', kind: 'tickets' }], narrowed).kinds).toEqual([]);
+  });
+});
+
+describe('what the person’s tools add', () => {
+  const live = (overrides: Partial<LiveHit> = {}): LiveHit => ({
+    provider: 'jira',
+    refId: 'OPS-7',
+    title: 'OPS-7 VPN drops on wake',
+    snippet: 'In Progress',
+    url: 'https://acme.atlassian.net/browse/OPS-7',
+    where: 'Operations',
+    updatedAt: '2026-11-18T09:00:00Z',
+    ...overrides,
+  });
+  const searched = (answers: LiveSourceAnswer[], result = answer()) =>
+    fold([
+      { type: 'queryChanged', query: 'vpn' },
+      { type: 'sent', query: 'vpn', live: true },
+      { type: 'answered', query: 'vpn', result },
+      { type: 'liveAnswered', query: 'vpn', answers },
+    ]);
+
+  it('words ask every tool, or the tools of the kinds chosen; browsing and bare filters ask none', () => {
+    expect(liveRequestOf(initialSearch, 'vpn')).toEqual(['microsoft', 'jira', 'confluence']);
+    const tickets = fold([{ type: 'kindToggled', kind: 'tickets' }]);
+    expect(liveRequestOf(tickets, 'vpn')).toEqual(['jira']);
+    expect(liveRequestOf(fold([{ type: 'kindToggled', kind: 'mine' }]), 'vpn')).toEqual([]);
+    expect(liveRequestOf(initialSearch, '  ')).toEqual([]);
+    expect(liveRequestOf(initialSearch, 'reporter:Evan && space:Eng')).toEqual([]);
+    expect(liveRequestOf(initialSearch, 'printers ticket:ENG-787')).toHaveLength(3);
+  });
+
+  it('the tools are being asked from the send until they answer, and the index is not kept waiting', () => {
+    const sent = fold([{ type: 'sent', query: 'vpn', live: true }]);
+    expect(sent.liveBusy).toBe(true);
+    const indexed = fold([{ type: 'answered', query: 'vpn', result: answer() }], sent);
+    expect(indexed.busy).toBe(false);
+    expect(indexed.liveBusy).toBe(true);
+    expect(resultRows(indexed).length).toBeGreaterThan(0);
+  });
+
+  it('lists what a tool found as a line that leads there, its words marked', () => {
+    const [section] = liveSections(searched([{ id: 'jira', status: 'ok', hits: [live()] }]));
+    expect(section).toMatchObject({ id: 'jira', name: 'Jira', problem: null });
+    expect(section.rows).toEqual([
+      {
+        key: 'jira:OPS-7',
+        source: 'Jira',
+        tone: 'purple',
+        where: 'Operations',
+        date: '2026-11-18T09:00:00Z',
+        title: 'OPS-7 VPN drops on wake',
+        snippet: [{ text: 'In Progress', hit: false }],
+        href: 'https://acme.atlassian.net/browse/OPS-7',
+      },
+    ]);
+  });
+
+  it('leaves out what the index already answered with, every passage of it', () => {
+    const state = searched([
+      { id: 'jira', status: 'ok', hits: [live({ refId: 'SUP-2291' }), live()] },
+      { id: 'confluence', status: 'ok', hits: [] },
+    ]);
+    const sections = liveSections(state);
+    expect(sections.map((section) => section.id)).toEqual(['jira']);
+    expect(sections[0].rows.map((row) => row.key)).toEqual(['jira:OPS-7']);
+  });
+
+  it('a tool that did not answer is said so, with no rows', () => {
+    const sections = liveSections(
+      searched([
+        { id: 'jira', status: 'timeout', hits: [] },
+        { id: 'microsoft', status: 'failed', hits: [] },
+      ])
     );
-    expect(notes.Jira).toBe('1 result');
-    expect(notes.Confluence).toBeUndefined();
+    expect(sections.map((section) => section.problem)).toEqual([
+      'Jira did not answer in time.',
+      'Microsoft 365 could not be searched.',
+    ]);
+  });
+
+  it('a file from the person’s own drive is OneDrive’s', () => {
+    const [section] = liveSections(
+      searched([
+        {
+          id: 'microsoft',
+          status: 'ok',
+          hits: [live({ provider: 'sharepoint', refId: 'd/i', onedrive: true })],
+        },
+      ])
+    );
+    expect(section.rows[0].source).toBe('OneDrive');
+  });
+
+  it('an answer to words the person has moved on from is dropped, and a new send clears the old', () => {
+    const state = searched([{ id: 'jira', status: 'ok', hits: [live()] }]);
+    const resent = fold([{ type: 'sent', query: 'printer', live: true }], state);
+    expect(resent.live).toBeNull();
+    const late = fold(
+      [{ type: 'liveAnswered', query: 'vpn', answers: [{ id: 'jira', status: 'ok', hits: [] }] }],
+      resent
+    );
+    expect(late.live).toBeNull();
+    expect(late.liveBusy).toBe(true);
+  });
+
+  it('an index with nothing says so only once the tools have nothing either', () => {
+    const none = answer({ hits: [] });
+    const waiting = fold([
+      { type: 'sent', query: 'vpn', live: true },
+      { type: 'answered', query: 'vpn', result: none },
+    ]);
+    expect(emptyText(waiting)).toBeNull();
+    expect(emptyText(searched([{ id: 'jira', status: 'ok', hits: [live()] }], none))).toBeNull();
+    expect(emptyText(searched([{ id: 'jira', status: 'ok', hits: [] }], none))).toBe(
+      'No accessible results.'
+    );
+  });
+
+  it('reads the route’s answer, and takes anything else for no answer', () => {
+    const sources = [{ id: 'jira', status: 'ok', hits: [] }];
+    expect(liveAnswersOf({ sources })).toEqual(sources);
+    expect(liveAnswersOf({ sources: [{ id: 'mail', status: 'ok', hits: [] }, null] })).toEqual([]);
+    expect(liveAnswersOf(null)).toEqual([]);
   });
 });
 
@@ -378,10 +511,7 @@ describe('the document opened', () => {
     const opened = openDocument(fold([{ type: 'opened', key: first.key }], state));
     expect(opened?.source).toBe('OneDrive');
     expect(opened?.foot).toBe('Checked against OneDrive for your access just now.');
-    const counts = Object.fromEntries(
-      sourceOptions(state).map((option) => [option.label, option.note])
-    );
-    expect(counts).toMatchObject({ OneDrive: '1 result', SharePoint: '1 result' });
+    expect(kindChips(state).find((chip) => chip.id === 'documents')?.count).toBe(2);
   });
 
   it('a file of the person’s own is a File, opened in the app and not checked against any tool', () => {

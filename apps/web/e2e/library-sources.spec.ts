@@ -1,14 +1,15 @@
 /**
- * Indexing lives under Knowledge, not on Connectors: someone who has
- * connected Jira finds its projects to index on the Sources tab, reached
- * from the search page, and the Jira card on Connectors says nothing of
- * indexing. The tab is one list of what the person keeps indexed, under
- * four figures, with a press on a row reaching the route it names.
+ * Indexing lives in the Library, not on Connectors: someone who has
+ * connected Jira finds its projects to index in the Sources sheet, a
+ * press from the search, and the Jira card on Connectors says nothing of
+ * indexing. The sheet is one list of what the person keeps indexed, under
+ * four figures, with a press on a row reaching the route it names. The
+ * old Sources address opens it.
  *
  * What a row says of a source (its status, how much is searchable, when
  * it was checked), the figures, the filter and what each change answers
  * and when the list is read again are
- * app/(app)/knowledge/sources.model.test.ts.
+ * app/(app)/library/sources.model.test.ts.
  *
  * The list arrives with the page: a project added through the picker is
  * on the page after a reload with no read of the list route. Figures only
@@ -61,18 +62,16 @@ const WATCHES = [
   },
 ];
 
-test('a connected Jira is indexed from Knowledge’s Sources tab, not its card', async ({
+test('a connected Jira is indexed from the Library’s Sources sheet, not its card', async ({
   page,
   person: _person,
 }) => {
   await connectJira(page);
 
-  await page.goto('/knowledge');
+  await page.goto('/library');
   await hydrated(page);
-  const main = page.getByRole('main');
-  await main.getByRole('link', { name: 'Sources' }).click();
-  await expect(page).toHaveURL(/\/knowledge\/sources$/);
-  await expect(main.getByRole('link', { name: 'Sources' })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('main').getByRole('button', { name: 'Sources', exact: true }).click();
+  const main = page.getByRole('dialog', { name: 'Sources' });
   await expect(main.getByText('Sources kept up to date')).toBeVisible();
   await expect(main.getByText('Nothing indexed yet.')).toBeVisible();
 
@@ -97,7 +96,8 @@ test('a connected Jira is indexed from Knowledge’s Sources tab, not its card',
       reads += 1;
     }
   });
-  await page.reload();
+  await page.goto('/knowledge/sources');
+  await expect(page).toHaveURL(/\/library\?sources=open$/);
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('Operations');
   await expect(rows).toContainText('Jira project OPS');
@@ -109,11 +109,13 @@ test('a connected Jira is indexed from Knowledge’s Sources tab, not its card',
   const jira = page.locator('[data-coach="card-jira"]').filter({ visible: true });
   await showDetails(page, jira);
   await expect(jira.getByText('Connected', { exact: true })).toBeVisible();
-  await expect(main.getByRole('button', { name: /Jira project|Add project/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('main').getByRole('button', { name: /Jira project|Add project/ })
+  ).toHaveCount(0);
 
-  // A phone keeps the tabs, the figures and the picker's button on the page.
+  // A phone keeps the sheet, the figures and the picker's button on the page.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/knowledge/sources');
+  await page.goto('/library?sources=open');
   await expect(main.getByRole('button', { name: 'Jira project' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
@@ -145,9 +147,9 @@ test('the sources are one list under their figures, and a press reaches its rout
       : route.fallback();
   });
 
-  await page.goto('/knowledge/sources');
+  await page.goto('/library?sources=open');
   await hydrated(page);
-  const main = page.getByRole('main');
+  const main = page.getByRole('dialog', { name: 'Sources' });
   const rows = main.getByTestId('source-row');
   // This person has no sources on the server; the list is read again when
   // they come back to the page.
@@ -161,7 +163,7 @@ test('the sources are one list under their figures, and a press reaches its rout
   await expect(rows.nth(1)).toContainText('310 of 5,800 issues');
   await expect(rows.nth(2)).toContainText('Confluence space');
   await reviewShot(page, {
-    path: `test-results/screens/${testInfo.project.name}/knowledge-sources-01-list.png`,
+    path: `test-results/screens/${testInfo.project.name}/library-sources-01-list.png`,
     fullPage: true,
   });
 
@@ -189,7 +191,7 @@ test('the sources are one list under their figures, and a press reaches its rout
   expect(removed).toBeNull();
   await main.getByRole('button', { name: 'Remove Operations', exact: true }).click();
   await reviewShot(page, {
-    path: `test-results/screens/${testInfo.project.name}/knowledge-sources-03-remove.png`,
+    path: `test-results/screens/${testInfo.project.name}/library-sources-03-remove.png`,
   });
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(
@@ -203,7 +205,7 @@ test('the sources are one list under their figures, and a press reaches its rout
   await expect(rows.nth(0)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await reviewShot(page, {
-    path: `test-results/screens/${testInfo.project.name}/knowledge-sources-02-phone.png`,
+    path: `test-results/screens/${testInfo.project.name}/library-sources-02-phone.png`,
     fullPage: true,
   });
 });

@@ -11,6 +11,12 @@
  */
 
 import { memberScopesFor } from '@/lib/knowledge-sources';
+import {
+  liveSearchInTools,
+  liveSourcesFor,
+  renderLiveAnswers,
+  searchLive,
+} from '@/lib/library/live-search';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
@@ -201,6 +207,12 @@ async function microsoftCredentialFor(userEmail: string): Promise<{ auth: Authed
   }
 
   return { auth: grantFetch({ provider: MICROSOFT, accountId }) };
+}
+
+/** The document a passage belongs to: passage refs are `${ref}#0001`. */
+function documentRefOf(refId: string): string {
+  const hash = refId.lastIndexOf('#');
+  return hash > 0 ? refId.slice(0, hash) : refId;
 }
 
 function formatDistance(distance: number): string {
@@ -516,10 +528,24 @@ export async function registerKnowledgeTools(
         }
       );
 
+      const indexed = renderHits(searched.val, false, knowledge.maxDistance);
+      // Behind the deployment's flag: the same words asked of the caller's
+      // connected tools, on their own grant, as the Library's page does.
+      const live =
+        liveSearchInTools() && context.subject
+          ? renderLiveAnswers(
+              await searchLive({
+                subject: context.subject,
+                query,
+                sources: liveSourcesFor(sources),
+                ...(typeof args.after === 'string' && args.after ? { after: args.after } : {}),
+              }),
+              new Set(searched.val.hits.map((hit) => `${hit.provider}:${documentRefOf(hit.refId)}`))
+            )
+          : '';
+
       return {
-        content: [
-          { type: 'text' as const, text: renderHits(searched.val, false, knowledge.maxDistance) },
-        ],
+        content: [{ type: 'text' as const, text: live ? `${indexed}\n\n${live}` : indexed }],
       };
     }
   );

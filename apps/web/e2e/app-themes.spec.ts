@@ -117,7 +117,7 @@ const PAGES: readonly { name: string; path: string; shows?: string }[] = [
   { name: 'agents', path: '/agents' },
   { name: 'agent-new', path: '/agents/new' },
   { name: 'connectors', path: '/connectors' },
-  { name: 'knowledge', path: '/knowledge' },
+  { name: 'library', path: '/library' },
   { name: 'files', path: '/files' },
   { name: 'projects', path: '/projects' },
   { name: 'logs', path: '/logs' },

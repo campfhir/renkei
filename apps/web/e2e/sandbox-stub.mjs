@@ -2647,9 +2647,29 @@ function handleJiraSpaces(request, url, response, cloudId, path) {
   }
   // Indexing a project asks for one of its issues first, to see that the
   // person can read it: a seeded space has none, an unknown one is
-  // refused. Any other search is not the stub's to answer.
+  // refused. A search of the person's words is the Library's. Any other
+  // search is not the stub's to answer.
   if (path === '/rest/api/3/search/jql' && request.method === 'POST') {
     void readBody(request).then((body) => {
+      // The Library's live search: the person's words, as Jira's own text
+      // search. One issue comes back, named for the words asked.
+      const words = /^text ~ "([^"]*)" ORDER BY updated DESC$/.exec(String(body.jql ?? ''));
+      if (words) {
+        return json(response, 200, {
+          issues: [
+            {
+              key: 'OPS-7',
+              fields: {
+                summary: `Runbook for ${words[1]}`,
+                status: { name: 'In Progress' },
+                project: { name: 'Operations' },
+                updated: new Date().toISOString(),
+              },
+            },
+          ],
+          isLast: true,
+        });
+      }
       const named = /^project = "([^"]*)"$/.exec(String(body.jql ?? ''));
       if (!named) return jiraError(response, 404, 'The stub does not answer that path.');
       if (!spaces.has(named[1])) {

@@ -66,9 +66,9 @@ export default function BitbucketConnector({
           connectAnchor="bitbucket-connect"
           pickerNote={
             <>
-              Your organization allows at most these. Uncheck anything you don&apos;t want Renkei
-              to use — Bitbucket&apos;s consent screen shows the app&apos;s full set either way,
-              but Renkei only exercises what you check here.
+              Your organization allows at most these. Uncheck anything you don&apos;t want Renkei to
+              use — Bitbucket&apos;s consent screen shows the app&apos;s full set either way, but
+              Renkei only exercises what you check here.
             </>
           }
         />
