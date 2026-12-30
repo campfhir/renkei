@@ -549,9 +549,9 @@ export function replyEndNote(
 }
 
 /**
- * The files this reply's tool calls kept, shown under the reply with
- * their Download: each hangs off the tool_results row that carried it. A
- * picture already drawn in its image call's own card is not drawn twice.
+ * The files this reply's tool calls kept, each with its Download: each
+ * hangs off the tool_results row that carried it. A picture already
+ * drawn in its image call's own card is not drawn twice.
  */
 export function inlineArtifacts(
   messages: ChatMessageView[],
@@ -575,6 +575,43 @@ export function inlineArtifacts(
     if (image) drawn.add(image.id);
   }
   return produced.filter((artifact) => !drawn.has(artifact.id));
+}
+
+/**
+ * Where each of a reply's files is drawn: after the part of the reply
+ * whose call made it, so a file sits where the reply made it and the
+ * words that follow come after it. A tool_results row can answer several
+ * calls: its files go after the last of them. `rest` are the files no
+ * call drawn here accounts for; they go under the reply.
+ */
+export function placedArtifacts(
+  messages: ChatMessageView[],
+  segments: Segment[],
+  artifacts: readonly AttachmentView[],
+  resultRows: ReadonlyMap<string, string>
+): { after: Map<number, AttachmentView[]>; rest: AttachmentView[] } {
+  // The last part of the reply that holds a call answered in each row.
+  const partOfRow = new Map<string, number>();
+  segments.forEach((part, index) => {
+    const calls =
+      part.kind === 'work'
+        ? part.steps.flatMap((step) => (step.kind === 'call' ? [step] : []))
+        : 'step' in part
+          ? [part.step]
+          : [];
+    for (const step of calls) {
+      const row = resultRows.get(step.block.id);
+      if (row) partOfRow.set(row, index);
+    }
+  });
+  const after = new Map<number, AttachmentView[]>();
+  const rest: AttachmentView[] = [];
+  for (const artifact of inlineArtifacts(messages, segments, artifacts, resultRows)) {
+    const index = artifact.messageId ? partOfRow.get(artifact.messageId) : undefined;
+    if (index === undefined) rest.push(artifact);
+    else after.set(index, [...(after.get(index) ?? []), artifact]);
+  }
+  return { after, rest };
 }
 
 // ── Copy ────────────────────────────────────────────────────────────────

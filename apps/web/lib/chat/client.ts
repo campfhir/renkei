@@ -4,6 +4,7 @@
  * never throws.
  */
 
+import type { ArtifactSourceView, OriginalVersionView } from './artifact-source';
 import type { McpToolResult } from '@renkei/mcp-client';
 import { getJson, reportFetchFailure, sendJsonFull } from '@/lib/fetch-json';
 import { uploadInParts } from '@/lib/uploads/send-upload';
@@ -21,6 +22,9 @@ import type { SubagentRunView } from './subagent-runs';
 import type { ConnectorOption } from './tool-surface';
 import type { GrantView, GrantRole, ResourceKind } from './access';
 import type { ArtifactImpact, LibraryItem } from './artifact-library';
+import type { ArtifactCommentView } from './artifact-comments';
+import type { ArtifactVersionView } from './artifact-versions';
+import type { DocumentOutline, EditOp } from '@renkei/document-edit/pure';
 import type { SpaceArtifactListItem, QueuedSend } from './views';
 import type { StartedTurn } from './start-turn';
 import type { ChatSearchHit } from './search-text';
@@ -564,6 +568,79 @@ export const chatClient = {
     sendJsonFull(`/api/spaces/${spaceId}/artifacts/${artifactId}`, 'DELETE'),
 
   attachmentUrl: (attachmentId: string) => `${base()}/attachments/${attachmentId}`,
+  /** The file as parts and fields (lib/chat/artifact-edit.ts), as it is or as it was at `version`. */
+  artifactOutline: (artifactId: string, version: number | null = null) =>
+    getJson<{
+      version: number;
+      outline: DocumentOutline;
+      filename: string;
+      canEdit: boolean;
+      source?: ArtifactSourceView | null;
+    }>(`${base()}/artifacts/${artifactId}/outline${version === null ? '' : `?version=${version}`}`),
+  /** Writes the file as it is now over the original it was copied from (artifact-save-back.ts). */
+  saveArtifactBack: (artifactId: string, overwrite: boolean) =>
+    sendJsonFull<{ savedVersion?: number; code?: string }>(
+      `${base()}/artifacts/${artifactId}/save-back`,
+      'POST',
+      { overwrite }
+    ),
+  /** The versions of the original a file was brought in from, newest first. */
+  artifactOriginalVersions: (artifactId: string) =>
+    getJson<{ versions: OriginalVersionView[] }>(
+      `${base()}/artifacts/${artifactId}/original-versions`
+    ),
+  /** Brings an earlier version of the original back, there and here. */
+  restoreArtifactOriginal: (artifactId: string, id: string) =>
+    sendJsonFull<{ version?: number }>(
+      `${base()}/artifacts/${artifactId}/original-versions`,
+      'POST',
+      { id }
+    ),
+  /** Takes the original as it is now as the file's next version here. */
+  takeArtifactOriginal: (artifactId: string) =>
+    sendJsonFull<{ version?: number }>(
+      `${base()}/artifacts/${artifactId}/take-original`,
+      'POST',
+      {}
+    ),
+  /** A link a desktop app opens the file from (lib/chat/open-link.ts); a path on this origin. */
+  artifactOpenLink: (artifactId: string) =>
+    sendJsonFull<{ path?: string }>(`${base()}/artifacts/${artifactId}/open-link`, 'POST', {}),
+  editArtifact: (artifactId: string, baseVersion: number, ops: EditOp[]) =>
+    sendJsonFull<{
+      version: number;
+      outline: DocumentOutline;
+      moved?: Record<string, string | null>;
+      code?: string;
+    }>(`${base()}/artifacts/${artifactId}/edits`, 'POST', { baseVersion, ops }),
+  artifactVersions: (artifactId: string) =>
+    getJson<{ versions: ArtifactVersionView[]; canRestore: boolean }>(
+      `${base()}/artifacts/${artifactId}/versions`
+    ),
+  artifactComments: (artifactId: string) =>
+    getJson<{ comments: ArtifactCommentView[] }>(`${base()}/artifacts/${artifactId}/comments`),
+  addArtifactComment: (
+    artifactId: string,
+    comment: { partId: string | null; anchor: string; body: string }
+  ) =>
+    sendJsonFull<{ comments: ArtifactCommentView[] }>(
+      `${base()}/artifacts/${artifactId}/comments`,
+      'POST',
+      comment
+    ),
+  resolveArtifactComment: (artifactId: string, commentId: string, resolved: boolean) =>
+    sendJsonFull<{ comments: ArtifactCommentView[] }>(
+      `${base()}/artifacts/${artifactId}/comments/${commentId}`,
+      'PATCH',
+      { resolved }
+    ),
+  deleteArtifactComment: (artifactId: string, commentId: string) =>
+    sendJsonFull<{ comments: ArtifactCommentView[] }>(
+      `${base()}/artifacts/${artifactId}/comments/${commentId}`,
+      'DELETE'
+    ),
+  restoreArtifactVersion: (artifactId: string, version: number) =>
+    sendJsonFull(`${base()}/artifacts/${artifactId}/versions/${version}/restore`, 'POST'),
   /** The text the file holds (its OCR read, or the text it had), as a download. */
   attachmentTextUrl: (attachmentId: string) => `${base()}/attachments/${attachmentId}/text`,
 

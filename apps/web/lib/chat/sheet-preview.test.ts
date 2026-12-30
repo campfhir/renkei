@@ -59,11 +59,25 @@ describe('sheetFromXlsx', () => {
     expect(sheet!.widths[1]).toBeCloseTo(8.43);
   });
 
-  it('shows a formula never computed (a workbook we wrote) as the formula', async () => {
+  it('works out a formula never computed (a workbook a script wrote)', async () => {
     const workbook = new ExcelJS.Workbook();
-    workbook.addWorksheet('S').addRow([2, { formula: 'A1*3' }]);
+    workbook.addWorksheet('S').addRow([2, { formula: 'A1*3' }, { formula: 'A1&" units"' }]);
     const sheet = await sheetFromXlsx(new Uint8Array(await workbook.xlsx.writeBuffer()));
-    expect(sheet!.rows[0]).toEqual([{ v: '2', n: true }, { v: '=A1*3' }]);
+    expect(sheet!.rows[0]).toEqual([{ v: '2', n: true }, { v: '6', n: true }, { v: '2 units' }]);
+  });
+
+  it('shows the result as it is now, not the one the file last held', async () => {
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet('S').addRow([5, { formula: 'A1*3', result: 6 }]);
+    const sheet = await sheetFromXlsx(new Uint8Array(await workbook.xlsx.writeBuffer()));
+    expect(sheet!.rows[0][1]).toEqual({ v: '15', n: true });
+  });
+
+  it('keeps what the file held for a function it cannot work out', async () => {
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet('S').addRow([{ formula: 'WEBSERVICE("x")', result: 'kept' }]);
+    const sheet = await sheetFromXlsx(new Uint8Array(await workbook.xlsx.writeBuffer()));
+    expect(sheet!.rows[0][0]).toEqual({ v: 'kept' });
   });
 });
 

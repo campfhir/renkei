@@ -9,18 +9,14 @@
  * tested in chart-source.test.ts; the reading is this file's.
  */
 
+import { readFileBytes } from './artifact-save-back';
 import { isRecord } from '@renkei/guards';
 import { parseDelimited, tableInText } from '@/lib/chart-data/delimited';
 import type { DataTable } from '@/lib/chart-data/table';
 import { readWorkbook } from '@/lib/chart-data/workbook';
 import { fileCipherFor } from './artifact-access';
 import { findAttachment } from './attachment-tools';
-import {
-  listAttachments,
-  listSpaceArtifacts,
-  readAttachmentBytes,
-  type AttachmentRow,
-} from './attachments';
+import { listAttachments, listSpaceArtifacts, type AttachmentRow } from './attachments';
 import type { ContentCipher } from './content-crypto';
 import type { LocalToolContext } from './local-tools';
 import { listMessages } from './messages';
@@ -84,6 +80,7 @@ async function readFile(
   source: Extract<ChartSource, { kind: 'file' }>
 ): Promise<ChartSourceRead> {
   let file: {
+    id: string;
     filename: string;
     contentType: string;
     blobKey: string;
@@ -106,7 +103,7 @@ async function readFile(
     };
   }
   if (!file.cipher) return { ok: false, message: 'No key opens this file for you.' };
-  const bytes = await readAttachmentBytes(file, file.cipher);
+  const bytes = await readFileBytes(context.subject, file.id, file, file.cipher);
   if (!bytes.ok) {
     return {
       ok: false,

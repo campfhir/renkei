@@ -46,8 +46,43 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-30',
+    entries: [
+      {
+        kind: 'added',
+        title: 'Work on SharePoint and OneDrive files here, and save them back',
+        detail:
+          'Ask a chat to open a SharePoint or OneDrive file and it shows under the reply. Edit opens it as it is there now; your changes go back as one new version when you press Save, or close the editor. If someone changed it meanwhile, it asks first: take their version, or overwrite it. The version list is SharePoint’s or OneDrive’s own, and the file does not count against your storage here. Archiving a chat drops its copies; they are fetched again when you, or the model working for you, next open the file.',
+      },
+      {
+        kind: 'added',
+        title: 'Edit Library files, and open Office files in their desktop app',
+        detail:
+          'A Word, PowerPoint, Excel or CSV file in the Library has Edit, which shows it in the same editor a chat does. Open, there and under a file in a chat, starts Word, Excel or PowerPoint on the file. What is saved from the desktop app is not a new version here.',
+      },
+    ],
+  },
+  {
     date: '2026-12-29',
     entries: [
+      {
+        kind: 'added',
+        title: 'Workbooks show formula results and draw their charts',
+        detail:
+          "A sheet opened beside the chat shows what each formula comes to, under the cell's number format, and the formula itself while the caret is in the cell; results follow every change. The sheet's bar, line, area and pie charts are drawn where the sheet has them, from the same figures, and the sheet preview in the chat shows results too, also for a workbook a script wrote and nothing has calculated. The file keeps its formulas and charts as written, and after an edit each formula's new result is kept beside it for readers that do not calculate.",
+      },
+      {
+        kind: 'changed',
+        title: 'Files a reply makes show where it made them',
+        detail:
+          'A file a reply produced is now previewed at the point in the reply where it was made, with the words that follow after it, instead of all files gathering under the reply.',
+      },
+      {
+        kind: 'added',
+        title: 'Edit Word, PowerPoint, Excel and CSV files beside the chat',
+        detail:
+          "Open under a file a reply produced opens it beside the chat: retitle and reword slides, add speaker notes, reorder, copy, add and remove them; type into a Word file's blocks as text on a page, and from the grip beside one drag it, set it in or out, or turn it into a heading, a list or a quote; change a workbook's cells and rename, reorder, add and remove its sheets from the tabs under the grid; change a CSV or TSV file's cells in the same grid. Each change is made to the file itself, with no model call, and kept as a version you can look at, download and restore. Anyone who can open the file can comment on a slide, paragraph or sheet; Ask in chat hands the open comments to the assistant, which can make the same small changes in place instead of writing the file again.",
+      },
       {
         kind: 'added',
         title: 'Report a problem and rate chat replies',

@@ -69,6 +69,7 @@ const nextConfig: NextConfig = {
     '@renkei/gates',
     '@renkei/guards',
     '@renkei/document-text',
+    '@renkei/document-edit',
     '@renkei/knowledge',
     '@renkei/connector-fileshares',
     '@renkei/connector-onbase',

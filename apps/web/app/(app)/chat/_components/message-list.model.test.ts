@@ -36,6 +36,7 @@ import {
   permissionButtons,
   permissionCardReducer,
   permissionCardText,
+  placedArtifacts,
   replyCopies,
   replyEndNote,
   replyTextCount,
@@ -617,6 +618,49 @@ describe('a reply’s ending and its actions', () => {
       step: call('i1', 'chat_generate_image', {}, { content: 'ok' }),
     };
     expect(inlineArtifacts(messages, [image], artifacts, rows)).toEqual([]);
+  });
+
+  it('draws a file where the reply made it, with the words that follow after it', () => {
+    const file = (id: string, messageId: string | null): AttachmentView => ({
+      id,
+      filename: `${id}.docx`,
+      contentType: 'application/octet-stream',
+      sizeBytes: 1,
+      extractStatus: 'done',
+      messageId,
+    });
+    const messages = [
+      row('a1', 'assistant', [use('c1', 'chat_write_file'), use('c2', 'chat_write_file')]),
+      row('r1', 'tool_results', [answer('c1', 'ok'), answer('c2', 'ok')]),
+      row('a2', 'assistant', [use('c3', 'chat_write_file')]),
+      row('r2', 'tool_results', [answer('c3', 'ok')]),
+    ];
+    const rows = resultRowsById(messages);
+    const segments: Segment[] = [
+      { kind: 'text', text: 'Here is the memo.' },
+      {
+        kind: 'work',
+        modelMs: 0,
+        steps: [
+          call('c1', 'chat_write_file', {}, { content: 'ok' }),
+          call('c2', 'chat_write_file', {}, { content: 'ok' }),
+        ],
+      },
+      { kind: 'text', text: 'And the deck.' },
+      { kind: 'work', modelMs: 0, steps: [call('c3', 'chat_write_file', {}, { content: 'ok' })] },
+      { kind: 'text', text: 'Both are ready.' },
+    ];
+    const artifacts = [file('memo', 'r1'), file('notes', 'r1'), file('deck', 'r2')];
+    const placed = placedArtifacts(messages, segments, artifacts, rows);
+    expect([...placed.after].map(([index, files]) => [index, files.map((f) => f.id)])).toEqual([
+      [1, ['memo', 'notes']],
+      [3, ['deck']],
+    ]);
+    expect(placed.rest).toEqual([]);
+    // A file whose call is not among the parts drawn still shows, under the reply.
+    const loose = placedArtifacts(messages, [segments[0]], artifacts, rows);
+    expect(loose.after.size).toBe(0);
+    expect(loose.rest.map((f) => f.id)).toEqual(['memo', 'notes', 'deck']);
   });
 });
 

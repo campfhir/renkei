@@ -6,6 +6,7 @@
  * nothing here is ever rendered as markup.
  */
 
+import { fetchCopyAgain } from '@/lib/chat/artifact-save-back';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { chatRequestContext, jsonError, readBytesError } from '@/lib/chat/route-support';
@@ -36,7 +37,12 @@ export async function GET(
   const kind = previewKind(row);
 
   if (kind === 'sheet') {
-    const object = await readAttachmentBytes(row, cipher);
+    let object = await readAttachmentBytes(row, cipher);
+    // The copy of a SharePoint or OneDrive file in an archived chat is gone: fetched again.
+    if (!object.ok && object.err.type === 'NOT_FOUND') {
+      const again = await fetchCopyAgain(session.subject, row.id);
+      if (again) object = await readAttachmentBytes(again.row, again.cipher);
+    }
     if (!object.ok) return readBytesError(object.err.type);
     const csv = row.contentType === 'text/csv' || extensionOf(row.filename) === 'csv';
     try {

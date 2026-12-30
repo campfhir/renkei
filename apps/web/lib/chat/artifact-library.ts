@@ -20,8 +20,6 @@ import type { Result } from '@campfhir/safe-functions/types';
 import { resolveTenantBlobStore } from '@renkei/blob-store';
 import { randomUUID } from 'node:crypto';
 import { isUuid } from '@/lib/uuid';
-import { logger } from '@/lib/logger';
-import { whoIs } from '@/lib/log-actor';
 import {
   grantResourceAccess,
   listGrantedResources,
@@ -710,9 +708,17 @@ export async function libraryItems(
   });
 }
 
+/** Who a change to a file was made as, and whether they or the model made it. */
+export interface VersionAuthor {
+  subject: string;
+  kind: 'person' | 'model';
+}
+
 /**
  * The owner replaces the bytes, keeping the row, every reference and
  * every share: the text is extracted again and sealed under the same key.
+ * What the file was stays as a version (artifact-versions.ts), so the
+ * bytes replaced are kept, not deleted.
  */
 export async function replaceArtifactBytes(input: {
   access: ArtifactAccess;
@@ -721,12 +727,17 @@ export async function replaceArtifactBytes(input: {
   filename: string | null;
   maxBytes: number;
   redactor: OutboundRedactor | null;
+  /** Left out, the owner did it themselves. */
+  author?: VersionAuthor;
+  /** What kind of change this is, for the version list; never the file's words. */
+  summary?: string;
 }): Promise<Result<AttachmentRow, ArtifactActError>> {
   const { row } = input.access;
   if (input.access.role !== 'owner') return err('FORBIDDEN' as const);
   // Re-extraction is createAttachment's; a replacement is a new row's
   // worth of work under the old row's identity, so do it as a swap: the
-  // new row takes the old id after the old row's bytes are dropped.
+  // new row's content moves into the old row, and the old bytes stay
+  // where they are for the version that names them.
   const promoted = await promoteKey(input.access);
   if (!promoted.ok) return err('CONTENT_KEY' as const);
   const cipher: ContentCipher = await cipherAsOwner('artifact', {
@@ -750,21 +761,33 @@ export async function replaceArtifactBytes(input: {
   if (!temp.ok) {
     return err(temp.err.type === 'TOO_LARGE' ? ('INVALID' as const) : ('STORE' as const));
   }
+  const artifacts = getDataStore().artifacts;
   // The old digest described the old bytes: it starts over.
-  await getDataStore().artifacts.adoptContent(row.id, temp.val.id);
-  const dropped = await store.val.deleteObject(row.blobKey);
-  if (!dropped.ok) {
-    logger.warn(
-      '"{filename}" of {actor} was replaced, but its old bytes were not deleted from storage; they linger as an orphan',
-      {
-        component: 'chat/artifact-library',
-        ...(await whoIs(row.ownerSubject)),
-        artifactId: row.id,
-        filename: row.filename,
-        key: row.blobKey,
-      }
-    );
-  }
+  await artifacts.adoptContent(row.id, temp.val.id);
+  const author = input.author ?? { subject: row.ownerSubject, kind: 'person' as const };
+  await artifacts.recordVersion({
+    artifactId: row.id,
+    previous: {
+      blobKey: row.blobKey,
+      filename: row.filename,
+      contentType: row.contentType,
+      sizeBytes: row.sizeBytes,
+      authorSubject: row.ownerSubject,
+      authorKind: row.origin === 'model' ? 'model' : 'person',
+      summary: 'Original',
+      createdAt: new Date(row.updatedAt),
+    },
+    next: {
+      blobKey: temp.val.blobKey,
+      filename: temp.val.filename,
+      contentType: temp.val.contentType,
+      sizeBytes: temp.val.sizeBytes,
+      authorSubject: author.subject,
+      authorKind: author.kind,
+      summary: input.summary ?? 'Replaced the file',
+      createdAt: new Date(),
+    },
+  });
   const updated = await getAttachment(row.id);
   return updated ? ok(updated) : err('NOT_FOUND' as const);
 }

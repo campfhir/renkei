@@ -63,6 +63,7 @@
  * there to resume it at all.
  */
 
+import type { ArtifactSource } from './artifact-source';
 import {
   type InputBucket,
   type LlmContentBlock,
@@ -197,6 +198,8 @@ export interface ArtifactFile {
   dataBase64: string;
   /** The summary and keywords the model gave with it (artifact-digest-input.ts), when it did. */
   digest?: ArtifactDigest | null;
+  /** Where the tool copied it from (artifact-source.ts), when it came from a person's drive. */
+  source?: ArtifactSource | null;
 }
 
 export interface TurnOutcome {

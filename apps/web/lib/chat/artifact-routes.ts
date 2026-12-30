@@ -8,6 +8,9 @@
  * can see but may not change.
  */
 
+import { loadKeyring } from '@renkei/crypto';
+import { officeScheme, openLinkPath } from './office-app';
+import { OPEN_LINK_TTL_MS, openLinkKey, sealOpenLink } from './open-link';
 import type { NextRequest } from 'next/server';
 import { NextResponse, after } from 'next/server';
 import { getOrgSettings } from '@renkei/settings';
@@ -18,7 +21,7 @@ import { who } from '@/lib/log-actor';
 import type { Session } from '@/lib/session';
 import { isGrantRole } from './access';
 import { isReferenceMode, listSpaceArtifacts, type ReferenceMode } from './attachments';
-import { resolveArtifactAccess } from './artifact-access';
+import { resolveArtifactAccess, type ArtifactAccess } from './artifact-access';
 import { claimArtifactOcr, ocrRefusalFor, runArtifactOcr, type OcrRefusal } from './artifact-ocr';
 import {
   ALWAYS_BUDGET_TOKENS,
@@ -40,13 +43,35 @@ import {
   transferArtifact,
   type ArtifactActError,
 } from './artifact-library';
+import {
+  MAX_COMMENT_CHARS,
+  addArtifactComment,
+  deleteArtifactComment,
+  listArtifactComments,
+  resolveArtifactComment,
+  type CommentError,
+} from './artifact-comments';
 import { deferDigest } from './artifact-digest';
+import { parseOps } from '@renkei/document-edit';
+import { EDIT_ERROR_STATUS, editArtifact, readArtifactOutline } from './artifact-edit';
+import {
+  listOriginalVersions,
+  refreshFromOriginal,
+  restoreOriginalVersion,
+  saveArtifactBack,
+  sourceViewOf,
+  takeOptions,
+  takeOriginal,
+  type TakeOriginalOutcome,
+} from './artifact-save-back';
+import { listArtifactVersions, restoreArtifactVersion } from './artifact-versions';
 import { parseLibraryQuery } from './artifact-library-params';
 import { queryLibrary } from './artifact-library-query';
 import { createOutboundRedactor } from './outbound-redaction';
 import { parseExpiry } from './grant-input';
 import { resolveSpaceAccess } from './access';
-import { chatRequestContext, jsonError, readJsonBody } from './route-support';
+import { isString } from '@renkei/guards';
+import { chatRequestContext, jsonError, readBytesError, readJsonBody } from './route-support';
 import { notifyArtifactEvent } from './artifact-notifications';
 import { startCopyTransfer } from '@/lib/transfers/transfers';
 import { refusalResponse } from '@/lib/uploads/uploads';
@@ -203,6 +228,413 @@ export async function replaceArtifactRoute(
   }
   deferDigest(session.subject, [replaced.val], after);
   return NextResponse.json({ ok: true, extractStatus: replaced.val.extractStatus });
+}
+
+/** GET: the file as parts and fields, for the editor, to anyone who may read it. */
+export async function outlineRoute(request: NextRequest, artifactId: string): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  const asked = request.nextUrl.searchParams.get('version');
+  if (asked !== null && !/^[1-9]\d{0,8}$/.test(asked)) {
+    return jsonError(404, 'not-found', 'No such version');
+  }
+  // A file that lives in SharePoint or OneDrive is opened as it is there now.
+  let opened = access;
+  if (asked === null && (await refreshFromOriginal(session.subject, access, await takeOptions()))) {
+    opened = (await resolveArtifactAccess(session.subject, artifactId)) ?? access;
+  }
+  const read = await readArtifactOutline(opened, asked === null ? null : Number(asked));
+  if (!read.ok) {
+    return jsonError(
+      EDIT_ERROR_STATUS[read.err.type],
+      read.err.type.toLowerCase(),
+      read.err.message ?? 'The file could not be read.'
+    );
+  }
+  return NextResponse.json({
+    ...read.val,
+    filename: access.row.filename,
+    canEdit: access.role === 'owner',
+    source: await sourceViewOf(access.row.id),
+  });
+}
+
+/** POST `{ baseVersion, ops }`: the owner changes the file; the answer is the file as it is now. */
+export async function editRoute(request: NextRequest, artifactId: string): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') return actError('FORBIDDEN');
+  const body = await readJsonBody(request);
+  const parsed = parseOps(body.ops);
+  if (!parsed.ok) return jsonError(400, 'invalid', parsed.why);
+  if (!Number.isInteger(body.baseVersion)) {
+    return jsonError(400, 'invalid', 'Say which version the changes are to.');
+  }
+  const settingsResult = await getOrgSettings();
+  const settings = settingsResult.ok ? settingsResult.val : null;
+  const edited = await editArtifact({
+    access,
+    ops: parsed.ops,
+    baseVersion: Number(body.baseVersion),
+    maxBytes: settings?.maxAttachmentBytes ?? 20_971_520,
+    redactor: settings ? createOutboundRedactor(settings) : null,
+  });
+  if (!edited.ok) {
+    const code = edited.err.type;
+    if (code === 'CONTENT_KEY' || code === 'STORE' || code === 'UNREADABLE') {
+      logger.warn('{actor} tried to edit a file, but it failed ({error}); nothing was changed', {
+        component: 'chat/artifacts',
+        ...who(session),
+        artifactId,
+        error: code,
+      });
+    }
+    return jsonError(
+      EDIT_ERROR_STATUS[code],
+      code.toLowerCase(),
+      edited.err.message ?? 'The file could not be changed.'
+    );
+  }
+  deferDigest(session.subject, [edited.val.row], after);
+  logger.info('{actor} edited "{filename}": {summary}', {
+    component: 'chat/artifacts',
+    ...who(session),
+    artifactId,
+    filename: edited.val.row.filename,
+    summary: edited.val.summary,
+    version: edited.val.version,
+  });
+  return NextResponse.json({
+    version: edited.val.version,
+    outline: edited.val.outline,
+    summary: edited.val.summary,
+    moved: edited.val.moved,
+  });
+}
+
+/**
+ * POST: a link a desktop app opens the file from (open-link.ts), for
+ * anyone who may read it and a kind of file such an app opens.
+ */
+export async function openLinkRoute(request: NextRequest, artifactId: string): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  const keyring = loadKeyring('TOKEN_ENCRYPTION_KEY');
+  if (!officeScheme(access.row.filename) || !keyring.ok) {
+    return jsonError(409, 'no-app', 'This file is opened by downloading it.');
+  }
+  const token = sealOpenLink(openLinkKey(keyring.val), {
+    subject: session.subject,
+    artifactId: access.row.id,
+    expiresAt: Date.now() + OPEN_LINK_TTL_MS,
+  });
+  return NextResponse.json({ path: openLinkPath(token, access.row.filename) });
+}
+
+/** POST: writes the file as it is now over the original it was copied from; the owner's. */
+export async function saveBackRoute(request: NextRequest, artifactId: string): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') {
+    return jsonError(403, 'forbidden', 'Only the file’s owner can save it back.');
+  }
+  const body = await readJsonBody(request);
+  const saved = await saveArtifactBack(session.subject, access, {
+    overwrite: body.overwrite === true,
+    now: new Date(),
+  });
+  if (saved.ok) {
+    logger.info('{actor} saved "{filename}" back over its original in {connector}', {
+      component: 'chat/artifact-save-back',
+      ...who(session),
+      filename: access.row.filename,
+      artifactId: access.row.id,
+      connector: (await sourceViewOf(access.row.id))?.connector ?? 'its drive',
+      version: saved.savedVersion,
+    });
+    return NextResponse.json({ savedVersion: saved.savedVersion });
+  }
+  if (saved.reason === 'no-source') {
+    return jsonError(409, 'no-source', 'This file was not copied from SharePoint or OneDrive.');
+  }
+  if (saved.reason === 'changed') {
+    return jsonError(409, 'changed', 'The original was changed while this copy was being edited.');
+  }
+  if (saved.reason === 'unreadable') return readBytesError(saved.error);
+  logger.warn(
+    '{actor} tried to save "{filename}" back over its original, but it was refused ({detail}); the original is unchanged',
+    {
+      component: 'chat/artifact-save-back',
+      ...who(session),
+      filename: access.row.filename,
+      artifactId: access.row.id,
+      detail: saved.detail,
+    }
+  );
+  return jsonError(502, 'refused', saved.detail);
+}
+
+/**
+ * POST: takes the original as it is now as the file's next version
+ * (artifact-save-back.ts), for an owner whose save was refused because
+ * the original had changed.
+ */
+export async function takeOriginalRoute(
+  request: NextRequest,
+  artifactId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') return actError('FORBIDDEN');
+  const taken = await takeOriginal(session.subject, access, await takeOptions());
+  return takenResponse(session, access, taken);
+}
+
+/** GET: the original's versions, newest first, to the file's owner. */
+export async function originalVersionsRoute(
+  request: NextRequest,
+  artifactId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') return actError('FORBIDDEN');
+  const versions = await listOriginalVersions(session.subject, access.row.id);
+  if (!versions) return jsonError(502, 'refused', 'The versions could not be listed.');
+  return NextResponse.json({ versions });
+}
+
+/** POST: brings an earlier version of the original back, there and here; the owner's. */
+export async function restoreOriginalVersionRoute(
+  request: NextRequest,
+  artifactId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') return actError('FORBIDDEN');
+  const body = await readJsonBody(request);
+  if (!isString(body.id) || !body.id) return jsonError(400, 'invalid', 'Name a version.');
+  const taken = await restoreOriginalVersion(session.subject, access, body.id, await takeOptions());
+  return takenResponse(session, access, taken);
+}
+
+function takenResponse(
+  session: Session,
+  access: ArtifactAccess,
+  taken: TakeOriginalOutcome
+): Response {
+  if (taken.ok) {
+    deferDigest(session.subject, [taken.row], after);
+    logger.info('{actor} took "{filename}" as it is in its original, as version {version} here', {
+      component: 'chat/artifact-save-back',
+      ...who(session),
+      filename: access.row.filename,
+      artifactId: access.row.id,
+      version: taken.version,
+    });
+    return NextResponse.json({ version: taken.version });
+  }
+  if (taken.reason === 'no-source') {
+    return jsonError(409, 'no-source', 'This file was not copied from SharePoint or OneDrive.');
+  }
+  logger.warn(
+    '{actor} tried to take "{filename}" as it is in its original, but it was refused ({detail}); the file here is unchanged',
+    {
+      component: 'chat/artifact-save-back',
+      ...who(session),
+      filename: access.row.filename,
+      artifactId: access.row.id,
+      detail: taken.detail,
+    }
+  );
+  return jsonError(502, 'refused', taken.detail);
+}
+
+/** GET: the file's versions, newest first, to anyone who may read it. */
+export async function listVersionsRoute(
+  request: NextRequest,
+  artifactId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  return NextResponse.json({
+    versions: await listArtifactVersions(session.subject, access.row),
+    canRestore: access.role === 'owner',
+  });
+}
+
+/** GET: the file's comments, oldest first, for anyone who may open it. */
+export async function listCommentsRoute(
+  request: NextRequest,
+  artifactId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  return NextResponse.json({ comments: await listArtifactComments(session.subject, access) });
+}
+
+/** POST `{ partId, anchor, body }`: anyone who may open the file comments on it. */
+export async function addCommentRoute(request: NextRequest, artifactId: string): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  const body = await readJsonBody(request);
+  if (!isString(body.body) || !isString(body.anchor)) {
+    return jsonError(400, 'invalid', 'Say what the comment is and what it is on.');
+  }
+  if (body.partId !== null && body.partId !== undefined && !isString(body.partId)) {
+    return jsonError(400, 'invalid', 'The part is named by its id.');
+  }
+  const added = await addArtifactComment({
+    access,
+    authorSubject: session.subject,
+    partId: isString(body.partId) ? body.partId : null,
+    anchor: body.anchor,
+    body: body.body,
+  });
+  if (!added.ok) return commentError(added.err.type);
+  logger.info('{actor} commented on {anchor} of "{filename}"', {
+    component: 'chat/artifacts',
+    ...who(session),
+    artifactId,
+    filename: access.row.filename,
+    anchor: body.anchor.trim().slice(0, 200),
+  });
+  return NextResponse.json({
+    id: added.val.id,
+    comments: await listArtifactComments(session.subject, access),
+  });
+}
+
+/** PATCH `{ resolved }`: a comment is settled, or opened again. */
+export async function resolveCommentRoute(
+  request: NextRequest,
+  artifactId: string,
+  commentId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  const body = await readJsonBody(request);
+  if (typeof body.resolved !== 'boolean' || !UUID.test(commentId)) {
+    return jsonError(400, 'invalid', 'Say whether the comment is settled.');
+  }
+  const done = await resolveArtifactComment({
+    access,
+    id: commentId,
+    resolved: body.resolved,
+    now: new Date(),
+  });
+  if (!done.ok) return commentError(done.err.type);
+  return NextResponse.json({ comments: await listArtifactComments(session.subject, access) });
+}
+
+/** DELETE: the author takes a comment back; the file's owner may take back anyone's. */
+export async function deleteCommentRoute(
+  request: NextRequest,
+  artifactId: string,
+  commentId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (!UUID.test(commentId)) return jsonError(404, 'not-found', 'No such comment');
+  const done = await deleteArtifactComment({ access, subject: session.subject, id: commentId });
+  if (!done.ok) return commentError(done.err.type);
+  return NextResponse.json({ comments: await listArtifactComments(session.subject, access) });
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function commentError(error: CommentError): Response {
+  switch (error) {
+    case 'INVALID':
+      return jsonError(
+        400,
+        'invalid',
+        `A comment says something, in at most ${MAX_COMMENT_CHARS} characters.`
+      );
+    case 'CONTENT_KEY':
+      return jsonError(
+        409,
+        'content-key',
+        'The file is sealed under a key this session cannot open.'
+      );
+    case 'NOT_FOUND':
+      return jsonError(404, 'not-found', 'No such comment');
+  }
+}
+
+/** POST: the owner brings an earlier version back; that is a new version. */
+export async function restoreVersionRoute(
+  request: NextRequest,
+  artifactId: string,
+  version: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') return actError('FORBIDDEN');
+  const number = /^[1-9]\d{0,8}$/.test(version) ? Number(version) : 0;
+  if (!number) return jsonError(404, 'not-found', 'No such version');
+  const settingsResult = await getOrgSettings();
+  const settings = settingsResult.ok ? settingsResult.val : null;
+  const restored = await restoreArtifactVersion({
+    access,
+    version: number,
+    maxBytes: settings?.maxAttachmentBytes ?? 20_971_520,
+    redactor: settings ? createOutboundRedactor(settings) : null,
+  });
+  if (!restored.ok) {
+    if (restored.err.type === 'NOT_FOUND') return jsonError(404, 'not-found', 'No such version');
+    return actError(restored.err.type, { action: 'restore a version of', session, artifactId });
+  }
+  deferDigest(session.subject, [restored.val], after);
+  logger.info('{actor} restored version {version} of "{filename}"', {
+    component: 'chat/artifacts',
+    ...who(session),
+    artifactId,
+    version: number,
+    filename: restored.val.filename,
+  });
+  return NextResponse.json({
+    ok: true,
+    versions: await listArtifactVersions(session.subject, restored.val),
+  });
 }
 
 /** DELETE: the owner removes it for everyone; a person it was shared with takes it off their list. */

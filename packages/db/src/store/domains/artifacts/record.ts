@@ -1,6 +1,17 @@
 import type { Selectable } from 'kysely';
-import type { Artifacts } from '../../../db.types';
-import type { ArtifactRecord } from './types';
+import type {
+  ArtifactComments,
+  ArtifactSources,
+  ArtifactVersions,
+  Artifacts,
+} from '../../../db.types';
+import type {
+  ArtifactCommentRecord,
+  ArtifactRecord,
+  ArtifactSourceRecord,
+  ArtifactVersionRecord,
+  NewArtifactVersion,
+} from './types';
 
 /** Every column but the sealed text and the search index. */
 export const ARTIFACT_COLUMNS = [
@@ -54,6 +65,64 @@ export function artifactFromRow(row: ArtifactRow): ArtifactRecord {
     ocrMillis: row.ocr_millis,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
+  };
+}
+
+export function commentFromRow(row: Selectable<ArtifactComments>): ArtifactCommentRecord {
+  return {
+    id: row.id,
+    artifactId: row.artifact_id,
+    partId: row.part_id,
+    anchor: row.anchor,
+    authorSubject: row.author_subject,
+    body: row.body,
+    resolvedAt: row.resolved_at,
+    createdAt: row.created_at,
+  };
+}
+
+export function sourceFromRow(row: Selectable<ArtifactSources>): ArtifactSourceRecord {
+  return {
+    artifactId: row.artifact_id,
+    connector: row.connector,
+    driveId: row.drive_id,
+    itemId: row.item_id,
+    webUrl: row.web_url,
+    organizationAccountId: row.organization_account_id,
+    contentTag: row.content_tag,
+    savedVersion: row.saved_version,
+    savedAt: row.saved_at ? new Date(row.saved_at) : null,
+  };
+}
+
+export function versionFromRow(row: Selectable<ArtifactVersions>): ArtifactVersionRecord {
+  return {
+    id: row.id,
+    artifactId: row.artifact_id,
+    version: row.version,
+    blobKey: row.blob_key,
+    filename: row.filename,
+    contentType: row.content_type,
+    sizeBytes: Number(row.size_bytes),
+    authorSubject: row.author_subject,
+    authorKind: row.author_kind,
+    summary: row.summary,
+    createdAt: new Date(row.created_at),
+  };
+}
+
+export function versionValues(artifactId: string, version: number, state: NewArtifactVersion) {
+  return {
+    artifact_id: artifactId,
+    version,
+    blob_key: state.blobKey,
+    filename: state.filename,
+    content_type: state.contentType,
+    size_bytes: state.sizeBytes,
+    author_subject: state.authorSubject,
+    author_kind: state.authorKind,
+    summary: state.summary,
+    created_at: state.createdAt,
   };
 }
 

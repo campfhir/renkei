@@ -31,6 +31,7 @@
 import AgentAskCard from './agent-ask-card';
 import type { AskableAgent } from '@/lib/chat/agent-ask-view';
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -87,7 +88,7 @@ import {
   groupTurns,
   initialCopyState,
   initialPermissionCardState,
-  inlineArtifacts,
+  placedArtifacts,
   isAtBottom,
   jumpAnchor,
   jumpOffer,
@@ -694,8 +695,8 @@ function Reply({
   // The calls of the latest tool-calling row still open: in flight while
   // the turn runs, whatever a snapshot did to `pendingToolCalls`.
   const inFlight = useMemo(() => openCallsOfLatestRow(messages, results), [messages, results]);
-  const inline = useMemo(
-    () => inlineArtifacts(messages, segments, artifacts, resultRows),
+  const placed = useMemo(
+    () => placedArtifacts(messages, segments, artifacts, resultRows),
     [messages, segments, artifacts, resultRows]
   );
   const last = messages[messages.length - 1];
@@ -704,170 +705,172 @@ function Reply({
   const waitingOn = permission?.pending.toolUseId ?? null;
   const stateOf = (step: Call, tail: boolean) =>
     cardState(step, { waitingOn, pendingToolCalls, live: tail, streaming, inFlight });
+  const files = (list: AttachmentView[]) =>
+    list.map((artifact) => (
+      <ArtifactInline key={artifact.id} artifact={artifact} onAsk={onAskFromMockup ?? undefined} />
+    ));
+  const partOf = (part: Segment, index: number) => {
+    const tail = streaming && index === lastIndex;
+    switch (part.kind) {
+      case 'text':
+        return (
+          <div key={index} data-reply-text>
+            <Markdown text={part.text} />
+            {tail ? <Cursor /> : null}
+          </div>
+        );
+      case 'note':
+        return (
+          <p key={index} className="text-xs text-gray-400">
+            {part.text}
+          </p>
+        );
+      case 'nudge':
+        return <NudgeNote key={index} text={part.text} />;
+      case 'person':
+        return <PersonNote key={index} text={part.text} onOpenFile={code?.onOpenFile ?? null} />;
+      case 'agent': {
+        const step = part.step;
+        return (
+          <AgentAskCard
+            key={step.block.id}
+            chatId={chatId}
+            toolUseId={step.block.id}
+            call={{
+              name: step.block.name,
+              state: stateOf(step, tail),
+              input: step.block.input,
+              result: step.result,
+            }}
+            onReply={onReplyToAgent}
+          />
+        );
+      }
+      case 'subagent': {
+        const step = part.step;
+        if (step.block.name === EXECUTE_TOOLS_TOOL) {
+          return (
+            <ScriptCard
+              key={step.block.id}
+              chatId={chatId}
+              step={step}
+              state={stateOf(step, tail)}
+              progress={subagents[step.block.id] ?? null}
+              isOwner={canStopSubagents}
+            />
+          );
+        }
+        return (
+          <SubagentCard
+            key={step.block.id}
+            chatId={chatId}
+            step={step}
+            state={stateOf(step, tail)}
+            progress={subagents[step.block.id] ?? null}
+            onShow={onShowSubagent}
+            isOwner={canStopSubagents}
+          />
+        );
+      }
+      case 'milestone': {
+        const step = part.step;
+        return (
+          <MilestoneCard key={step.block.id} step={step} state={stateOf(step, tail)} code={code} />
+        );
+      }
+      case 'image': {
+        // Same states as a sub-agent's card: asked, running, done, failed.
+        const step = part.step;
+        return (
+          <ImageCard
+            key={step.block.id}
+            call={step.block}
+            result={step.result}
+            state={stateOf(step, tail)}
+            image={imageArtifactFor(
+              step.block.id,
+              resultRows,
+              artifacts,
+              step.result?.content ?? ''
+            )}
+          />
+        );
+      }
+      case 'form':
+        return (
+          <AskFormCard
+            key={part.step.block.id}
+            request={part.request}
+            later={formLater}
+            onAnswer={onAnswerForm}
+          />
+        );
+      case 'connectors':
+        return (
+          <ConnectorOfferCard
+            key={part.step.block.id}
+            chatId={chatId}
+            request={part.request}
+            waiting={formLater.kind === 'none'}
+            onContinue={onAnswerForm}
+            onSwitched={onToolsetSwitched ?? undefined}
+          />
+        );
+      case 'mockup':
+        return (
+          <MockupCard
+            key={part.step.block.id}
+            chatId={chatId}
+            toolUseId={part.step.block.id}
+            request={part.request}
+            onAsk={onAskFromMockup ?? undefined}
+            onCardFailed={onWidgetDecision ?? undefined}
+          />
+        );
+      case 'widget': {
+        // segment() only ever routes a call here once its result has
+        // arrived with a uiResourceUri — never pending, so there is
+        // always a resourceUri to hand the card.
+        const result = part.step.result;
+        const resourceUri = result?.uiResourceUri;
+        return result && resourceUri ? (
+          <WidgetCard
+            key={part.step.block.id}
+            chatId={chatId}
+            toolUseId={part.step.block.id}
+            resourceUri={resourceUri}
+            toolInput={part.step.block.input}
+            result={result}
+            onModelContext={onWidgetDecision}
+          />
+        ) : null;
+      }
+      case 'work':
+        return (
+          <WorkFold
+            key={index}
+            steps={part.steps}
+            modelMs={part.modelMs}
+            pendingToolCalls={pendingToolCalls}
+            live={tail}
+            waitingOn={waitingOn}
+            seed={`${speechKey}:${index}`}
+            onOpenFile={code?.onOpenFile ?? null}
+          />
+        );
+    }
+  };
   return (
     <div className="group min-w-0 text-sm">
-      {segments.map((part, index) => {
-        const tail = streaming && index === lastIndex;
-        switch (part.kind) {
-          case 'text':
-            return (
-              <div key={index} data-reply-text>
-                <Markdown text={part.text} />
-                {tail ? <Cursor /> : null}
-              </div>
-            );
-          case 'note':
-            return (
-              <p key={index} className="text-xs text-gray-400">
-                {part.text}
-              </p>
-            );
-          case 'nudge':
-            return <NudgeNote key={index} text={part.text} />;
-          case 'person':
-            return (
-              <PersonNote key={index} text={part.text} onOpenFile={code?.onOpenFile ?? null} />
-            );
-          case 'agent': {
-            const step = part.step;
-            return (
-              <AgentAskCard
-                key={step.block.id}
-                chatId={chatId}
-                toolUseId={step.block.id}
-                call={{
-                  name: step.block.name,
-                  state: stateOf(step, tail),
-                  input: step.block.input,
-                  result: step.result,
-                }}
-                onReply={onReplyToAgent}
-              />
-            );
-          }
-          case 'subagent': {
-            const step = part.step;
-            if (step.block.name === EXECUTE_TOOLS_TOOL) {
-              return (
-                <ScriptCard
-                  key={step.block.id}
-                  chatId={chatId}
-                  step={step}
-                  state={stateOf(step, tail)}
-                  progress={subagents[step.block.id] ?? null}
-                  isOwner={canStopSubagents}
-                />
-              );
-            }
-            return (
-              <SubagentCard
-                key={step.block.id}
-                chatId={chatId}
-                step={step}
-                state={stateOf(step, tail)}
-                progress={subagents[step.block.id] ?? null}
-                onShow={onShowSubagent}
-                isOwner={canStopSubagents}
-              />
-            );
-          }
-          case 'milestone': {
-            const step = part.step;
-            return (
-              <MilestoneCard
-                key={step.block.id}
-                step={step}
-                state={stateOf(step, tail)}
-                code={code}
-              />
-            );
-          }
-          case 'image': {
-            // Same states as a sub-agent's card: asked, running, done, failed.
-            const step = part.step;
-            return (
-              <ImageCard
-                key={step.block.id}
-                call={step.block}
-                result={step.result}
-                state={stateOf(step, tail)}
-                image={imageArtifactFor(
-                  step.block.id,
-                  resultRows,
-                  artifacts,
-                  step.result?.content ?? ''
-                )}
-              />
-            );
-          }
-          case 'form':
-            return (
-              <AskFormCard
-                key={part.step.block.id}
-                request={part.request}
-                later={formLater}
-                onAnswer={onAnswerForm}
-              />
-            );
-          case 'connectors':
-            return (
-              <ConnectorOfferCard
-                key={part.step.block.id}
-                chatId={chatId}
-                request={part.request}
-                waiting={formLater.kind === 'none'}
-                onContinue={onAnswerForm}
-                onSwitched={onToolsetSwitched ?? undefined}
-              />
-            );
-          case 'mockup':
-            return (
-              <MockupCard
-                key={part.step.block.id}
-                chatId={chatId}
-                toolUseId={part.step.block.id}
-                request={part.request}
-                onAsk={onAskFromMockup ?? undefined}
-                onCardFailed={onWidgetDecision ?? undefined}
-              />
-            );
-          case 'widget': {
-            // segment() only ever routes a call here once its result has
-            // arrived with a uiResourceUri — never pending, so there is
-            // always a resourceUri to hand the card.
-            const result = part.step.result;
-            const resourceUri = result?.uiResourceUri;
-            return result && resourceUri ? (
-              <WidgetCard
-                key={part.step.block.id}
-                chatId={chatId}
-                toolUseId={part.step.block.id}
-                resourceUri={resourceUri}
-                toolInput={part.step.block.input}
-                result={result}
-                onModelContext={onWidgetDecision}
-              />
-            ) : null;
-          }
-          case 'work':
-            return (
-              <WorkFold
-                key={index}
-                steps={part.steps}
-                modelMs={part.modelMs}
-                pendingToolCalls={pendingToolCalls}
-                live={tail}
-                waitingOn={waitingOn}
-                seed={`${speechKey}:${index}`}
-                onOpenFile={code?.onOpenFile ?? null}
-              />
-            );
-        }
-      })}
-      {segments.length === 0 && streaming ? <Cursor /> : null}
-      {inline.map((artifact) => (
-        <ArtifactInline key={artifact.id} artifact={artifact} />
+      {segments.map((part, index) => (
+        // A file sits after the part of the reply whose call made it.
+        <Fragment key={index}>
+          {partOf(part, index)}
+          {files(placed.after.get(index) ?? [])}
+        </Fragment>
       ))}
+      {segments.length === 0 && streaming ? <Cursor /> : null}
+      {files(placed.rest)}
       {permission ? <PermissionCard prompt={permission} call={askedCall} /> : null}
       {endNote ? (
         <p

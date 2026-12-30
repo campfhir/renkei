@@ -367,6 +367,44 @@ export interface ArtifactReferences {
   space_id: string;
 }
 
+export interface ArtifactComments {
+  anchor: string;
+  artifact_id: string;
+  author_subject: string;
+  body: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  part_id: string | null;
+  resolved_at: Timestamp | null;
+}
+
+export interface ArtifactSources {
+  artifact_id: string;
+  connector: string;
+  content_tag: string | null;
+  created_at: Generated<Timestamp>;
+  drive_id: string;
+  item_id: string;
+  organization_account_id: string | null;
+  saved_at: Timestamp | null;
+  saved_version: number | null;
+  web_url: string;
+}
+
+export interface ArtifactVersions {
+  artifact_id: string;
+  author_kind: string;
+  author_subject: string;
+  blob_key: string;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  filename: string;
+  id: Generated<string>;
+  size_bytes: Int8;
+  summary: string;
+  version: number;
+}
+
 export interface Artifacts {
   blob_key: string;
   chat_id: string | null;
@@ -2456,6 +2494,9 @@ export interface DB {
   agents: Agents;
   artifact_bulk_jobs: ArtifactBulkJobs;
   artifact_references: ArtifactReferences;
+  artifact_comments: ArtifactComments;
+  artifact_sources: ArtifactSources;
+  artifact_versions: ArtifactVersions;
   artifacts: Artifacts;
   audit_events: AuditEvents;
   batch_job_items: BatchJobItems;

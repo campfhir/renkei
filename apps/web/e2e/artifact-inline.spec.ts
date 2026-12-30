@@ -54,7 +54,7 @@ const WORKBOOK = JSON.stringify({
         ['Region', 'Units'],
         ['EMEA', 1200],
         ['APAC', 900],
-        // A formula as the renderer writes one: no cached result until Excel opens it.
+        // A formula as the renderer writes one: with no result kept in the file.
         ['Total', '=SUM(B2:B3)'],
       ],
     },
@@ -170,7 +170,9 @@ test('the files a reply produced are shown as pictures of their first page, each
     await expect(sheet.getByRole('rowheader', { name: '1', exact: true })).toBeVisible();
     await expect(sheet.getByRole('cell', { name: 'Region' })).toBeVisible();
     await expect(sheet.getByRole('cell', { name: '1200' })).toHaveCSS('text-align', 'right');
-    await expect(sheet.getByRole('cell', { name: '=SUM(B2:B3)' })).toBeVisible();
+    // The formula is worked out: nothing has calculated this workbook but the app.
+    await expect(sheet.getByRole('cell', { name: '2100' })).toHaveCSS('text-align', 'right');
+    await expect(sheet.getByRole('cell', { name: '=SUM(B2:B3)' })).toHaveCount(0);
     await expect(sheet).toContainText('+1 more');
     await expect(sheet.getByText('Checked by finance')).toHaveCount(0);
 
@@ -196,6 +198,11 @@ test('the files a reply produced are shown as pictures of their first page, each
       if (!picture || !link) throw new Error('A card is missing its picture or its Download.');
       expect(link.y).toBeGreaterThan(picture.y + picture.height - 1);
     }
+    // The files sit where the reply made them: the words that follow come after the last.
+    const closing = await page.getByText('Here are the quarter files.').boundingBox();
+    const lastCard = await deck.boundingBox();
+    if (!closing || !lastCard) throw new Error('The reply is missing its closing words or a file.');
+    expect(closing.y).toBeGreaterThan(lastCard.y + lastCard.height - 1);
     const copy = page.getByRole('button', { name: 'Copy', exact: true }).last();
     await expect(copy).toBeVisible();
     await expect(copy.locator('xpath=..').getByTestId('artifact-download')).toHaveCount(0);

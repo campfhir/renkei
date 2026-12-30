@@ -167,6 +167,42 @@ describe("retention and a chat's files", () => {
     expect(await getDataStore().artifacts.get(foreign.id)).toMatchObject({ chatId: null });
   });
 
+  it('drops the copies of SharePoint files in chats archived earlier, once', async () => {
+    const archived = await newChat(false);
+    const open = await newChat(false);
+    const copy = await file(archived, OWNER, 'artifact');
+    const own = await file(archived, OWNER, 'artifact');
+    const live = await file(open, OWNER, 'artifact');
+    for (const row of [copy, live]) {
+      await getDataStore().artifacts.setSource({
+        artifactId: row.id,
+        connector: 'sharepoint',
+        driveId: 'drive-1',
+        itemId: row.id,
+        webUrl: 'https://contoso.sharepoint.com/f.txt',
+        organizationAccountId: null,
+        contentTag: 'c:1',
+      });
+    }
+    await getDataStore().chats.update(OWNER, archived, { archived: true });
+    const deleted: string[] = [];
+    const blobs = {
+      deleteObject: async (key: string) => {
+        deleted.push(key);
+        return { ok: true };
+      },
+    } as unknown as BlobStore;
+
+    await createChatRetentionSweep(async () => blobs)();
+    expect(deleted).toEqual([copy.blobKey]);
+    expect(own.blobKey).not.toBe(copy.blobKey);
+
+    // A chat archived afterwards is not this pass's: archiving drops its copies itself.
+    await getDataStore().chats.update(OWNER, open, { archived: true });
+    await createChatRetentionSweep(async () => blobs)();
+    expect(deleted).toEqual([copy.blobKey]);
+  });
+
   it('keeps the chat while a kept file is still under its key', async () => {
     const chat = await newChat(false);
     const legacy = await file(chat, 'someone-else', 'chat');

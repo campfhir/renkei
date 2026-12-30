@@ -490,6 +490,58 @@ describe('reading document text', () => {
   });
 });
 
+describe('bringing a file into the chat', () => {
+  it('hands the bytes over as a file that remembers the drive and item it came from', async () => {
+    const tools = await toolsOf(registerSharePointTools);
+    global.fetch = jest.fn(async (input: unknown) => {
+      const url = String(input);
+      if (url.includes('/content')) {
+        return new Response(Buffer.from('PK-bytes'), {
+          status: 200,
+          headers: { 'Content-Type': 'application/vnd.ms-excel' },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          id: 'item-1',
+          name: 'calls.xlsx',
+          size: 8,
+          file: { mimeType: 'application/vnd.ms-excel' },
+          cTag: 'c:1',
+          webUrl: 'https://contoso.sharepoint.com/sites/ops/calls.xlsx',
+          parentReference: { driveId: 'drive-1' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as unknown as typeof fetch;
+
+    const result = await tools.get('sharepoint_open_document')!({
+      driveId: 'drive-1',
+      itemId: 'item-1',
+    });
+
+    expect(textOf(result)).toContain('"calls.xlsx" (8 B) is now a file in this chat');
+    expect(Reflect.get(result, '_meta')).toEqual({
+      renkeiDocuments: [
+        {
+          mediaType: 'application/vnd.ms-excel',
+          dataBase64: Buffer.from('PK-bytes').toString('base64'),
+          title: 'calls.xlsx',
+          source: {
+            connector: 'sharepoint',
+            driveId: 'drive-1',
+            itemId: 'item-1',
+            webUrl: 'https://contoso.sharepoint.com/sites/ops/calls.xlsx',
+            organizationAccountId: null,
+            contentTag: 'c:1',
+          },
+        },
+      ],
+      renkeiDocumentsShown: false,
+    });
+  });
+});
+
 describe('downloading the raw file', () => {
   it('returns the pre-authenticated download link with the ids restated', async () => {
     routes = [

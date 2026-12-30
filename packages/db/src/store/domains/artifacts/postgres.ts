@@ -1,7 +1,22 @@
 import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
-import { ARTIFACT_COLUMNS, artifactFromRow, likePattern } from './record';
+import {
+  ARTIFACT_COLUMNS,
+  artifactFromRow,
+  likePattern,
+  commentFromRow,
+  sourceFromRow,
+  versionFromRow,
+  versionValues,
+} from './record';
 import type { ArtifactChatSelection, ArtifactPatch, ArtifactStore, LibraryFilter } from './types';
+
+/**
+ * A file kept here, not one copied from SharePoint or OneDrive: what is
+ * held of those is a copy of a file that lives, and is counted, there.
+ */
+const copiedFromNowhere = (artifactId: 'artifacts.id' | 'a.id') =>
+  sql<boolean>`NOT EXISTS (SELECT 1 FROM artifact_sources s WHERE s.artifact_id = ${sql.ref(artifactId)})`;
 
 /** The columns a patch sets, updated_at stamped. */
 function patchValues(patch: ArtifactPatch) {
@@ -315,8 +330,183 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
           eb.fn.coalesce(eb.fn.sum<string>('size_bytes'), sql<string>`0`).as('bytes'),
         ])
         .where('owner_subject', '=', ownerSubject)
+        .where(copiedFromNowhere('artifacts.id'))
         .executeTakeFirstOrThrow();
-      return { count: Number(row.count), bytes: Number(row.bytes) };
+      // A version that is the file as it is now shares the row's bytes.
+      const earlier = await db()
+        .selectFrom('artifact_versions as v')
+        .innerJoin('artifacts as a', 'a.id', 'v.artifact_id')
+        .select((eb) =>
+          eb.fn.coalesce(eb.fn.sum<string>('v.size_bytes'), sql<string>`0`).as('bytes')
+        )
+        .where('a.owner_subject', '=', ownerSubject)
+        .where(copiedFromNowhere('a.id'))
+        .whereRef('v.blob_key', '!=', 'a.blob_key')
+        .executeTakeFirstOrThrow();
+      return { count: Number(row.count), bytes: Number(row.bytes) + Number(earlier.bytes) };
+    },
+    async listComments(artifactId) {
+      const rows = await db()
+        .selectFrom('artifact_comments')
+        .selectAll()
+        .where('artifact_id', '=', artifactId)
+        .orderBy('created_at')
+        .orderBy('id')
+        .execute();
+      return rows.map(commentFromRow);
+    },
+    async addComment(input) {
+      const row = await db()
+        .insertInto('artifact_comments')
+        .values({
+          artifact_id: input.artifactId,
+          part_id: input.partId,
+          anchor: input.anchor,
+          author_subject: input.authorSubject,
+          body: input.body,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      return commentFromRow(row);
+    },
+    async resolveComment(input) {
+      const result = await db()
+        .updateTable('artifact_comments')
+        .set({ resolved_at: input.resolvedAt })
+        .where('artifact_id', '=', input.artifactId)
+        .where('id', '=', input.id)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async deleteComment(input) {
+      let query = db()
+        .deleteFrom('artifact_comments')
+        .where('artifact_id', '=', input.artifactId)
+        .where('id', '=', input.id);
+      if (input.authorSubject !== undefined) {
+        query = query.where('author_subject', '=', input.authorSubject);
+      }
+      const result = await query.executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
+    async remapComments(artifactId, moved) {
+      const from = Object.keys(moved);
+      if (from.length === 0) return;
+      // One statement: every row reads its old id, so a swap lands right.
+      const to = from.map((id) => moved[id]);
+      await sql`
+        UPDATE artifact_comments AS c
+        SET part_id = m.new_id
+        FROM unnest(${from}::text[], ${to}::text[]) AS m(old_id, new_id)
+        WHERE c.artifact_id = ${artifactId} AND c.part_id = m.old_id
+      `.execute(db());
+    },
+    async setSource(source) {
+      const values = {
+        connector: source.connector,
+        drive_id: source.driveId,
+        item_id: source.itemId,
+        web_url: source.webUrl,
+        organization_account_id: source.organizationAccountId,
+        content_tag: source.contentTag,
+      };
+      await db()
+        .insertInto('artifact_sources')
+        .values({ artifact_id: source.artifactId, ...values })
+        .onConflict((oc) =>
+          oc.column('artifact_id').doUpdateSet({ ...values, saved_version: null, saved_at: null })
+        )
+        .execute();
+    },
+    async getSource(artifactId) {
+      const row = await db()
+        .selectFrom('artifact_sources')
+        .selectAll()
+        .where('artifact_id', '=', artifactId)
+        .executeTakeFirst();
+      return row ? sourceFromRow(row) : null;
+    },
+    async listSources(artifactIds) {
+      if (artifactIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('artifact_sources')
+        .selectAll()
+        .where('artifact_id', 'in', [...artifactIds])
+        .execute();
+      return rows.map(sourceFromRow);
+    },
+    async markSourceSaved(artifactId, version, now, contentTag) {
+      await db()
+        .updateTable('artifact_sources')
+        .set({ saved_version: version, saved_at: now, content_tag: contentTag })
+        .where('artifact_id', '=', artifactId)
+        .execute();
+    },
+    async dropVersions(artifactId) {
+      const dropped = await db()
+        .deleteFrom('artifact_versions as v')
+        .where('v.artifact_id', '=', artifactId)
+        .returning('v.blob_key')
+        .execute();
+      const current = await db()
+        .selectFrom('artifacts')
+        .select('blob_key')
+        .where('id', '=', artifactId)
+        .executeTakeFirst();
+      return [...new Set(dropped.map((row) => row.blob_key))]
+        .filter((key) => key !== current?.blob_key)
+        .sort();
+    },
+    async listVersions(artifactId) {
+      const rows = await db()
+        .selectFrom('artifact_versions')
+        .selectAll()
+        .where('artifact_id', '=', artifactId)
+        .orderBy('version', 'desc')
+        .execute();
+      return rows.map(versionFromRow);
+    },
+    async getVersion(artifactId, version) {
+      const row = await db()
+        .selectFrom('artifact_versions')
+        .selectAll()
+        .where('artifact_id', '=', artifactId)
+        .where('version', '=', version)
+        .executeTakeFirst();
+      return row ? versionFromRow(row) : null;
+    },
+    async recordVersion(input) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          // The artifact's row is the lock: two changes number one after the other.
+          const artifact = await trx
+            .selectFrom('artifacts')
+            .select('id')
+            .where('id', '=', input.artifactId)
+            .forUpdate()
+            .executeTakeFirst();
+          if (!artifact) return null;
+          const last = await trx
+            .selectFrom('artifact_versions')
+            .select((eb) => eb.fn.max('version').as('version'))
+            .where('artifact_id', '=', input.artifactId)
+            .executeTakeFirstOrThrow();
+          let highest = last.version ?? 0;
+          if (highest === 0) {
+            await trx
+              .insertInto('artifact_versions')
+              .values(versionValues(input.artifactId, 1, input.previous))
+              .execute();
+            highest = 1;
+          }
+          const row = await trx
+            .insertInto('artifact_versions')
+            .values(versionValues(input.artifactId, highest + 1, input.next))
+            .returningAll()
+            .executeTakeFirstOrThrow();
+          return versionFromRow(row);
+        });
     },
     async countExisting(artifactIds) {
       if (artifactIds.length === 0) return 0;
@@ -562,9 +752,24 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         .selectFrom('artifacts')
         .select(['id', 'chat_id', 'blob_key'])
         .where('chat_id', 'in', [...chatIds])
+        .union((eb) =>
+          eb
+            .selectFrom('artifact_versions as v')
+            .innerJoin('artifacts as a', 'a.id', 'v.artifact_id')
+            .select(['a.id', 'a.chat_id', 'v.blob_key'])
+            .where('a.chat_id', 'in', [...chatIds])
+        )
         .orderBy('id')
+        .orderBy('blob_key')
         .execute();
       return rows.map((row) => ({ id: row.id, chatId: row.chat_id, blobKey: row.blob_key }));
+    },
+    async listCopiesInChats(chatIds) {
+      if (chatIds.length === 0) return [];
+      return copies(copiesQuery(db()).where('a.chat_id', 'in', [...chatIds]));
+    },
+    async listCopiesInArchivedChats() {
+      return copies(copiesQuery(db()).where('c.archived_at', 'is not', null));
     },
     async listKeptInChats(chatIds) {
       if (chatIds.length === 0) return [];
@@ -610,4 +815,46 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
       return Number(result.numUpdatedRows);
     },
   };
+}
+
+/** Copies of SharePoint and OneDrive files that can go (types.ts, listCopiesInChats), before the chats are named. */
+function copiesQuery(db: Kysely<DB>) {
+  return db
+    .selectFrom('artifacts as a')
+    .innerJoin('artifact_sources as s', 's.artifact_id', 'a.id')
+    .innerJoin('chats as c', 'c.id', 'a.chat_id')
+    .select(['a.id', 'a.chat_id', 'a.blob_key'])
+    .whereRef('a.owner_subject', '=', 'c.owner_subject')
+    .where((eb) =>
+      eb.not(
+        eb.or([
+          eb.exists(
+            eb
+              .selectFrom('artifact_versions as v')
+              .select('v.id')
+              .whereRef('v.artifact_id', '=', 'a.id')
+          ),
+          eb.exists(
+            eb
+              .selectFrom('artifact_references as r')
+              .select('r.id')
+              .whereRef('r.artifact_id', '=', 'a.id')
+          ),
+          eb.exists(
+            eb
+              .selectFrom('resource_access_grants as g')
+              .select('g.id')
+              .where('g.resource_kind', '=', 'artifact')
+              .whereRef('g.resource_id', '=', 'a.id')
+          ),
+        ])
+      )
+    );
+}
+
+async function copies(
+  query: ReturnType<typeof copiesQuery>
+): Promise<{ id: string; chatId: string | null; blobKey: string }[]> {
+  const rows = await query.orderBy('a.id').execute();
+  return rows.map((row) => ({ id: row.id, chatId: row.chat_id, blobKey: row.blob_key }));
 }

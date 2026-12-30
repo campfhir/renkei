@@ -18,7 +18,7 @@ import {
   readBytesError,
   readJsonBody,
 } from '@/lib/chat/route-support';
-import { readAttachmentBytes } from '@/lib/chat/attachments';
+import { readFileBytes } from '@/lib/chat/artifact-save-back';
 import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
 import { executeUpload } from '@/lib/upload-executors';
 import { getOrgSettings } from '@renkei/settings';
@@ -67,7 +67,7 @@ export async function POST(
     );
   }
 
-  const object = await readAttachmentBytes(row, access.cipher);
+  const object = await readFileBytes(session.subject, row.id, row, access.cipher);
   if (!object.ok) return readBytesError(object.err.type);
 
   const outcome = await executeUpload(

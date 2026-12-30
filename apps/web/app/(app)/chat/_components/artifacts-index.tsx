@@ -44,6 +44,10 @@ import {
 } from '@/lib/chat/artifact-library-params';
 import type { LibraryPage } from '@/lib/chat/artifact-library-query';
 import { useMediaQuery } from '@/lib/use-media-query';
+import { editableKind } from '@renkei/document-edit/pure';
+import { officeScheme } from '@/lib/chat/office-app';
+import { openInApp } from '@/lib/chat/open-in-app';
+import DocumentEditor from './document-editor';
 import ShareModal from './share-modal';
 import AttachArtifactsPicker from './attach-to-space-modal';
 import { CopyArtifactModal, DeleteArtifactModal, RenameArtifactModal } from './artifact-dialogs';
@@ -233,6 +237,8 @@ export default function ArtifactsIndex({
   const select = (item: LibraryItem | null) => dispatch({ type: 'selected', item });
 
   const current = currentItem(state, items);
+  /** The file shown in the editor beside the list, by id. */
+  const [editing, setEditing] = useState<LibraryItem | null>(null);
   const onPage = items.find((item) => item.id === selected) ?? null;
   const pickedItems = pickedOn(state, items);
   useEffect(() => {
@@ -480,6 +486,26 @@ export default function ArtifactsIndex({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-4 py-3 dark:border-gray-900">
+        {editableKind(current.filename) ? (
+          <button
+            type="button"
+            onClick={() => setEditing(current)}
+            className={`inline-flex items-center gap-1 ${smallButton}`}
+          >
+            <Icon path={ICONS.pencil} className="h-3.5 w-3.5" />
+            Edit
+          </button>
+        ) : null}
+        {officeScheme(current.filename) ? (
+          <button
+            type="button"
+            onClick={() => void openInApp(current)}
+            className={`inline-flex items-center gap-1 ${smallButton}`}
+          >
+            <Icon path={ICONS.externalLink} className="h-3.5 w-3.5" />
+            Open
+          </button>
+        ) : null}
         <DownloadLink
           href={chatClient.attachmentUrl(current.id)}
           filename={current.filename}
@@ -551,6 +577,16 @@ export default function ArtifactsIndex({
 
   const dialogs = (
     <>
+      {editing ? (
+        <DocumentEditor
+          artifact={editing}
+          fullPage
+          onClose={() => {
+            setEditing(null);
+            startTransition(() => router.refresh());
+          }}
+        />
+      ) : null}
       {dialog === 'share' && current ? (
         <ShareModal
           kind="artifact"

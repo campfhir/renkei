@@ -11,11 +11,12 @@
  * files: nothing from another chat or a space is reachable by name.
  */
 
+import { readFileBytes } from './artifact-save-back';
 import { sanitizeBytes } from '@renkei/document-render';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { fileCipherFor } from './artifact-access';
-import { listAttachments, readAttachmentBytes, type AttachmentRow } from './attachments';
+import { listAttachments, type AttachmentRow } from './attachments';
 import type { ContentCipher } from './content-crypto';
 
 /** What the picker needs of a stored file. */
@@ -108,7 +109,7 @@ export async function loadSourceImage(scope: SourceScope, wanted: string): Promi
   if (!picked.ok) return picked;
   const cipher = await fileCipherFor(scope, picked.file);
   if (!cipher) return { ok: false, reason: `No key opens ${picked.file.filename} for you.` };
-  const object = await readAttachmentBytes(picked.file, cipher);
+  const object = await readFileBytes(scope.subject, picked.file.id, picked.file, cipher);
   if (!object.ok) {
     return {
       ok: false,

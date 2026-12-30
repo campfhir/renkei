@@ -3,13 +3,17 @@
  * the thread draws in place of the file: the top-left window of cells,
  * with what makes a sheet read as one — column widths, bold, numbers set
  * right. Only that corner is ever drawn, so only that corner is read.
- * Values are what a reader would see: a formula's last result (the formula
- * itself when it was never computed — a workbook we wrote), a date as a date, rich text flattened; never HTML (the thread renders text nodes).
+ * Values are what a reader would see: a formula worked out
+ * (@renkei/document-edit, so a workbook a script wrote and nothing has
+ * calculated still shows its results, and one changed since shows the new
+ * ones), a date as a date, rich text flattened; never HTML (the thread
+ * renders text nodes).
  */
 
 import { Readable } from 'node:stream';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
+import { readOutline } from '@renkei/document-edit';
 
 export const MAX_ROWS = 40;
 export const MAX_COLUMNS = 15;
@@ -55,6 +59,25 @@ function cellOf(value: ExcelJS.CellValue): PreviewCell {
     return { v: '' };
   }
   return { v: String(value) };
+}
+
+const isFormula = (value: ExcelJS.CellValue): boolean =>
+  typeof value === 'object' &&
+  value !== null &&
+  !(value instanceof Date) &&
+  ('formula' in value || 'sharedFormula' in value);
+
+/** A result set right, as a number is: with its sign, symbol, separators or percent. */
+const FIGURE = /^[-(]?[$€£¥]?\d[\d.,]*%?\)?$|^\d{4}-\d{2}-\d{2}/;
+
+/** What each cell of a sheet shows, by row and column; null when the workbook cannot be worked out. */
+async function worksheetResults(bytes: Uint8Array, name: string): Promise<string[][] | null> {
+  try {
+    const outline = await readOutline('workbook.xlsx', bytes);
+    return outline.parts.find((part) => part.label === name)?.grid?.values ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** What a workbook may inflate to, summed over its entries (exceljs inflates it all in memory). */
@@ -103,12 +126,22 @@ export async function sheetFromXlsx(bytes: Uint8Array): Promise<PreviewSheet | n
   const columns = Math.max(1, Math.min(worksheet.columnCount, MAX_COLUMNS));
   const rows: PreviewCell[][] = [];
   const last = Math.min(worksheet.rowCount, MAX_ROWS);
+  let results: string[][] | null | undefined;
   for (let number = 1; number <= last; number++) {
     const row = worksheet.getRow(number);
     const cells: PreviewCell[] = [];
     for (let column = 1; column <= columns; column++) {
       const cell = row.getCell(column);
-      const shown = cellOf(cell.value);
+      let shown = cellOf(cell.value);
+      if (isFormula(cell.value)) {
+        // Worked out once, and only for a sheet that has a formula in view.
+        if (results === undefined) results = await worksheetResults(bytes, worksheet.name);
+        const result = results?.[number - 1]?.[column - 1];
+        // A function the calculator does not know: what the file last held is the better answer.
+        if (result !== undefined && result !== '' && result !== '#NAME?') {
+          shown = FIGURE.test(result) ? { v: result, n: true } : { v: result };
+        }
+      }
       cells.push(cell.font?.bold ? { ...shown, b: true } : shown);
     }
     rows.push(cells);

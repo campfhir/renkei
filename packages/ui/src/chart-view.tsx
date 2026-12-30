@@ -37,6 +37,8 @@ export interface ChartViewProps {
    * names the view, as a chat's own card does.
    */
   frameless?: boolean;
+  /** The plot's height in pixels, for a bar or line chart set in a place of a given size. */
+  height?: number;
   className?: string;
 }
 
@@ -55,7 +57,7 @@ function pickedValue(spec: ChartSpec, pick: ChartPick) {
   };
 }
 
-export function ChartView({ spec, onAsk, frameless = false, className }: ChartViewProps) {
+export function ChartView({ spec, onAsk, frameless = false, height, className }: ChartViewProps) {
   const [showing, setShowing] = useState<Showing>('chart');
   const [pick, setPick] = useState<ChartPick | null>(null);
   const data = chartDataOf(spec);
@@ -77,15 +79,15 @@ export function ChartView({ spec, onAsk, frameless = false, className }: ChartVi
   const chart = () => {
     switch (spec.kind) {
       case 'bar':
-        return <BarChart data={data} onPick={setPick} picked={pick} />;
+        return <BarChart data={data} height={height} onPick={setPick} picked={pick} />;
       case 'stacked-bar':
-        return <BarChart data={data} stacked onPick={setPick} picked={pick} />;
+        return <BarChart data={data} height={height} stacked onPick={setPick} picked={pick} />;
       case 'horizontal-bar':
         return <HorizontalBarChart data={data} onPick={setPick} picked={pick} />;
       case 'line':
-        return <LineChart data={data} onPick={setPick} picked={pick} />;
+        return <LineChart data={data} height={height} onPick={setPick} picked={pick} />;
       case 'area':
-        return <LineChart data={data} area onPick={setPick} picked={pick} />;
+        return <LineChart data={data} height={height} area onPick={setPick} picked={pick} />;
       case 'share':
         return (
           <ShareBar

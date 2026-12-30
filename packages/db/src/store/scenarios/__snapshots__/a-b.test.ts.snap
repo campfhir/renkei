@@ -1387,6 +1387,22 @@ exports[`scenarios: a-b artifactBulkJobs.startQueued: a queued job, once; a runn
 }
 `;
 
+exports[`scenarios: a-b artifacts.addComment: on a part, and on the file as a whole 1`] = `
+[
+  {
+    "anchor": "The file",
+    "artifactId": "00000000-0000-4000-8000-000000001001",
+    "authorSubject": "bob",
+    "body": "sealed:looks good",
+    "createdAt": null,
+    "id": null,
+    "partId": null,
+    "resolvedAt": null,
+  },
+  1,
+]
+`;
+
 exports[`scenarios: a-b artifacts.addReference: attached, or the mode reset in place keeping the row 1`] = `
 [
   true,
@@ -1684,6 +1700,21 @@ exports[`scenarios: a-b artifacts.delete: the row goes and its references with i
 ]
 `;
 
+exports[`scenarios: a-b artifacts.deleteComment: the author’s own when an author is named; any when none is 1`] = `
+[
+  false,
+  true,
+  true,
+  false,
+  [
+    [
+      "00000000-0000-4000-8000-000000001501",
+      "256",
+    ],
+  ],
+]
+`;
+
 exports[`scenarios: a-b artifacts.detachFromChats: chat_id cleared on the named rows only; the rest, and an empty list, untouched 1`] = `
 [
   2,
@@ -1694,6 +1725,16 @@ exports[`scenarios: a-b artifacts.detachFromChats: chat_id cleared on the named 
   "00000000-0000-4000-8000-000000000201",
   [],
   6,
+]
+`;
+
+exports[`scenarios: a-b artifacts.dropVersions: the file reads as version 1 again; the keys only its versions named are handed back 1`] = `
+[
+  [
+    "blob/chart-v1",
+  ],
+  [],
+  [],
 ]
 `;
 
@@ -1762,9 +1803,48 @@ exports[`scenarios: a-b artifacts.getMany: oldest first, ties by id, unknown lef
 ]
 `;
 
+exports[`scenarios: a-b artifacts.getSource: null for a file copied from nowhere 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001002",
+    "connector": "sharepoint",
+    "contentTag": null,
+    "driveId": "drive-1",
+    "itemId": "item-1",
+    "organizationAccountId": null,
+    "savedAt": null,
+    "savedVersion": null,
+    "webUrl": "https://contoso.sharepoint.com/sites/ops/item-1.xlsx",
+  },
+  null,
+]
+`;
+
 exports[`scenarios: a-b artifacts.getText: sealed text or null 1`] = `
 [
   "sealed-text-é",
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: a-b artifacts.getVersion: by number, of that artifact only 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001002",
+    "authorKind": "model",
+    "authorSubject": "ann",
+    "blobKey": "blob/chart-v1",
+    "contentType": "image/png",
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "filename": "chart.png",
+    "id": "00000000-0000-4000-8000-000000001401",
+    "sizeBytes": 150,
+    "summary": "Original",
+    "version": 1,
+  },
   null,
   null,
 ]
@@ -1816,6 +1896,31 @@ exports[`scenarios: a-b artifacts.libraryRows: owned first, newest first, ties b
 ]
 `;
 
+exports[`scenarios: a-b artifacts.listBlobsInChats: an attachment’s earlier versions too, its current bytes once 1`] = `
+[
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001001",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "id": "00000000-0000-4000-8000-000000001001",
+  },
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001002",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "id": "00000000-0000-4000-8000-000000001002",
+  },
+  {
+    "blobKey": "blob/chart-v1",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "id": "00000000-0000-4000-8000-000000001002",
+  },
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001007",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "id": "00000000-0000-4000-8000-000000001007",
+  },
+]
+`;
+
 exports[`scenarios: a-b artifacts.listBlobsInChats: attachments of the listed chats only, by id; none for an empty list 1`] = `
 [
   [
@@ -1850,6 +1955,77 @@ exports[`scenarios: a-b artifacts.listByChat: per chat, by origin 1`] = `
   [
     "00000000-0000-4000-8000-000000001002",
   ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listComments: oldest first; none for a file nobody has commented on 1`] = `
+[
+  [
+    {
+      "anchor": "Slide 1",
+      "artifactId": "00000000-0000-4000-8000-000000001002",
+      "authorSubject": "ann",
+      "body": "sealed:tighten the title",
+      "createdAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001501",
+      "partId": "256",
+      "resolvedAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+    },
+    {
+      "anchor": "Slide 2",
+      "artifactId": "00000000-0000-4000-8000-000000001002",
+      "authorSubject": "bob",
+      "body": "sealed:wrong number",
+      "createdAt": {
+        "$date": "2026-01-01T00:11:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001502",
+      "partId": "257",
+      "resolvedAt": null,
+    },
+    {
+      "anchor": "Slide 1",
+      "artifactId": "00000000-0000-4000-8000-000000001002",
+      "authorSubject": "bob",
+      "body": "sealed:agreed",
+      "createdAt": {
+        "$date": "2026-01-01T00:12:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001503",
+      "partId": "256",
+      "resolvedAt": null,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listCopiesInArchivedChats: the same copies, of archived chats only 1`] = `
+[
+  "00000000-0000-4000-8000-000000001011",
+  "00000000-0000-4000-8000-000000001015",
+]
+`;
+
+exports[`scenarios: a-b artifacts.listCopiesInChats: copies of a SharePoint file in the listed chats, less one with a change waiting and those a space or a person holds 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000001002",
+    "00000000-0000-4000-8000-000000001007",
+    "00000000-0000-4000-8000-000000001011",
+    "00000000-0000-4000-8000-000000001013",
+    "00000000-0000-4000-8000-000000001015",
+  ],
+  [
+    "00000000-0000-4000-8000-000000001001",
+    "00000000-0000-4000-8000-000000001014",
+  ],
+  [],
   [],
 ]
 `;
@@ -1993,6 +2169,25 @@ exports[`scenarios: a-b artifacts.listReferences: every space holding it 1`] = `
 ]
 `;
 
+exports[`scenarios: a-b artifacts.listSources: of the files named that have one 1`] = `
+[
+  [
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001002",
+      "connector": "sharepoint",
+      "contentTag": null,
+      "driveId": "drive-1",
+      "itemId": "item-1",
+      "organizationAccountId": null,
+      "savedAt": null,
+      "savedVersion": null,
+      "webUrl": "https://contoso.sharepoint.com/sites/ops/item-1.xlsx",
+    },
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: a-b artifacts.listUnsent: unsent rows of the selection with their text, oldest first, ties by id 1`] = `
 [
   [
@@ -2018,6 +2213,63 @@ exports[`scenarios: a-b artifacts.listUnsent: unsent rows of the selection with 
 ]
 `;
 
+exports[`scenarios: a-b artifacts.listVersions: newest first; none for a file that never changed 1`] = `
+[
+  [
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001002",
+      "authorKind": "person",
+      "authorSubject": "ann",
+      "blobKey": "blob/00000000-0000-4000-8000-000000001002",
+      "contentType": "image/png",
+      "createdAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "filename": "chart.png",
+      "id": "00000000-0000-4000-8000-000000001402",
+      "sizeBytes": 200,
+      "summary": "Replaced the file",
+      "version": 2,
+    },
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001002",
+      "authorKind": "model",
+      "authorSubject": "ann",
+      "blobKey": "blob/chart-v1",
+      "contentType": "image/png",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "filename": "chart.png",
+      "id": "00000000-0000-4000-8000-000000001401",
+      "sizeBytes": 150,
+      "summary": "Original",
+      "version": 1,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.markSourceSaved: notes the version written over the original, and when 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001002",
+    "connector": "sharepoint",
+    "contentTag": "c:7",
+    "driveId": "drive-1",
+    "itemId": "item-1",
+    "organizationAccountId": null,
+    "savedAt": {
+      "$date": "2026-01-01T00:09:00.000Z",
+    },
+    "savedVersion": 3,
+    "webUrl": "https://contoso.sharepoint.com/sites/ops/item-1.xlsx",
+  },
+  null,
+]
+`;
+
 exports[`scenarios: a-b artifacts.ocrSamples: finished runs, unfinished ones first as Postgres orders nulls 1`] = `
 [
   [
@@ -2039,6 +2291,32 @@ exports[`scenarios: a-b artifacts.ocrSamples: finished runs, unfinished ones fir
 ]
 `;
 
+exports[`scenarios: a-b artifacts.ownedTotals: a file copied from SharePoint is not counted, nor are its versions 1`] = `
+[
+  {
+    "bytes": 1600,
+    "count": 4,
+  },
+  {
+    "bytes": 900,
+    "count": 2,
+  },
+]
+`;
+
+exports[`scenarios: a-b artifacts.ownedTotals: an earlier version’s bytes count, the current version’s only once 1`] = `
+[
+  {
+    "bytes": 1950,
+    "count": 5,
+  },
+  {
+    "bytes": 900,
+    "count": 2,
+  },
+]
+`;
+
 exports[`scenarios: a-b artifacts.ownedTotals: count and bytes; none 1`] = `
 [
   {
@@ -2049,6 +2327,88 @@ exports[`scenarios: a-b artifacts.ownedTotals: count and bytes; none 1`] = `
     "bytes": 0,
     "count": 0,
   },
+]
+`;
+
+exports[`scenarios: a-b artifacts.recordVersion: a first change records what it was as 1 and what it became as 2; later ones only the next 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001001",
+    "authorKind": "person",
+    "authorSubject": "ann",
+    "blobKey": "blob/became",
+    "contentType": "application/vnd.ms-powerpoint",
+    "createdAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "filename": "deck.pptx",
+    "id": null,
+    "sizeBytes": 400,
+    "summary": "Moved slide 3",
+    "version": 2,
+  },
+  [
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001001",
+      "authorKind": "person",
+      "authorSubject": "ann",
+      "blobKey": "blob/became",
+      "contentType": "application/vnd.ms-powerpoint",
+      "createdAt": {
+        "$date": "2026-01-01T00:40:00.000Z",
+      },
+      "filename": "deck.pptx",
+      "id": null,
+      "sizeBytes": 400,
+      "summary": "Moved slide 3",
+      "version": 2,
+    },
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001001",
+      "authorKind": "model",
+      "authorSubject": "ann",
+      "blobKey": "blob/was",
+      "contentType": "application/vnd.ms-powerpoint",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "filename": "deck.pptx",
+      "id": null,
+      "sizeBytes": 10,
+      "summary": "Original",
+      "version": 1,
+    },
+  ],
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001002",
+    "authorKind": "person",
+    "authorSubject": "ann",
+    "blobKey": "blob/third",
+    "contentType": "application/vnd.ms-powerpoint",
+    "createdAt": {
+      "$date": "2026-01-01T00:50:00.000Z",
+    },
+    "filename": "deck.pptx",
+    "id": null,
+    "sizeBytes": 500,
+    "summary": "Restored version 1",
+    "version": 3,
+  },
+  [
+    [
+      3,
+      "blob/third",
+    ],
+    [
+      2,
+      "blob/00000000-0000-4000-8000-000000001002",
+    ],
+    [
+      1,
+      "blob/chart-v1",
+    ],
+  ],
+  null,
 ]
 `;
 
@@ -2065,6 +2425,39 @@ exports[`scenarios: a-b artifacts.referenceCounts: held ones only 1`] = `
     },
   ],
   [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.remapComments: comments follow parts that swap ids, and go to the file when a part is gone 1`] = `
+[
+  [
+    [
+      "00000000-0000-4000-8000-000000001501",
+      "257",
+    ],
+    [
+      "00000000-0000-4000-8000-000000001502",
+      "256",
+    ],
+    [
+      "00000000-0000-4000-8000-000000001503",
+      "257",
+    ],
+  ],
+  [
+    [
+      "00000000-0000-4000-8000-000000001501",
+      "257",
+    ],
+    [
+      "00000000-0000-4000-8000-000000001502",
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-000000001503",
+      "257",
+    ],
+  ],
 ]
 `;
 
@@ -2091,6 +2484,30 @@ exports[`scenarios: a-b artifacts.rename: the owner’s row only 1`] = `
   false,
   "bob invoice.csv",
   "y.png",
+]
+`;
+
+exports[`scenarios: a-b artifacts.resolveComment: settles one and opens it again; not another file’s 1`] = `
+[
+  true,
+  true,
+  false,
+  [
+    [
+      "00000000-0000-4000-8000-000000001501",
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-000000001502",
+      {
+        "$date": "2026-01-01T00:40:00.000Z",
+      },
+    ],
+    [
+      "00000000-0000-4000-8000-000000001503",
+      null,
+    ],
+  ],
 ]
 `;
 
@@ -2162,6 +2579,35 @@ exports[`scenarios: a-b artifacts.setReferenceMode: held: changed; not held: fal
       },
     },
   ],
+]
+`;
+
+exports[`scenarios: a-b artifacts.setSource: a file has one source; saying it again replaces it and forgets what was saved 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001001",
+    "connector": "sharepoint",
+    "contentTag": "c:2",
+    "driveId": "drive-1",
+    "itemId": "item-1",
+    "organizationAccountId": null,
+    "savedAt": {
+      "$date": "2026-01-01T00:09:00.000Z",
+    },
+    "savedVersion": 2,
+    "webUrl": "https://contoso.sharepoint.com/sites/ops/item-1.xlsx",
+  },
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001001",
+    "connector": "onedrive",
+    "contentTag": "c:1",
+    "driveId": "drive-1",
+    "itemId": "item-2",
+    "organizationAccountId": null,
+    "savedAt": null,
+    "savedVersion": null,
+    "webUrl": "https://contoso.sharepoint.com/sites/ops/item-2.xlsx",
+  },
 ]
 `;
 

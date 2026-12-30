@@ -119,6 +119,113 @@ const page = { limit: 20, offset: 0 };
 const stamped = (record: ArtifactRecord | null) =>
   record ? { ...record, createdAt: null, updatedAt: record.updatedAt > at(1000) } : null;
 
+/** The model's chart has changed once: version 1 kept, version 2 the file as it is. */
+const source = (artifactId: string, itemId: string) => ({
+  artifactId,
+  connector: 'sharepoint',
+  driveId: 'drive-1',
+  itemId,
+  webUrl: `https://contoso.sharepoint.com/sites/ops/${itemId}.xlsx`,
+  organizationAccountId: null,
+  contentTag: 'c:1',
+});
+
+const sourceFixture = {
+  ...fixture,
+  artifact_sources: [
+    {
+      artifact_id: A.annModel,
+      connector: 'sharepoint',
+      drive_id: 'drive-1',
+      item_id: 'item-1',
+      web_url: 'https://contoso.sharepoint.com/sites/ops/item-1.xlsx',
+      created_at: at(2),
+    },
+  ],
+};
+
+const versionFixture = {
+  ...fixture,
+  artifact_versions: [
+    {
+      id: uid(1401),
+      artifact_id: A.annModel,
+      version: 1,
+      blob_key: 'blob/chart-v1',
+      filename: 'chart.png',
+      content_type: 'image/png',
+      size_bytes: '150',
+      author_subject: ANN,
+      author_kind: 'model',
+      summary: 'Original',
+      created_at: at(2),
+    },
+    {
+      id: uid(1402),
+      artifact_id: A.annModel,
+      version: 2,
+      blob_key: `blob/${A.annModel}`,
+      filename: 'chart.png',
+      content_type: 'image/png',
+      size_bytes: '200',
+      author_subject: ANN,
+      author_kind: 'person',
+      summary: 'Replaced the file',
+      created_at: at(30),
+    },
+  ],
+};
+/** Three comments on the model's chart: two on slide 256 (one settled), one on slide 257. */
+const commentFixture = {
+  ...fixture,
+  artifact_comments: [
+    {
+      id: uid(1501),
+      artifact_id: A.annModel,
+      part_id: '256',
+      anchor: 'Slide 1',
+      author_subject: ANN,
+      body: 'sealed:tighten the title',
+      resolved_at: at(20),
+      created_at: at(10),
+    },
+    {
+      id: uid(1502),
+      artifact_id: A.annModel,
+      part_id: '257',
+      anchor: 'Slide 2',
+      author_subject: BOB,
+      body: 'sealed:wrong number',
+      resolved_at: null,
+      created_at: at(11),
+    },
+    {
+      id: uid(1503),
+      artifact_id: A.annModel,
+      part_id: '256',
+      anchor: 'Slide 1',
+      author_subject: BOB,
+      body: 'sealed:agreed',
+      resolved_at: null,
+      created_at: at(12),
+    },
+  ],
+};
+const where = (comments: { id: string; partId: string | null }[]) =>
+  comments.map((comment) => [comment.id, comment.partId]);
+
+const unnumbered = (version: { id: string } | null) => (version ? { ...version, id: null } : null);
+const state = (blobKey: string, minute: number, summary: string, authorKind = 'person') => ({
+  blobKey,
+  filename: 'deck.pptx',
+  contentType: 'application/vnd.ms-powerpoint',
+  sizeBytes: minute * 10,
+  authorSubject: ANN,
+  authorKind,
+  summary,
+  createdAt: at(minute),
+});
+
 const W = {
   ocrA: uid(1011),
   ocrB: uid(1012),
@@ -401,6 +508,206 @@ export const artifactScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.artifacts.ownedTotals(ANN),
       await store.artifacts.ownedTotals('nobody'),
+    ],
+  },
+  {
+    method: 'artifacts.ownedTotals',
+    name: 'a file copied from SharePoint is not counted, nor are its versions',
+    fixture: { ...versionFixture, artifact_sources: sourceFixture.artifact_sources },
+    run: async (store) => [
+      await store.artifacts.ownedTotals(ANN),
+      await store.artifacts.ownedTotals(BOB),
+    ],
+  },
+  {
+    method: 'artifacts.ownedTotals',
+    name: 'an earlier version’s bytes count, the current version’s only once',
+    fixture: versionFixture,
+    run: async (store) => [
+      await store.artifacts.ownedTotals(ANN),
+      await store.artifacts.ownedTotals(BOB),
+    ],
+  },
+  {
+    method: 'artifacts.listComments',
+    name: 'oldest first; none for a file nobody has commented on',
+    fixture: commentFixture,
+    run: async (store) => [
+      await store.artifacts.listComments(A.annModel),
+      await store.artifacts.listComments(A.annUpload),
+    ],
+  },
+  {
+    method: 'artifacts.addComment',
+    name: 'on a part, and on the file as a whole',
+    fixture: commentFixture,
+    run: async (store) => {
+      const added = await store.artifacts.addComment({
+        artifactId: A.annUpload,
+        partId: null,
+        anchor: 'The file',
+        authorSubject: BOB,
+        body: 'sealed:looks good',
+      });
+      return [
+        { ...added, id: null, createdAt: null },
+        (await store.artifacts.listComments(A.annUpload)).length,
+      ];
+    },
+  },
+  {
+    method: 'artifacts.resolveComment',
+    name: 'settles one and opens it again; not another file’s',
+    fixture: commentFixture,
+    run: async (store) => [
+      await store.artifacts.resolveComment({
+        artifactId: A.annModel,
+        id: uid(1502),
+        resolvedAt: new Date(at(40)),
+      }),
+      await store.artifacts.resolveComment({
+        artifactId: A.annModel,
+        id: uid(1501),
+        resolvedAt: null,
+      }),
+      await store.artifacts.resolveComment({
+        artifactId: A.annUpload,
+        id: uid(1503),
+        resolvedAt: new Date(at(40)),
+      }),
+      (await store.artifacts.listComments(A.annModel)).map((row) => [row.id, row.resolvedAt]),
+    ],
+  },
+  {
+    method: 'artifacts.deleteComment',
+    name: 'the author’s own when an author is named; any when none is',
+    fixture: commentFixture,
+    run: async (store) => [
+      await store.artifacts.deleteComment({
+        artifactId: A.annModel,
+        id: uid(1502),
+        authorSubject: ANN,
+      }),
+      await store.artifacts.deleteComment({
+        artifactId: A.annModel,
+        id: uid(1503),
+        authorSubject: BOB,
+      }),
+      await store.artifacts.deleteComment({ artifactId: A.annModel, id: uid(1502) }),
+      await store.artifacts.deleteComment({ artifactId: A.annUpload, id: uid(1501) }),
+      where(await store.artifacts.listComments(A.annModel)),
+    ],
+  },
+  {
+    method: 'artifacts.remapComments',
+    name: 'comments follow parts that swap ids, and go to the file when a part is gone',
+    fixture: commentFixture,
+    run: async (store) => {
+      await store.artifacts.remapComments(A.annModel, { '256': '257', '257': '256' });
+      const swapped = where(await store.artifacts.listComments(A.annModel));
+      await store.artifacts.remapComments(A.annModel, { '256': null });
+      await store.artifacts.remapComments(A.annModel, {});
+      return [swapped, where(await store.artifacts.listComments(A.annModel))];
+    },
+  },
+  {
+    method: 'artifacts.setSource',
+    name: 'a file has one source; saying it again replaces it and forgets what was saved',
+    fixture,
+    run: async (store) => {
+      await store.artifacts.setSource(source(A.annUpload, 'item-1'));
+      await store.artifacts.markSourceSaved(A.annUpload, 2, at(9), 'c:2');
+      const first = await store.artifacts.getSource(A.annUpload);
+      await store.artifacts.setSource({ ...source(A.annUpload, 'item-2'), connector: 'onedrive' });
+      return [first, await store.artifacts.getSource(A.annUpload)];
+    },
+  },
+  {
+    method: 'artifacts.getSource',
+    name: 'null for a file copied from nowhere',
+    fixture: sourceFixture,
+    run: async (store) => [
+      await store.artifacts.getSource(A.annModel),
+      await store.artifacts.getSource(A.annUpload),
+    ],
+  },
+  {
+    method: 'artifacts.listSources',
+    name: 'of the files named that have one',
+    fixture: sourceFixture,
+    run: async (store) => [
+      await store.artifacts.listSources([A.annModel, A.annUpload, A.bobShared]),
+      await store.artifacts.listSources([]),
+    ],
+  },
+  {
+    method: 'artifacts.markSourceSaved',
+    name: 'notes the version written over the original, and when',
+    fixture: sourceFixture,
+    run: async (store) => {
+      await store.artifacts.markSourceSaved(A.annModel, 3, at(9), 'c:7');
+      await store.artifacts.markSourceSaved(A.annUpload, 1, at(9), null);
+      return [
+        await store.artifacts.getSource(A.annModel),
+        await store.artifacts.getSource(A.annUpload),
+      ];
+    },
+  },
+  {
+    method: 'artifacts.dropVersions',
+    name: 'the file reads as version 1 again; the keys only its versions named are handed back',
+    fixture: versionFixture,
+    run: async (store) => [
+      await store.artifacts.dropVersions(A.annModel),
+      await store.artifacts.listVersions(A.annModel),
+      await store.artifacts.dropVersions(A.annUpload),
+    ],
+  },
+  {
+    method: 'artifacts.listVersions',
+    name: 'newest first; none for a file that never changed',
+    fixture: versionFixture,
+    run: async (store) => [
+      await store.artifacts.listVersions(A.annModel),
+      await store.artifacts.listVersions(A.annUpload),
+    ],
+  },
+  {
+    method: 'artifacts.getVersion',
+    name: 'by number, of that artifact only',
+    fixture: versionFixture,
+    run: async (store) => [
+      await store.artifacts.getVersion(A.annModel, 1),
+      await store.artifacts.getVersion(A.annModel, 3),
+      await store.artifacts.getVersion(A.annUpload, 1),
+    ],
+  },
+  {
+    method: 'artifacts.recordVersion',
+    name: 'a first change records what it was as 1 and what it became as 2; later ones only the next',
+    fixture: versionFixture,
+    run: async (store) => [
+      unnumbered(
+        await store.artifacts.recordVersion({
+          artifactId: A.annUpload,
+          previous: state('blob/was', 1, 'Original', 'model'),
+          next: state('blob/became', 40, 'Moved slide 3'),
+        })
+      ),
+      (await store.artifacts.listVersions(A.annUpload)).map(unnumbered),
+      unnumbered(
+        await store.artifacts.recordVersion({
+          artifactId: A.annModel,
+          previous: state('blob/ignored', 1, 'Original'),
+          next: state('blob/third', 50, 'Restored version 1'),
+        })
+      ),
+      (await store.artifacts.listVersions(A.annModel)).map((row) => [row.version, row.blobKey]),
+      await store.artifacts.recordVersion({
+        artifactId: uid(1),
+        previous: state('blob/x', 1, 'Original'),
+        next: state('blob/y', 2, 'Replaced the file'),
+      }),
     ],
   },
   {
@@ -700,6 +1007,68 @@ export const artifactScenarios: Scenario<DataStore>[] = [
       await store.artifacts.listBlobsInChats([CHAT.catPrivate]),
       await store.artifacts.listBlobsInChats([]),
     ],
+  },
+  {
+    method: 'artifacts.listBlobsInChats',
+    name: 'an attachment’s earlier versions too, its current bytes once',
+    fixture: versionFixture,
+    run: async (store) => store.artifacts.listBlobsInChats([CHAT.annA]),
+  },
+  {
+    method: 'artifacts.listCopiesInChats',
+    name: 'copies of a SharePoint file in the listed chats, less one with a change waiting and those a space or a person holds',
+    fixture: {
+      ...writeFixture,
+      // Every file is a copy; one has a version of its own not yet saved back.
+      artifact_sources: writeFixture.artifacts.map((row) => ({
+        artifact_id: row.id,
+        connector: 'sharepoint',
+        drive_id: 'drive-1',
+        item_id: `item-${row.id}`,
+        web_url: 'https://contoso.sharepoint.com/sites/ops/file.xlsx',
+        created_at: at(2),
+      })),
+      artifact_versions: [
+        {
+          id: uid(1501),
+          artifact_id: W.ocrB,
+          version: 1,
+          blob_key: 'blob/ocr-b-was',
+          filename: 'b.pdf',
+          content_type: 'application/pdf',
+          size_bytes: '10',
+          author_subject: ANN,
+          author_kind: 'person',
+          summary: 'Original',
+          created_at: at(9),
+        },
+      ],
+    },
+    run: async (store) => [
+      ids(await store.artifacts.listCopiesInChats([CHAT.annA])),
+      ids(await store.artifacts.listKeptInChats([CHAT.annA])),
+      ids(await store.artifacts.listCopiesInChats([CHAT.bobShared, CHAT.catPrivate])),
+      await store.artifacts.listCopiesInChats([]),
+    ],
+  },
+  {
+    method: 'artifacts.listCopiesInArchivedChats',
+    name: 'the same copies, of archived chats only',
+    fixture: {
+      ...writeFixture,
+      chats: (world.chats ?? []).map((chat) =>
+        chat.id === CHAT.annA ? { ...chat, archived_at: at(50) } : chat
+      ),
+      artifact_sources: [W.ocrA, W.sent, A.bobShared].map((id) => ({
+        artifact_id: id,
+        connector: 'sharepoint',
+        drive_id: 'drive-1',
+        item_id: `item-${id}`,
+        web_url: 'https://contoso.sharepoint.com/sites/ops/file.xlsx',
+        created_at: at(2),
+      })),
+    },
+    run: async (store) => ids(await store.artifacts.listCopiesInArchivedChats()),
   },
   {
     method: 'artifacts.listKeptInChats',

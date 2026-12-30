@@ -57,6 +57,79 @@ export interface LibraryFilter {
   terms: string[];
 }
 
+/** Where a file was copied from (migration 266), and what of it was last saved back there. */
+export interface ArtifactSourceRecord {
+  artifactId: string;
+  /** `sharepoint` or `onedrive`. */
+  connector: string;
+  driveId: string;
+  itemId: string;
+  /** The address a person opens the original at. */
+  webUrl: string;
+  /** The organization's account that read it; null for the person's own connection. */
+  organizationAccountId: string | null;
+  /** The original's content tag when this file last matched it; null when it gave none. */
+  contentTag: string | null;
+  /** The version here last written over the original; null until one is. */
+  savedVersion: number | null;
+  savedAt: Date | null;
+}
+
+export type NewArtifactSource = Omit<ArtifactSourceRecord, 'savedVersion' | 'savedAt'>;
+
+/** One state a file has been in (migration 264); the highest number is the file as it is now. */
+export interface ArtifactVersionRecord {
+  id: string;
+  artifactId: string;
+  version: number;
+  blobKey: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  /** The person it was made as, whoever made it. */
+  authorSubject: string;
+  /** `person`, or `model` for a change the model made for them. */
+  authorKind: string;
+  /** What kind of change it was, never quoting the file. */
+  summary: string;
+  createdAt: Date;
+}
+
+/** A state to record: where its bytes are, what they are, who made it and when. */
+/** A comment on a file, pinned to one of its parts or to the file as a whole. */
+export interface ArtifactCommentRecord {
+  id: string;
+  artifactId: string;
+  /** The part's id in the file's outline; null for the file as a whole. */
+  partId: string | null;
+  /** What the part was called when the comment was made. */
+  anchor: string;
+  authorSubject: string;
+  /** Sealed under the artifact's key. */
+  body: string;
+  resolvedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface NewArtifactComment {
+  artifactId: string;
+  partId: string | null;
+  anchor: string;
+  authorSubject: string;
+  body: string;
+}
+
+export interface NewArtifactVersion {
+  blobKey: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  authorSubject: string;
+  authorKind: string;
+  summary: string;
+  createdAt: Date;
+}
+
 /** A new artifact row; what is left out takes the column default. */
 export interface NewArtifactRecord {
   id: string;
@@ -150,6 +223,63 @@ export interface ArtifactStore {
   spacesUsing(
     artifactIds: string[]
   ): Promise<{ artifactId: string; mode: string; spaceId: string; name: string; kind: string }[]>;
+  /** The states a file has been in, newest first; none for a file that never changed. */
+  /** A file's comments, oldest first. */
+  listComments(artifactId: string): Promise<ArtifactCommentRecord[]>;
+  addComment(input: NewArtifactComment): Promise<ArtifactCommentRecord>;
+  /** Settles a comment (`resolvedAt` a time) or opens it again (null); false when the file has none such. */
+  resolveComment(input: {
+    artifactId: string;
+    id: string;
+    resolvedAt: Date | null;
+  }): Promise<boolean>;
+  /** Removes a comment; with `authorSubject`, only that person's own. */
+  deleteComment(input: {
+    artifactId: string;
+    id: string;
+    authorSubject?: string;
+  }): Promise<boolean>;
+  /**
+   * Follows parts an edit renamed: comments on the part `from` are now on
+   * `to`, or on the file as a whole when `to` is null (the part is gone).
+   * All at once, so a swap of two ids lands right.
+   */
+  remapComments(artifactId: string, moved: Readonly<Record<string, string | null>>): Promise<void>;
+  /** Says where a file was copied from; a file has one source, and saying it again replaces it. */
+  setSource(source: NewArtifactSource): Promise<void>;
+  getSource(artifactId: string): Promise<ArtifactSourceRecord | null>;
+  /** The sources of these files, in no order; a file copied from nowhere has none. */
+  listSources(artifactIds: readonly string[]): Promise<ArtifactSourceRecord[]>;
+  /**
+   * Notes that `version` of the file and its original were made the same at
+   * `now` (one written over the other), the original then at `contentTag`.
+   */
+  markSourceSaved(
+    artifactId: string,
+    version: number,
+    now: Date,
+    contentTag: string | null
+  ): Promise<void>;
+  /**
+   * Forgets a file's versions, leaving it as it is now and reading as
+   * version 1 again: for a file whose history is kept where it was copied
+   * from. Answers the blob keys nothing names any more, for the caller to
+   * delete.
+   */
+  dropVersions(artifactId: string): Promise<string[]>;
+  listVersions(artifactId: string): Promise<ArtifactVersionRecord[]>;
+  getVersion(artifactId: string, version: number): Promise<ArtifactVersionRecord | null>;
+  /**
+   * Records a change: `next` takes the number after the file's highest,
+   * and a file with no versions yet first gets `previous` as version 1.
+   * One transaction, one change to a file at a time; null when there is
+   * no such artifact.
+   */
+  recordVersion(input: {
+    artifactId: string;
+    previous: NewArtifactVersion;
+    next: NewArtifactVersion;
+  }): Promise<ArtifactVersionRecord | null>;
   /** A person's own files, newest first (ties by id). */
   listOwned(ownerSubject: string): Promise<ArtifactRecord[]>;
   /** Timings of the latest finished OCR runs org-wide (newest finish first, ties by id). */
@@ -170,7 +300,11 @@ export interface ArtifactStore {
    * shared — or null when the filter does not admit it.
    */
   libraryPosition(filter: LibraryFilter, focusId: string): Promise<number | null>;
-  /** How many files a person owns and how many bytes they hold. */
+  /**
+   * How many files a person owns and how many bytes they hold, earlier
+   * versions' bytes included. A file copied from SharePoint or OneDrive is
+   * left out: it lives, and is counted, there.
+   */
   ownedTotals(ownerSubject: string): Promise<{ count: number; bytes: number }>;
   /** How many of these ids are artifacts that exist. */
   countExisting(artifactIds: string[]): Promise<number>;
@@ -245,7 +379,10 @@ export interface ArtifactStore {
   setReferenceMode(input: { artifactId: string; spaceId: string; mode: string }): Promise<boolean>;
   /** Detaches; false when the space did not hold it. */
   removeReference(input: { artifactId: string; spaceId: string }): Promise<boolean>;
-  /** The stored objects of every attachment in these chats, by id; an empty list reads none. */
+  /**
+   * The stored objects of every attachment in these chats, each one's
+   * earlier versions included, by id then key; an empty list reads none.
+   */
   listBlobsInChats(chatIds: readonly string[]): Promise<ArtifactBlobRecord[]>;
   /**
    * The artifacts in these chats that must outlive them, by id: a space
@@ -253,6 +390,15 @@ export interface ArtifactStore {
    * owner owns it. An empty list reads none.
    */
   listKeptInChats(chatIds: readonly string[]): Promise<ArtifactKeptRecord[]>;
+  /**
+   * The files of these chats that are only a copy of one kept in
+   * SharePoint or OneDrive, and whose bytes can go: in step with the
+   * original (no version of its own waiting to be saved back), the chat
+   * owner's own, held by no space and shared with nobody. By id; an empty list reads none.
+   */
+  listCopiesInChats(chatIds: readonly string[]): Promise<ArtifactBlobRecord[]>;
+  /** The same, of every archived chat: for the one pass over chats archived before copies were dropped. */
+  listCopiesInArchivedChats(): Promise<ArtifactBlobRecord[]>;
   /** Clears `chat_id` on these rows, leaving everything else; returns how many. */
   detachFromChats(artifactIds: readonly string[]): Promise<number>;
 }

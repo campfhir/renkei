@@ -22,21 +22,27 @@
  *   extract the start of the text extracted at upload, on a page
  */
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { officeScheme } from '@/lib/chat/office-app';
+import { openInApp } from '@/lib/chat/open-in-app';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
 import { isMarkdown, previewKind, type PreviewKind } from '@/lib/chat/preview-kind';
 import type { AttachmentView } from '@/lib/chat/views';
 import FileCaption from './file-caption';
+import { editableKind } from '@renkei/document-edit/pure';
+import dynamic from 'next/dynamic';
 import Markdown from './markdown';
 import { clientLogger } from '@/lib/client-logger';
 import { isRecord } from '@renkei/guards';
 
+const DocumentEditor = dynamic(() => import('./document-editor'), { ssr: false });
+
 /** A US Letter page at 96 dpi, the size docx-preview lays a page out at. */
-const PAGE = { width: 816, height: 1056 };
+export const PAGE = { width: 816, height: 1056 };
 /** A page for plain text: Letter's shape, at a size its text reads well scaled down. */
 const TEXT_PAGE = { width: 612, height: 792 };
-const SLIDE = { width: 960, height: 540 };
+export const SLIDE = { width: 960, height: 540 };
 const SHEET = { width: 640, height: 400 };
 /** Enough text to fill one page; the rest is in the download. */
 const TEXT_CHARS = 4_000;
@@ -86,11 +92,18 @@ function iconFor(kind: PreviewKind | null): string {
   return ICONS.fileText;
 }
 
+/** The file's bytes are not there to be had (a copy that was dropped and could not be fetched again). */
+class FileGone extends Error {}
+
 async function fetchOk(url: string): Promise<Response> {
   const response = await fetch(url, { credentials: 'same-origin' });
+  if (response.status === 404) throw new FileGone('HTTP 404');
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response;
 }
+
+/** How a preview that could not be drawn reads: the file is gone, or only its picture failed. */
+const failureOf = (error: unknown): Load => (error instanceof FileGone ? 'gone' : 'failed');
 
 /** The nearest ancestor that scrolls — the thread — or null for the page itself. */
 function scrollParent(element: Element): Element | null {
@@ -133,7 +146,7 @@ function useNearScreen<T extends Element>(): [React.RefObject<T | null>, boolean
  * the children lay out at `width` × `height` and are shrunk to fit, so a
  * page keeps its proportions on a phone and on a desktop alike.
  */
-function Scaled({
+export function Scaled({
   width,
   height,
   children,
@@ -178,9 +191,29 @@ function Scaled({
   );
 }
 
-type Load = 'loading' | 'done' | 'failed';
+type Load = 'loading' | 'done' | 'failed' | 'gone';
+
+/** Told by a picture that found its file gone, so the card can shrink to a line saying so. */
+const WhenGone = createContext<() => void>(() => {});
+
+/** In a picture's place when its file's bytes are not to be had. */
+function NotAvailable() {
+  return (
+    <div
+      className="flex items-center gap-2 px-3 py-2 text-sm text-gray-500"
+      data-testid="artifact-inline-gone"
+    >
+      <Icon path={ICONS.file} className="h-4 w-4" />
+      File not available
+    </div>
+  );
+}
 
 function Blank({ width, height, state }: { width: number; height: number; state: Load }) {
+  const whenGone = useContext(WhenGone);
+  useEffect(() => {
+    if (state === 'gone') whenGone();
+  }, [state, whenGone]);
   return (
     <div
       className={`absolute inset-0 flex items-center justify-center text-gray-300 ${
@@ -197,6 +230,20 @@ function Blank({ width, height, state }: { width: number; height: number; state:
         <Icon path={ICONS.file} className="h-24 w-24" />
       )}
     </div>
+  );
+}
+
+/** A picture as itself; one whose bytes will not load tells the card. */
+function Picture({ url, alt }: { url: string; alt: string }) {
+  const whenGone = useContext(WhenGone);
+  return (
+    <img
+      src={url}
+      alt={alt}
+      onError={whenGone}
+      className="block h-auto max-h-96 max-w-full"
+      data-testid="artifact-inline-image"
+    />
   );
 }
 
@@ -237,7 +284,7 @@ function PdfFirstPage({ url }: { url: string }) {
           kind: 'pdf',
           path: url.split('?')[0],
         });
-        setState('failed');
+        setState(failureOf(error));
       }
     })();
     return () => {
@@ -258,7 +305,7 @@ function PdfFirstPage({ url }: { url: string }) {
   );
 }
 
-const FRAME_DOC =
+export const FRAME_DOC =
   '<!doctype html><html><head><meta charset="utf-8"><style>' +
   'html,body{margin:0;background:#fff;color:#111;overflow:hidden}' +
   '</style></head><body></body></html>';
@@ -292,7 +339,7 @@ function useFrame(
           kind: 'document',
           path: url.split('?')[0],
         });
-        setState('failed');
+        setState(failureOf(error));
       }
     })();
     return () => {
@@ -323,7 +370,7 @@ async function drawDocx(bytes: ArrayBuffer, doc: Document): Promise<void> {
  * every entry, throws on the missing part, and swallows it into a deck
  * with no slides.
  */
-async function withoutMissingParts(bytes: ArrayBuffer): Promise<ArrayBuffer> {
+export async function withoutMissingParts(bytes: ArrayBuffer): Promise<ArrayBuffer> {
   const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(bytes);
   const types = zip.file('[Content_Types].xml');
@@ -429,7 +476,7 @@ function SheetCorner({ url }: { url: string }) {
           kind: 'sheet',
           path: url.split('?')[0],
         });
-        setState('failed');
+        setState(failureOf(error));
       });
     return () => {
       cancelled = true;
@@ -524,7 +571,7 @@ function TextPage({
           kind: 'text',
           path: url.split('?')[0],
         });
-        setState('failed');
+        setState(failureOf(error));
       });
     return () => {
       cancelled = true;
@@ -544,24 +591,31 @@ function TextPage({
   );
 }
 
-export default function ArtifactInline({ artifact }: { artifact: AttachmentView }) {
+export default function ArtifactInline({
+  artifact,
+  onAsk,
+}: {
+  artifact: AttachmentView;
+  /** Puts a question in the chat's message box, for the editor's "Ask in chat". */
+  onAsk?: (question: string) => void;
+}) {
   const kind = previewKind(artifact);
   const [ref, near] = useNearScreen<HTMLElement>();
-  const url = chatClient.attachmentUrl(artifact.id);
-  const previewUrl = `${url}/preview`;
+  const [editing, setEditing] = useState(false);
+  // Counted up when the editor closes, so the picture is drawn again from the file as it now is.
+  const [revision, setRevision] = useState(0);
+  const again = revision === 0 ? '' : `?r=${revision}`;
+  const url = `${chatClient.attachmentUrl(artifact.id)}${again}`;
+  const previewUrl = `${chatClient.attachmentUrl(artifact.id)}/preview${again}`;
+  // The url whose bytes were found gone: asked again once the editor has closed on the file.
+  const [goneAt, setGoneAt] = useState<string | null>(null);
+  const gone = goneAt === url;
 
   let picture: ReactNode = null;
   if (kind !== null && near) {
     switch (kind) {
       case 'image':
-        picture = (
-          <img
-            src={url}
-            alt={artifact.filename}
-            className="block h-auto max-h-96 max-w-full"
-            data-testid="artifact-inline-image"
-          />
-        );
+        picture = <Picture url={url} alt={artifact.filename} />;
         break;
       case 'pdf':
         picture = <PdfFirstPage url={url} />;
@@ -614,8 +668,17 @@ export default function ArtifactInline({ artifact }: { artifact: AttachmentView 
   return (
     <figure ref={ref} data-testid="artifact-inline" data-kind={kind ?? 'none'} className="my-3">
       {kind !== null ? (
-        <div className={frameClass}>
-          {picture ?? (
+        <div
+          className={
+            gone ? 'w-fit rounded-md border border-gray-200 dark:border-gray-700' : frameClass
+          }
+        >
+          {gone ? (
+            <NotAvailable />
+          ) : (
+            <WhenGone.Provider value={() => setGoneAt(url)}>{picture}</WhenGone.Provider>
+          )}
+          {gone || picture ? null : (
             <div
               className="w-full bg-white"
               style={{
@@ -637,7 +700,19 @@ export default function ArtifactInline({ artifact }: { artifact: AttachmentView 
         filename={artifact.filename}
         sizeBytes={artifact.sizeBytes}
         icon={iconFor(kind)}
+        onEdit={editableKind(artifact.filename) ? () => setEditing(true) : undefined}
+        onOpen={officeScheme(artifact.filename) ? () => void openInApp(artifact) : undefined}
       />
+      {editing ? (
+        <DocumentEditor
+          artifact={artifact}
+          onAsk={onAsk}
+          onClose={() => {
+            setEditing(false);
+            setRevision((count) => count + 1);
+          }}
+        />
+      ) : null}
     </figure>
   );
 }
