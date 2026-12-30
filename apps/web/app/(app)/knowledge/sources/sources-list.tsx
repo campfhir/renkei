@@ -18,13 +18,15 @@ import {
   canAdd,
   filterOptions,
   removalOf,
-  initialSources,
+  initSources,
+  keepsReading,
   keyToAdd,
   sourceRows,
   sourceTotals,
   sourceWords,
   sourcesReducer,
   type IndexableSource,
+  type Source,
   type SourceRow,
   type WatchProvider,
 } from '../sources.model';
@@ -69,10 +71,20 @@ async function send(
   }
 }
 
-export default function SourcesList({ addable }: { addable: IndexableSource[] }) {
-  const [state, dispatch] = useReducer(sourcesReducer, initialSources);
+export default function SourcesList({
+  addable,
+  initial,
+  readAt,
+}: {
+  addable: IndexableSource[];
+  /** The person's sources as the page read them on the server; null where it could not. */
+  initial: Source[] | null;
+  /** When the server read them. */
+  readAt: number;
+}) {
+  const [state, dispatch] = useReducer(sourcesReducer, initial, initSources);
   // When the list was last read: "Checked 4 minutes ago" is counted from it.
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(readAt);
 
   const load = useCallback(async () => {
     try {
@@ -82,26 +94,42 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
       setNow(Date.now());
       dispatch({ type: 'loaded', sources: Array.isArray(data.watches) ? data.watches : [] });
     } catch {
-      // What is on screen stays; the next read is seconds away.
+      // What is on screen stays.
       dispatch({ type: 'loadFailed' });
     }
   }, []);
 
+  // The list arrives with the page. It is read again on a timer only while
+  // something on it is still moving (keepsReading), and at once where the
+  // server could not read it.
+  const reading = keepsReading(state);
+  const unread = state.sources === null;
   useEffect(() => {
+    if (!reading) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const tick = async () => {
-      if (cancelled) return;
-      await load();
-      if (!cancelled) {
-        timer = setTimeout(tick, document.visibilityState === 'visible' ? POLL_MS : POLL_MS * 4);
-      }
+    const wait = () => {
+      timer = setTimeout(tick, document.visibilityState === 'visible' ? POLL_MS : POLL_MS * 4);
     };
-    void tick();
+    const tick = async () => {
+      await load();
+      if (!cancelled) wait();
+    };
+    if (unread) void tick();
+    else wait();
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
+  }, [reading, unread, load]);
+
+  // A list at rest is read once more when the person comes back to the page.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [load]);
 
   async function openPicker(provider: WatchProvider) {

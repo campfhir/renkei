@@ -3,7 +3,8 @@ import {
   canAdd,
   filterOptions,
   indexableSources,
-  initialSources,
+  initSources,
+  keepsReading,
   keyToAdd,
   removalOf,
   sourceRows,
@@ -56,7 +57,7 @@ function source(over: Partial<Source> = {}): Source {
   };
 }
 
-const fold = (actions: SourcesAction[], from: SourcesState = initialSources) =>
+const fold = (actions: SourcesAction[], from: SourcesState = initSources(null)) =>
   actions.reduce(sourcesReducer, from);
 const loaded = (...sources: Source[]) => fold([{ type: 'loaded', sources }]);
 const only = (over: Partial<Source> = {}) => sourceRows(loaded(source(over)), NOW)[0];
@@ -196,6 +197,59 @@ describe('the list', () => {
   it('a failed first load reads as no sources; a later one keeps what is on screen', () => {
     expect(fold([{ type: 'loadFailed' }]).sources).toEqual([]);
     expect(fold([{ type: 'loadFailed' }], state).sources).toHaveLength(5);
+  });
+});
+
+describe('the list as the page arrives', () => {
+  it('shows the sources the server read, with nothing narrowed, open or in flight', () => {
+    const state = initSources([source(), source({ provider: 'confluence', scopeKey: '98311' })]);
+    expect(sourceRows(state, NOW).map((row) => row.id)).toEqual(['jira:ENG', 'confluence:98311']);
+    expect(sourceTotals(state)).toMatchObject({ upToDate: 2, searchable: 2684 });
+    expect(state).toMatchObject({ filter: [], picker: null, removing: null, busy: false });
+    expect(state.notice).toBeNull();
+  });
+
+  it('someone with no sources is told so at once', () => {
+    expect(initSources([]).sources).toEqual([]);
+  });
+});
+
+describe('reading the list again', () => {
+  const reads = (...sources: Source[]) => keepsReading(initSources(sources));
+
+  it('a list at rest is not read again: nothing indexed, or every source up to date', () => {
+    expect(reads()).toBe(false);
+    expect(reads(source(), source({ scopeKey: 'OPS' }))).toBe(false);
+  });
+
+  it('is read while a source has items waiting to be indexed', () => {
+    expect(reads(source(), source({ scopeKey: 'OPS', queuedObjects: 12 }))).toBe(true);
+  });
+
+  it('is read while a source is in the middle of a pass, or has never been read', () => {
+    expect(reads(source({ syncStatus: 'syncing' }))).toBe(true);
+    expect(reads(source({ lastSyncedAt: null }))).toBe(true);
+  });
+
+  it('a failing source is not watched: it says what to check', () => {
+    expect(reads(source({ syncStatus: 'error' }))).toBe(false);
+  });
+
+  it('a stopped source is left alone, unless its queue is still draining', () => {
+    expect(reads(source({ enabled: false, lastSyncedAt: null }))).toBe(false);
+    expect(reads(source({ enabled: false, syncStatus: 'syncing' }))).toBe(false);
+    expect(reads(source({ enabled: false, queuedObjects: 3 }))).toBe(true);
+  });
+
+  it('stops once the last source has settled', () => {
+    const busy = initSources([source({ queuedObjects: 3 })]);
+    expect(keepsReading(busy)).toBe(true);
+    expect(keepsReading(fold([{ type: 'loaded', sources: [source()] }], busy))).toBe(false);
+  });
+
+  it('a list the server could not read is read until it answers, or fails', () => {
+    expect(keepsReading(initSources(null))).toBe(true);
+    expect(keepsReading(fold([{ type: 'loadFailed' }]))).toBe(false);
   });
 });
 

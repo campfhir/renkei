@@ -13,7 +13,12 @@ import { getDataStore, type MemberScope } from '@renkei/db';
 import { deleteChunksByMetadata } from '@renkei/knowledge';
 import { embeddingJobsQueue } from '@renkei/queue';
 import { QUEUED_SCOPE_PATH } from '@/lib/knowledge-queued-scope';
-import type { WatchProvider, WatchScopeType } from '@/lib/mcp-tools/content-watches';
+import {
+  listWatches,
+  type WatchProvider,
+  type WatchRecord,
+  type WatchScopeType,
+} from '@/lib/mcp-tools/content-watches';
 
 const PROVIDERS: readonly WatchProvider[] = ['jira', 'confluence', 'sharepoint'];
 
@@ -31,6 +36,27 @@ export const SCOPE_METADATA_KEY: Record<WatchProvider, string> = {
   confluence: 'spaceId',
   sharepoint: 'scopeKey',
 };
+
+export type SourceRecord = WatchRecord & { provider: WatchProvider };
+
+/**
+ * Every source a person has, each naming its provider, with what is
+ * indexed and queued of it: the Sources tab's one read, made by its page
+ * on the server and by GET /api/watches when the list is read again.
+ */
+export async function listSources(
+  subject: string
+): Promise<{ ok: true; sources: SourceRecord[] } | { ok: false; error: string }> {
+  const lists = await Promise.all(
+    PROVIDERS.map((provider) => listWatches({ subject, accountId: '' }, provider))
+  );
+  const sources: SourceRecord[] = [];
+  for (const [index, list] of lists.entries()) {
+    if (!list.ok) return { ok: false, error: list.error };
+    sources.push(...list.watches.map((watch) => ({ ...watch, provider: PROVIDERS[index] })));
+  }
+  return { ok: true, sources };
+}
 
 /** The kind of job each provider's poller queues for a source's items. */
 const QUEUED_TYPE: Record<WatchProvider, string> = {

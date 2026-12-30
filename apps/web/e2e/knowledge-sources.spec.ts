@@ -7,10 +7,13 @@
  *
  * What a row says of a source (its status, how much is searchable, when
  * it was checked), the figures, the filter and what each change answers
- * are app/(app)/knowledge/sources.model.test.ts. A source's rows are only
- * written once a vendor answers for the project, so the list drawn here
- * is the list route answered at the browser edge; the empty state and the
- * picker's opening are the real server's.
+ * and when the list is read again are
+ * app/(app)/knowledge/sources.model.test.ts.
+ *
+ * The list arrives with the page: a project added through the picker is
+ * on the page after a reload with no read of the list route. Figures only
+ * a background sweep writes are the list route answered at the browser
+ * edge, read when the person comes back to the page.
  */
 import { expect, test } from './fixtures';
 import { connectJira, showDetails } from './support/connectors';
@@ -73,11 +76,34 @@ test('a connected Jira is indexed from Knowledge’s Sources tab, not its card',
   await expect(main.getByText('Sources kept up to date')).toBeVisible();
   await expect(main.getByText('Nothing indexed yet.')).toBeVisible();
 
-  // The picker opens for the connection the person holds.
+  // The picker opens for the connection the person holds, and Cancel closes it.
   await hydrated(page);
   await main.getByRole('button', { name: 'Jira project' }).click();
   await expect(main.getByText('Index a Jira project')).toBeVisible();
   await main.getByRole('button', { name: 'Cancel' }).click();
+
+  // A project chosen in it is indexed from now on.
+  await main.getByRole('button', { name: 'Jira project' }).click();
+  await main.getByRole('combobox', { name: 'Jira project' }).selectOption('OPS');
+  await main.getByRole('button', { name: 'Start indexing' }).click();
+  await expect(main.getByText(/Indexing started/)).toBeVisible();
+  const rows = main.getByTestId('source-row');
+  await expect(rows).toHaveCount(1);
+
+  // It arrives with the page from then on: there before the list route is asked.
+  let reads = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && new URL(request.url()).pathname === '/api/watches') {
+      reads += 1;
+    }
+  });
+  await page.reload();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Operations');
+  await expect(rows).toContainText('Jira project OPS');
+  await expect(rows).toContainText('Indexing');
+  await expect(main.getByText('Nothing indexed yet.')).toHaveCount(0);
+  expect(reads).toBe(0);
 
   await page.goto('/connectors');
   const jira = page.locator('[data-coach="card-jira"]').filter({ visible: true });
@@ -123,6 +149,10 @@ test('the sources are one list under their figures, and a press reaches its rout
   await hydrated(page);
   const main = page.getByRole('main');
   const rows = main.getByTestId('source-row');
+  // This person has no sources on the server; the list is read again when
+  // they come back to the page.
+  await expect(main.getByText('Nothing indexed yet.')).toBeVisible();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('Engineering');
   await expect(rows.nth(0)).toContainText('Jira project ENG');

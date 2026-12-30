@@ -8,13 +8,18 @@ import { signInUrl } from '@/lib/sign-in-url';
 import { grantsFor } from '@/lib/connectors/user-catalog';
 import KnowledgeTabs from '../tabs';
 import LibraryTabs from '@/components/library-tabs';
-import { indexableSources } from '../sources.model';
+import { listSources } from '@/lib/knowledge-sources';
+import { logger } from '@/lib/logger';
+import { who } from '@/lib/log-actor';
+import { indexableSources, type Source } from '../sources.model';
 import SourcesList from './sources-list';
 
 /**
  * What this person's knowledge is built from: the Jira projects, Confluence
  * spaces and SharePoint libraries they chose to index, in one list.
- * Connecting is Connectors' business; indexing is only here.
+ * Connecting is Connectors' business; indexing is only here. The list and
+ * its figures are read here and arrive with the page; the list reads them
+ * again only while a source is still being indexed.
  */
 export default async function KnowledgeSourcesPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
@@ -22,7 +27,28 @@ export default async function KnowledgeSourcesPage(): Promise<React.ReactNode> {
     redirect(signInUrl(`/knowledge/sources`));
   }
 
-  const grants = await grantsFor(session.subject);
+  const [grants, listed] = await Promise.all([
+    grantsFor(session.subject),
+    listSources(session.subject),
+  ]);
+  if (!listed.ok) {
+    logger.error(
+      '{actor} opened their knowledge sources, but they could not be listed; the page reads them again from the browser: {error}',
+      { component: 'knowledge/sources', ...who(session), error: listed.error }
+    );
+  }
+  const initial: Source[] | null = listed.ok
+    ? listed.sources.map((source) => ({
+        provider: source.provider,
+        scopeKey: source.scopeKey,
+        scopeLabel: source.scopeLabel,
+        enabled: source.enabled,
+        lastSyncedAt: source.lastSyncedAt ? new Date(source.lastSyncedAt).toISOString() : null,
+        indexedObjects: source.indexedObjects,
+        queuedObjects: source.queuedObjects,
+        syncStatus: source.syncStatus,
+      }))
+    : null;
   const microsoft = grants.get(MICROSOFT);
   const sources = indexableSources({
     jira: grants.has(ATLASSIAN),
@@ -50,7 +76,7 @@ export default async function KnowledgeSourcesPage(): Promise<React.ReactNode> {
           </p>
         </Card>
       )}
-      <SourcesList addable={sources} />
+      <SourcesList addable={sources} initial={initial} readAt={Date.now()} />
     </div>
   );
 }

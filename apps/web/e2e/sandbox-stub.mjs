@@ -2645,6 +2645,24 @@ function handleJiraSpaces(request, url, response, cloudId, path) {
       ? json(response, 200, spaceWire(cloudId, space))
       : jiraError(response, 404, 'No project.');
   }
+  // Indexing a project asks for one of its issues first, to see that the
+  // person can read it: a seeded space has none, an unknown one is
+  // refused. Any other search is not the stub's to answer.
+  if (path === '/rest/api/3/search/jql' && request.method === 'POST') {
+    void readBody(request).then((body) => {
+      const named = /^project = "([^"]*)"$/.exec(String(body.jql ?? ''));
+      if (!named) return jiraError(response, 404, 'The stub does not answer that path.');
+      if (!spaces.has(named[1])) {
+        return jiraError(
+          response,
+          400,
+          `The value '${named[1]}' does not exist for the field 'project'.`
+        );
+      }
+      json(response, 200, { issues: [], isLast: true });
+    });
+    return;
+  }
   const roleList = /^\/rest\/api\/3\/project\/([^/]+)\/role$/.exec(path);
   if (roleList && request.method === 'GET') {
     const space = spaces.get(roleList[1]);
@@ -3739,7 +3757,7 @@ function handleJiraAdmin(request, url, response) {
     );
   if (workTypes) return handleJiraWorkTypes(request, url, response, workTypes[1], workTypes[2]);
   const site =
-    /^\/jira\/([^/]+)(\/rest\/api\/3\/(?:project|projectvalidate|component|version)(?:\/.*)?)$/.exec(
+    /^\/jira\/([^/]+)(\/rest\/api\/3\/(?:project|projectvalidate|component|version|search)(?:\/.*)?)$/.exec(
       url.pathname
     );
   if (site) return handleJiraSpaces(request, url, response, site[1], site[2]);

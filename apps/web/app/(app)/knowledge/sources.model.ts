@@ -83,7 +83,11 @@ export interface Picker {
 }
 
 export interface SourcesState {
-  /** null until the first load answers: "Nothing indexed yet." must not flash before then. */
+  /**
+   * As the page read them on the server, then as last read again. null
+   * only where the server could not read them, until a read answers:
+   * "Nothing indexed yet." must not show before then.
+   */
   sources: Source[] | null;
   /** The kinds the list is narrowed to; none means every kind. */
   filter: readonly WatchProvider[];
@@ -119,14 +123,10 @@ export type SourcesAction =
   /** A change was refused; the list stays as it was. */
   | { type: 'failed'; error: string };
 
-export const initialSources: SourcesState = {
-  sources: null,
-  filter: [],
-  picker: null,
-  removing: null,
-  busy: false,
-  notice: null,
-};
+/** The page as it arrives: the sources the server read, nothing narrowed, open or in flight. */
+export function initSources(sources: Source[] | null): SourcesState {
+  return { sources, filter: [], picker: null, removing: null, busy: false, notice: null };
+}
 
 /** What a kind's sources and their items are called. */
 const WORDS: Record<WatchProvider, { tool: string; one: string; many: string; items: string }> = {
@@ -265,6 +265,22 @@ export function statusOf(source: Source): SourceStatus {
   if (source.syncStatus === 'error') return 'failing';
   if (source.lastSyncedAt === null || source.queuedObjects > 0) return 'indexing';
   return 'up-to-date';
+}
+
+/**
+ * Whether the list is read again on a timer: only while something on it is
+ * still moving. That is a list the server could not read, a source never
+ * read yet or in the middle of a pass, and one with items waiting to be
+ * indexed (a stopped source's queue still drains). A list at rest is left
+ * alone until the person changes it or comes back to the page.
+ */
+export function keepsReading(state: SourcesState): boolean {
+  if (state.sources === null) return true;
+  return state.sources.some(
+    (source) =>
+      source.queuedObjects > 0 ||
+      (source.enabled && (source.lastSyncedAt === null || source.syncStatus === 'syncing'))
+  );
 }
 
 const STATUS: Record<

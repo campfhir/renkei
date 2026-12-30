@@ -29,7 +29,7 @@ import {
   resolveSharePointSite,
   sharePointGet,
 } from './sharepoint-access';
-import { removeSource } from '@/lib/knowledge-sources';
+import { listSources, removeSource } from '@/lib/knowledge-sources';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
@@ -52,26 +52,17 @@ const SCOPE_TYPE: Record<WatchProvider, 'project' | 'space' | 'drive'> = {
   sharepoint: 'drive',
 };
 
-const PROVIDERS: readonly WatchProvider[] = ['jira', 'confluence', 'sharepoint'];
-
-/** Every watch the caller has, each naming its provider: the Sources tab's one read. */
+/** Every watch the caller has, each naming its provider: the Sources tab's read after its first. */
 async function listEvery(session: Session): Promise<NextResponse> {
-  const lists = await Promise.all(
-    PROVIDERS.map((provider) => listWatches({ subject: session.subject, accountId: '' }, provider))
-  );
-  const failed = lists.find((list) => !list.ok);
-  if (failed && !failed.ok) {
+  const listed = await listSources(session.subject);
+  if (!listed.ok) {
     logger.error(
       '{actor} opened their knowledge sources, but they could not be listed; the page showed none: {error}',
-      { component: 'api/watches', ...who(session), error: failed.error }
+      { component: 'api/watches', ...who(session), error: listed.error }
     );
-    return NextResponse.json({ error: failed.error }, { status: 500 });
+    return NextResponse.json({ error: listed.error }, { status: 500 });
   }
-  return NextResponse.json({
-    watches: lists.flatMap((list, index) =>
-      list.ok ? list.watches.map((watch) => ({ ...watch, provider: PROVIDERS[index] })) : []
-    ),
-  });
+  return NextResponse.json({ watches: listed.sources });
 }
 
 /** GET — the caller's watches: one provider's with `?provider=`, every one's without. */
