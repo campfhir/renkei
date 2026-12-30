@@ -1,15 +1,12 @@
 import React from 'react';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ATLASSIAN, ATLASSIAN_CONFLUENCE, MICROSOFT } from '@renkei/provider-grants';
-import { buttonClass } from '@renkei/ui';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { grantsFor } from '@/lib/connectors/user-catalog';
 import { listSources } from '@/lib/knowledge-sources';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
-import { LIBRARY_LINKS } from '../nav.model';
 import { indexableSources, type Source } from './sources.model';
 import LibrarySearch from './search';
 import LibrarySources from './library-sources';
@@ -25,7 +22,7 @@ import LibrarySources from './library-sources';
  * list and its figures are read here and arrive with the page
  * (`?sources` opens it, which is where the old Sources address leads).
  * Managing files and browsing network shares keep their own pages,
- * linked from here.
+ * linked from under a search of files (search.tsx).
  */
 export default async function LibraryPage({
   searchParams,
@@ -70,19 +67,14 @@ export default async function LibraryPage({
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-bold">Library</h1>
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h1 className="text-xl font-bold">Library</h1>
         <LibrarySources
           addable={addable}
           initial={initial}
           readAt={Date.now()}
           openAtStart={params.sources !== undefined}
         />
-        {LIBRARY_LINKS.map((link) => (
-          <Link key={link.href} href={link.href} className={buttonClass('secondary', 'sm')}>
-            {link.label}
-          </Link>
-        ))}
       </div>
       <LibrarySearch />
     </div>

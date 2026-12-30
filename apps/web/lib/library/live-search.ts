@@ -23,13 +23,17 @@ import { graphRequest, sharepointRefId } from '@renkei/connector-microsoft';
 import { delegateGrants, grantFetch, type AuthedFetch } from '@renkei/delegate-client';
 import { isRecord, isString, recordOrNull } from '@renkei/guards';
 
-/** The tools asked, by the name a result's source is filtered under. */
-export const LIVE_SOURCES = ['microsoft', 'jira', 'confluence'] as const;
+/**
+ * What is asked live. `microsoft` is files (OneDrive and SharePoint);
+ * `mail` and `events` are Outlook, which is never indexed, so live is the
+ * only way the Library finds them.
+ */
+export const LIVE_SOURCES = ['microsoft', 'mail', 'events', 'jira', 'confluence'] as const;
 export type LiveSourceId = (typeof LIVE_SOURCES)[number];
 
 /** One thing a tool found. `provider` and `refId` are the index's own, to tell what it already holds. */
 export interface LiveHit {
-  provider: 'sharepoint' | 'jira' | 'confluence';
+  provider: 'sharepoint' | 'jira' | 'confluence' | 'mail' | 'event';
   refId: string;
   title: string;
   snippet: string;
@@ -139,6 +143,64 @@ export function driveSearchHits(body: unknown): LiveHit[] {
     .map((hit) => ({ ...hit, onedrive: true }));
 }
 
+/** The hits of a Graph `/search/query` answer, each with its resource. */
+function graphHitsOf(
+  body: unknown
+): { hit: Record<string, unknown>; resource: Record<string, unknown> }[] {
+  return list(recordOrNull(body)?.value)
+    .flatMap((response) => list(response.hitsContainers))
+    .flatMap((container) => list(container.hits))
+    .flatMap((hit) => {
+      const resource = recordOrNull(hit.resource);
+      return resource ? [{ hit, resource }] : [];
+    });
+}
+
+/** Graph writes an event's time without its zone beside it; search answers in UTC. */
+function utc(dateTime: string): string | null {
+  if (!dateTime) return null;
+  return /(Z|[+-]\d\d:?\d\d)$/.test(dateTime) ? dateTime : `${dateTime}Z`;
+}
+
+/** Graph's `/search/query` answer for messages. */
+export function mailSearchHits(body: unknown): LiveHit[] {
+  return graphHitsOf(body).flatMap(({ hit, resource }) => {
+    const id = str(hit.hitId) || str(resource.id);
+    if (!id) return [];
+    const from = recordOrNull(recordOrNull(resource.from)?.emailAddress);
+    return [
+      {
+        provider: 'mail' as const,
+        refId: id,
+        title: str(resource.subject) || '(no subject)',
+        snippet: plainSnippet(str(hit.summary) || str(resource.bodyPreview)),
+        url: str(resource.webLink) || null,
+        where: str(from?.name) || str(from?.address),
+        updatedAt: str(resource.receivedDateTime) || str(resource.sentDateTime) || null,
+      },
+    ];
+  });
+}
+
+/** Graph's `/search/query` answer for calendar events: dated by when the event starts. */
+export function eventSearchHits(body: unknown): LiveHit[] {
+  return graphHitsOf(body).flatMap(({ hit, resource }) => {
+    const id = str(hit.hitId) || str(resource.id);
+    if (!id) return [];
+    return [
+      {
+        provider: 'event' as const,
+        refId: id,
+        title: str(resource.subject) || '(no title)',
+        snippet: plainSnippet(str(hit.summary) || str(resource.bodyPreview)),
+        url: str(resource.webLink) || null,
+        where: str(recordOrNull(resource.location)?.displayName),
+        updatedAt: utc(str(recordOrNull(resource.start)?.dateTime)),
+      },
+    ];
+  });
+}
+
 /** Jira's `/search/jql` answer. */
 export function jiraSearchHits(body: unknown, siteUrl: string): LiveHit[] {
   const site = siteUrl.replace(/\/+$/, '');
@@ -211,7 +273,15 @@ export const grantOf: LiveGrantLookup = async (provider, subject) => {
 
 class LiveFailure extends Error {}
 
-async function askMicrosoft(grant: LiveGrant, query: string, limit: number): Promise<LiveHit[]> {
+async function askMicrosoft(
+  grant: LiveGrant,
+  query: string,
+  limit: number
+): Promise<LiveHit[] | null> {
+  // A grant with no Files scope cannot read a drive: it is not asked.
+  if (!grant.scopes.some((scope) => scope.startsWith('Files.') || scope === 'Sites.Read.All')) {
+    return null;
+  }
   // Search across everything the person can open needs the wide scopes;
   // on Files.Read alone it is their own drive that is searched.
   const wide = grant.scopes.some(
@@ -239,6 +309,41 @@ async function askMicrosoft(grant: LiveGrant, query: string, limit: number): Pro
   );
   if (!answer.ok) throw new LiveFailure(answer.err.message);
   return driveSearchHits(answer.val);
+}
+
+/** One entity type asked of Graph search, or null when the grant cannot read it at all. */
+async function askOutlook(
+  grant: LiveGrant,
+  query: string,
+  limit: number,
+  entity: 'message' | 'event',
+  scope: string
+): Promise<unknown | null> {
+  if (!grant.scopes.some((granted) => granted.startsWith(scope))) return null;
+  const answer = await graphRequest(grant.auth, '/search/query', {
+    method: 'POST',
+    body: JSON.stringify({
+      requests: [{ entityTypes: [entity], query: { queryString: query }, from: 0, size: limit }],
+    }),
+    lane: 'interactive',
+    timeoutMs: LIVE_BUDGET_MS,
+  });
+  if (!answer.ok) throw new LiveFailure(answer.err.message);
+  return answer.val;
+}
+
+async function askMail(grant: LiveGrant, query: string, limit: number): Promise<LiveHit[] | null> {
+  const body = await askOutlook(grant, query, limit, 'message', 'Mail.');
+  return body === null ? null : mailSearchHits(body);
+}
+
+async function askEvents(
+  grant: LiveGrant,
+  query: string,
+  limit: number
+): Promise<LiveHit[] | null> {
+  const body = await askOutlook(grant, query, limit, 'event', 'Calendars.');
+  return body === null ? null : eventSearchHits(body);
 }
 
 async function askJira(grant: LiveGrant, query: string, limit: number): Promise<LiveHit[]> {
@@ -274,9 +379,15 @@ async function askConfluence(grant: LiveGrant, query: string, limit: number): Pr
 
 const ASK: Record<
   LiveSourceId,
-  { provider: string; ask: (grant: LiveGrant, query: string, limit: number) => Promise<LiveHit[]> }
+  {
+    provider: string;
+    /** Null when the grant does not reach this at all: left out, as a tool not connected is. */
+    ask: (grant: LiveGrant, query: string, limit: number) => Promise<LiveHit[] | null>;
+  }
 > = {
   microsoft: { provider: MICROSOFT, ask: askMicrosoft },
+  mail: { provider: MICROSOFT, ask: askMail },
+  events: { provider: MICROSOFT, ask: askEvents },
   jira: { provider: ATLASSIAN, ask: askJira },
   confluence: { provider: ATLASSIAN_CONFLUENCE, ask: askConfluence },
 };
@@ -354,19 +465,24 @@ export function liveSearchInTools(): boolean {
   return process.env.KNOWLEDGE_LIVE_SEARCH === '1';
 }
 
+/** What search_knowledge asks live: not mail or events, which a model reads with the outlook_* tools. */
+const TOOL_LIVE_SOURCES: readonly LiveSourceId[] = ['microsoft', 'jira', 'confluence'];
+
 /** The tools asked for a choice of index source names (search_knowledge's `sources`); none is all. */
 export function liveSourcesFor(sources: readonly string[]): LiveSourceId[] {
-  if (sources.length === 0) return [...LIVE_SOURCES];
+  if (sources.length === 0) return [...TOOL_LIVE_SOURCES];
   const asked = new Set<LiveSourceId>();
   for (const source of sources) {
     if (source === 'sharepoint' || source === 'onedrive') asked.add('microsoft');
     if (source === 'jira' || source === 'confluence') asked.add(source);
   }
-  return LIVE_SOURCES.filter((id) => asked.has(id));
+  return TOOL_LIVE_SOURCES.filter((id) => asked.has(id));
 }
 
 const LIVE_NAME: Record<LiveSourceId, string> = {
   microsoft: 'Microsoft 365',
+  mail: 'Outlook mail',
+  events: 'Outlook calendar',
   jira: 'Jira',
   confluence: 'Confluence',
 };

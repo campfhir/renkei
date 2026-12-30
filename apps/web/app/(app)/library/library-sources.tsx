@@ -8,7 +8,6 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Button } from '@renkei/ui';
 import Modal from '@/components/modal';
 import type { IndexableSource, Source } from './sources.model';
 import SourcesList from './sources-list';
@@ -27,9 +26,14 @@ export default function LibrarySources({
   const [open, setOpen] = useState(openAtStart);
   return (
     <>
-      <Button variant="secondary" size="sm" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="text-sm text-gray-600 hover:text-gray-900 hover:underline dark:text-gray-400 dark:hover:text-gray-100"
+      >
         Sources
-      </Button>
+      </button>
       {open && (
         <Modal title="Sources" size="wide" onClose={() => setOpen(false)}>
           {addable.length === 0 && (

@@ -61,12 +61,12 @@ test('app menu column: open by default, toggles and is remembered', async ({
   await library.click();
   await expect(page).toHaveURL(/\/library$/);
   await expect(library).toHaveAttribute('aria-current', 'page');
-  const main = page.getByRole('main');
-  await main.getByRole('link', { name: 'Files', exact: true }).click();
+  const more = page.getByRole('main').getByRole('navigation', { name: 'More files' });
+  await more.getByRole('link', { name: 'Network shares' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Files' })).toBeVisible();
   await expect(library).toHaveAttribute('aria-current', 'page');
   await library.click();
-  await main.getByRole('link', { name: 'Artifacts', exact: true }).click();
+  await more.getByRole('link', { name: 'Uploads and artifacts' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Artifacts' })).toBeVisible();
   await expect(library).toHaveAttribute('aria-current', 'page');
   // The chat list lives in the menu on every page; search is in the top bar.

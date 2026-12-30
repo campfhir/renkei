@@ -7,7 +7,9 @@
 import {
   canSearch,
   emptyText,
+  filesLinks,
   highlightTerms,
+  indexAsked,
   initialSearch,
   markedParts,
   openDocument,
@@ -19,6 +21,7 @@ import {
   liveRequestOf,
   liveSections,
   summaryOf,
+  unindexedAnswer,
   weakHidden,
   type KnowledgeSearchHit,
   type KnowledgeSearchResult,
@@ -107,7 +110,7 @@ describe('what is sent', () => {
   it('sends the sources of the kinds chosen and the date preset as a time counted back from now', () => {
     const state = fold([
       { type: 'kindToggled', kind: 'tickets' },
-      { type: 'kindToggled', kind: 'mine' },
+      { type: 'kindToggled', kind: 'notes' },
       { type: 'kindToggled', kind: 'pages' },
       { type: 'kindToggled', kind: 'pages' },
       { type: 'dateChanged', date: '30' },
@@ -116,7 +119,7 @@ describe('what is sent', () => {
     expect(requestOf(state, 'vpn', NOW)).toEqual({
       query: 'vpn',
       k: 20,
-      filters: { sources: ['jira', 'files', 'notes'], after: '2026-10-21T12:00:00.000Z' },
+      filters: { sources: ['jira', 'notes'], after: '2026-10-21T12:00:00.000Z' },
     });
   });
 
@@ -275,13 +278,15 @@ describe('the kind chips', () => {
     );
   });
 
-  it('count each kind’s results, a note among My files', () => {
+  it('count each kind’s results', () => {
     expect(counts(answered())).toEqual({
-      Documents: 0,
+      Files: 0,
+      Mail: 0,
+      Events: 0,
       Tickets: 1,
       Pages: 1,
       Conversations: 0,
-      'My files': 1,
+      Notes: 1,
     });
   });
 
@@ -293,6 +298,17 @@ describe('the kind chips', () => {
     expect(kindChips(narrowed).find((chip) => chip.id === 'tickets')?.pressed).toBe(true);
     expect(counts(narrowed)).toMatchObject({ Tickets: 1, Pages: null });
     expect(fold([{ type: 'kindToggled', kind: 'tickets' }], narrowed).kinds).toEqual([]);
+  });
+});
+
+describe('the files a search cannot reach', () => {
+  it('are linked under a search that includes files, and not under one narrowed away from them', () => {
+    expect(filesLinks(initialSearch).map((link) => link.href)).toEqual([
+      '/chat/artifacts',
+      '/files',
+    ]);
+    expect(filesLinks(fold([{ type: 'kindToggled', kind: 'files' }]))).toHaveLength(2);
+    expect(filesLinks(fold([{ type: 'kindToggled', kind: 'tickets' }]))).toEqual([]);
   });
 });
 
@@ -316,13 +332,19 @@ describe('what the person’s tools add', () => {
     ]);
 
   it('words ask every tool, or the tools of the kinds chosen; browsing and bare filters ask none', () => {
-    expect(liveRequestOf(initialSearch, 'vpn')).toEqual(['microsoft', 'jira', 'confluence']);
+    expect(liveRequestOf(initialSearch, 'vpn')).toEqual([
+      'microsoft',
+      'mail',
+      'events',
+      'jira',
+      'confluence',
+    ]);
     const tickets = fold([{ type: 'kindToggled', kind: 'tickets' }]);
     expect(liveRequestOf(tickets, 'vpn')).toEqual(['jira']);
-    expect(liveRequestOf(fold([{ type: 'kindToggled', kind: 'mine' }]), 'vpn')).toEqual([]);
+    expect(liveRequestOf(fold([{ type: 'kindToggled', kind: 'notes' }]), 'vpn')).toEqual([]);
     expect(liveRequestOf(initialSearch, '  ')).toEqual([]);
     expect(liveRequestOf(initialSearch, 'reporter:Evan && space:Eng')).toEqual([]);
-    expect(liveRequestOf(initialSearch, 'printers ticket:ENG-787')).toHaveLength(3);
+    expect(liveRequestOf(initialSearch, 'printers ticket:ENG-787')).toHaveLength(5);
   });
 
   it('the tools are being asked from the send until they answer, and the index is not kept waiting', () => {
@@ -387,6 +409,31 @@ describe('what the person’s tools add', () => {
     expect(section.rows[0].source).toBe('OneDrive');
   });
 
+  it('mail and events are Outlook’s, found live and counted on their own chips', () => {
+    const state = searched([
+      {
+        id: 'mail',
+        status: 'ok',
+        hits: [live({ provider: 'mail', refId: 'm1', title: 'VPN outage', where: 'Evan Jeing' })],
+      },
+      { id: 'events', status: 'timeout', hits: [] },
+    ]);
+    const [mail, events] = liveSections(state);
+    expect(mail.rows[0]).toMatchObject({ source: 'Mail', where: 'Evan Jeing' });
+    expect(events.problem).toBe('Outlook calendar did not answer in time.');
+    const chips = Object.fromEntries(kindChips(state).map((chip) => [chip.label, chip.count]));
+    expect(chips).toMatchObject({ Mail: 1, Events: 0 });
+  });
+
+  it('with only mail or events pressed the index is not asked, and browsing says to search', () => {
+    const mailOnly = fold([{ type: 'kindToggled', kind: 'mail' }]);
+    expect(indexAsked(mailOnly)).toBe(false);
+    expect(indexAsked(fold([{ type: 'kindToggled', kind: 'tickets' }], mailOnly))).toBe(true);
+    const browsing = fold([{ type: 'answered', query: '', result: unindexedAnswer('') }], mailOnly);
+    expect(emptyText(browsing)).toBe('Search to find mail and events.');
+    expect(unindexedAnswer('vpn')).toEqual({ hits: [], elided: 0, error: null, browsing: false });
+  });
+
   it('an answer to words the person has moved on from is dropped, and a new send clears the old', () => {
     const state = searched([{ id: 'jira', status: 'ok', hits: [live()] }]);
     const resent = fold([{ type: 'sent', query: 'printer', live: true }], state);
@@ -415,7 +462,7 @@ describe('what the person’s tools add', () => {
   it('reads the route’s answer, and takes anything else for no answer', () => {
     const sources = [{ id: 'jira', status: 'ok', hits: [] }];
     expect(liveAnswersOf({ sources })).toEqual(sources);
-    expect(liveAnswersOf({ sources: [{ id: 'mail', status: 'ok', hits: [] }, null] })).toEqual([]);
+    expect(liveAnswersOf({ sources: [{ id: 'slack', status: 'ok', hits: [] }, null] })).toEqual([]);
     expect(liveAnswersOf(null)).toEqual([]);
   });
 });
@@ -511,7 +558,7 @@ describe('the document opened', () => {
     const opened = openDocument(fold([{ type: 'opened', key: first.key }], state));
     expect(opened?.source).toBe('OneDrive');
     expect(opened?.foot).toBe('Checked against OneDrive for your access just now.');
-    expect(kindChips(state).find((chip) => chip.id === 'documents')?.count).toBe(2);
+    expect(kindChips(state).find((chip) => chip.id === 'files')?.count).toBe(2);
   });
 
   it('a file of the person’s own is a File, opened in the app and not checked against any tool', () => {

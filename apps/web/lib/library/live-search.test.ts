@@ -6,9 +6,11 @@
 import {
   confluenceSearchHits,
   driveSearchHits,
+  eventSearchHits,
   graphSearchHits,
   jiraSearchHits,
   liveSourcesFor,
+  mailSearchHits,
   renderLiveAnswers,
   plainSnippet,
   searchLive,
@@ -119,6 +121,52 @@ describe('what a tool’s answer becomes', () => {
     expect(hit).toMatchObject({ refId: 'd/i', onedrive: true });
   });
 
+  it('Outlook: a message by its subject and sender, an event by its title, place and start', () => {
+    const answer = (resource: Record<string, unknown>, summary = '') => ({
+      value: [{ hitsContainers: [{ hits: [{ hitId: 'id-1', summary, resource }] }] }],
+    });
+    expect(
+      mailSearchHits(
+        answer(
+          {
+            subject: 'VPN outage',
+            bodyPreview: 'ignored when there is a summary',
+            webLink: 'https://outlook.office.com/mail/id-1',
+            receivedDateTime: '2026-12-20T10:00:00Z',
+            from: { emailAddress: { name: 'Evan Jeing', address: 'evan@example.com' } },
+          },
+          'the <c0>VPN</c0> is down'
+        )
+      )
+    ).toEqual([
+      {
+        provider: 'mail',
+        refId: 'id-1',
+        title: 'VPN outage',
+        snippet: 'the VPN is down',
+        url: 'https://outlook.office.com/mail/id-1',
+        where: 'Evan Jeing',
+        updatedAt: '2026-12-20T10:00:00Z',
+      },
+    ]);
+    expect(
+      eventSearchHits(
+        answer({
+          subject: 'VPN review',
+          start: { dateTime: '2026-12-22T15:00:00.0000000', timeZone: 'UTC' },
+          location: { displayName: 'Room 4' },
+        })
+      )
+    ).toEqual([
+      expect.objectContaining({
+        provider: 'event',
+        title: 'VPN review',
+        where: 'Room 4',
+        updatedAt: '2026-12-22T15:00:00.0000000Z',
+      }),
+    ]);
+  });
+
   it('Jira: an issue by its key, with its link, project and status', () => {
     expect(jiraSearchHits(JIRA_ANSWER, 'https://acme.atlassian.net/')).toEqual([
       {
@@ -214,6 +262,17 @@ describe('searchLive', () => {
     });
     expect(asked[0].url).toContain("/me/drive/root/search(q='ann''s%20rota')");
     expect(asked[1].url).toMatch(/\/search\/query$/);
+  });
+
+  it('Outlook is asked only for what the grant reads: mail without a Mail scope is left out', async () => {
+    const answers = await searchLive({
+      subject: 'ann',
+      query: 'vpn',
+      sources: ['microsoft', 'mail', 'events'],
+      grants: async () => grant(answering({ value: [] }), ['Calendars.Read']),
+    });
+    expect(answers.map((answer) => answer.id)).toEqual(['events']);
+    expect(JSON.parse(asked[0].body).requests[0].entityTypes).toEqual(['event']);
   });
 
   it('a tool that does not answer in time is said to have timed out, and the others still answer', async () => {

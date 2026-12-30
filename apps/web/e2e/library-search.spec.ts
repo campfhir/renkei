@@ -144,7 +144,7 @@ test('what a connected Jira finds for the words is listed live, under the indexâ
   await expect(live.getByRole('link')).toHaveAttribute('href', /\/browse\/OPS-7$/);
 
   // Narrowed to a kind no tool is asked for, the live results go.
-  await main.getByRole('button', { name: /^My files/ }).click();
+  await main.getByRole('button', { name: /^Notes/ }).click();
   await expect(main.getByText('No accessible results for those filters.')).toBeVisible();
   await expect(main.getByRole('region', { name: 'Live results' })).toHaveCount(0);
 });

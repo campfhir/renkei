@@ -10,6 +10,7 @@
  */
 
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Badge,
@@ -29,7 +30,9 @@ import {
   K_OPTIONS,
   canSearch,
   emptyText,
+  filesLinks,
   highlightTerms,
+  indexAsked,
   initialSearch,
   kindChips,
   liveAnswersOf,
@@ -46,6 +49,7 @@ import {
   type LiveRow,
   type ResultRow,
   type TextPart,
+  unindexedAnswer,
 } from './search.model';
 import type { LiveSourceAnswer } from '@/lib/library/live-search';
 import Modal from '@/components/modal';
@@ -328,7 +332,10 @@ export default function LibrarySearch() {
           dispatch({ type: 'liveAnswered', query: currentQuery, answers })
         );
       }
-      const result = await searchMyKnowledge(request.query, request.k, request.filters);
+      // Mail and events alone: the index holds neither and is not asked.
+      const result = indexAsked({ kinds })
+        ? await searchMyKnowledge(request.query, request.k, request.filters)
+        : unindexedAnswer(currentQuery);
       if (result.signedOut) {
         window.location.href = signInUrl(window.location.pathname);
         return;
@@ -406,7 +413,7 @@ export default function LibrarySearch() {
           <div
             role="group"
             aria-label="Kinds"
-            className="flex min-w-0 flex-1 flex-wrap gap-2"
+            className="flex min-w-0 flex-1 basis-full flex-wrap gap-2 md:basis-0"
             {...sourcesAnchor}
           >
             {kindChips(state).map((chip) => (
@@ -523,6 +530,23 @@ export default function LibrarySearch() {
             </ul>
           )}
         </section>
+      )}
+
+      {filesLinks(state).length > 0 && (
+        <nav
+          aria-label="More files"
+          className="mt-6 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400"
+        >
+          {filesLinks(state).map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="hover:text-gray-900 hover:underline dark:hover:text-gray-100"
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
       )}
 
       {opened && (

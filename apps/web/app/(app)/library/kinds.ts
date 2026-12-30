@@ -20,12 +20,24 @@ export interface LibraryKind {
 }
 
 export const LIBRARY_KINDS: readonly LibraryKind[] = [
-  { id: 'documents', label: 'Documents', sources: ['sharepoint', 'onedrive'], live: ['microsoft'] },
+  // A file is a file wherever it is kept: a library, a OneDrive, an
+  // upload or something a chat made. The row says which. Network shares
+  // are files too, but nothing can search them (they are not indexed and
+  // a file server has no search to ask): the page links to them instead
+  // (`filesLinks`, search.model.ts).
+  {
+    id: 'files',
+    label: 'Files',
+    sources: ['sharepoint', 'onedrive', 'files'],
+    live: ['microsoft'],
+  },
+  // Mail and calendar are never indexed: Outlook is asked live, or not at all.
+  { id: 'mail', label: 'Mail', sources: [], live: ['mail'] },
+  { id: 'events', label: 'Events', sources: [], live: ['events'] },
   { id: 'tickets', label: 'Tickets', sources: ['jira'], live: ['jira'] },
   { id: 'pages', label: 'Pages', sources: ['confluence'], live: ['confluence'] },
-  // No mail or calendar: neither is indexed.
   { id: 'conversations', label: 'Conversations', sources: ['zoom', 'webex'], live: [] },
-  { id: 'mine', label: 'My files', sources: ['files', 'notes'], live: [] },
+  { id: 'notes', label: 'Notes', sources: ['notes'], live: [] },
 ];
 
 /** The kinds chosen, or every kind when none is. */
@@ -38,6 +50,21 @@ function chosen(kinds: readonly string[]): readonly LibraryKind[] {
 export function sourcesOfKinds(kinds: readonly string[]): string[] {
   const picked = LIBRARY_KINDS.filter((kind) => kinds.includes(kind.id));
   return picked.flatMap((kind) => kind.sources);
+}
+
+/**
+ * Whether the index is asked at all: not when every kind chosen is one it
+ * holds nothing of (mail, events). No sources there would mean every
+ * source, which is the opposite of what was pressed.
+ */
+export function asksIndex(kinds: readonly string[]): boolean {
+  const picked = LIBRARY_KINDS.filter((kind) => kinds.includes(kind.id));
+  return picked.length === 0 || picked.some((kind) => kind.sources.length > 0);
+}
+
+/** The kind a live tool's results belong to. */
+export function kindOfLive(id: LiveSourceId): string | null {
+  return LIBRARY_KINDS.find((kind) => kind.live.includes(id))?.id ?? null;
 }
 
 /** The tools asked live for a choice of kinds: none chosen asks them all. */

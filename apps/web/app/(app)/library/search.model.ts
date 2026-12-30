@@ -12,7 +12,14 @@ import { isRecord } from '@renkei/guards';
 import { parseBlocks, withoutEchoedTitle } from './content-blocks';
 import { detailRows, type DetailRow } from './detail-rows';
 import type { LiveHit, LiveSourceAnswer, LiveSourceId } from '@/lib/library/live-search';
-import { LIBRARY_KINDS, kindOfSource, liveOfKinds, sourcesOfKinds } from './kinds';
+import {
+  LIBRARY_KINDS,
+  asksIndex,
+  kindOfLive,
+  kindOfSource,
+  liveOfKinds,
+  sourcesOfKinds,
+} from './kinds';
 
 /** One indexed passage, as the search answers it. */
 export interface KnowledgeSearchHit {
@@ -206,6 +213,20 @@ export function liveRequestOf(state: Pick<SearchState, 'kinds'>, query: string):
   return words.length === 0 ? [] : liveOfKinds(state.kinds);
 }
 
+/**
+ * Whether these kinds ask the index at all. With only mail or events
+ * pressed they do not: the index holds neither, and the page answers
+ * itself with `unindexedAnswer`.
+ */
+export function indexAsked(state: Pick<SearchState, 'kinds'>): boolean {
+  return asksIndex(state.kinds);
+}
+
+/** The index's answer for kinds it holds nothing of: no results, and no fault. */
+export function unindexedAnswer(query: string): KnowledgeSearchResult {
+  return { hits: [], elided: 0, error: null, browsing: query.trim() === '' };
+}
+
 // ——— a hit in the person's words ———
 
 function str(value: unknown): string {
@@ -220,6 +241,9 @@ const PROVIDER: Record<string, { label: string; tone: SourceTone; option: string
   webex: { label: 'WebEx', tone: 'green', option: 'webex' },
   microsoft: { label: 'Outlook', tone: 'blue', option: 'microsoft' },
   note: { label: 'Note', tone: 'neutral', option: 'notes' },
+  // Live only: Outlook is never indexed.
+  mail: { label: 'Mail', tone: 'blue', option: 'mail' },
+  event: { label: 'Calendar', tone: 'blue', option: 'events' },
   artifact: { label: 'File', tone: 'orange', option: 'files' },
 };
 
@@ -486,6 +510,8 @@ export function emptyText(state: SearchState): string | null {
   if (!result || result.error || result.hits.length > 0) return null;
   const narrowed = state.kinds.length > 0 || state.date !== 'any';
   if (result.browsing) {
+    // Mail and events are found by words only: there is no newest to browse.
+    if (!indexAsked(state)) return 'Search to find mail and events.';
     return narrowed
       ? 'Nothing indexed yet for those filters.'
       : 'Nothing indexed for you yet. Add a source under Sources.';
@@ -513,12 +539,14 @@ export interface KindChip {
 
 /**
  * The kind chips. With none pressed every kind is searched, and each chip
- * counts its own results; while some narrow the search, the ones left out
- * have nothing to count and say nothing.
+ * counts its own results, the index's and what the tools added; while
+ * some narrow the search, the ones left out have nothing to count and say
+ * nothing.
  */
 export function kindChips(state: SearchState): KindChip[] {
   const groups = groupByDocument(state.result?.hits ?? []);
   const counted = state.result !== null && !state.result.error;
+  const live = liveSections(state);
   return LIBRARY_KINDS.map((kind) => {
     const pressed = state.kinds.includes(kind.id);
     const counts = counted && (state.kinds.length === 0 || pressed);
@@ -527,13 +555,39 @@ export function kindChips(state: SearchState): KindChip[] {
       label: kind.label,
       pressed,
       count: counts
-        ? groups.filter((group) => kindOfSource(sourceOf(group.best).option) === kind.id).length
+        ? groups.filter((group) => kindOfSource(sourceOf(group.best).option) === kind.id).length +
+          live
+            .filter((section) => kindOfLive(section.id) === kind.id)
+            .reduce((sum, section) => sum + section.rows.length, 0)
         : null,
     };
   });
 }
 
+/**
+ * Where the files a search cannot reach are kept, linked under a search
+ * that includes files: the page that manages uploads and what chats made,
+ * and the network shares, which are browsed, not searched.
+ */
+export function filesLinks(state: Pick<SearchState, 'kinds'>): { label: string; href: string }[] {
+  if (state.kinds.length > 0 && !state.kinds.includes('files')) return [];
+  return [
+    { label: 'Uploads and artifacts', href: '/chat/artifacts' },
+    { label: 'Network shares', href: '/files' },
+  ];
+}
+
 // ——— what the person's tools found ———
+
+const LIVE_NAME: Record<LiveSourceId, string> = {
+  microsoft: 'Microsoft 365',
+  mail: 'Outlook mail',
+  events: 'Outlook calendar',
+  jira: 'Jira',
+  confluence: 'Confluence',
+};
+
+const LIVE_IDS: ReadonlySet<string> = new Set(Object.keys(LIVE_NAME));
 
 /** The live route's answer, read from the wire: anything that is not one is no answer. */
 export function liveAnswersOf(body: unknown): LiveSourceAnswer[] {
@@ -541,17 +595,11 @@ export function liveAnswersOf(body: unknown): LiveSourceAnswer[] {
   return sources.filter(
     (source): source is LiveSourceAnswer =>
       isRecord(source) &&
-      (source.id === 'microsoft' || source.id === 'jira' || source.id === 'confluence') &&
+      LIVE_IDS.has(String(source.id)) &&
       (source.status === 'ok' || source.status === 'timeout' || source.status === 'failed') &&
       Array.isArray(source.hits)
   );
 }
-
-const LIVE_NAME: Record<LiveSourceId, string> = {
-  microsoft: 'Microsoft 365',
-  jira: 'Jira',
-  confluence: 'Confluence',
-};
 
 /** One thing a tool found that the index does not hold: a line that leads to it there. */
 export interface LiveRow {
