@@ -58,6 +58,7 @@ import {
   canRemove,
   canRestore,
   cellText,
+  canRestoreOriginal,
   canSaveBack,
   chartPlaces,
   conflictText,
@@ -1158,6 +1159,78 @@ function VersionMenu({
   );
 }
 
+/** The versions of a file that lives in SharePoint or OneDrive: that place's, restored there. */
+function OriginalVersions({
+  state,
+  onOpen,
+  onRestore,
+}: {
+  state: EditorState;
+  onOpen: () => void;
+  onRestore: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useMenu(open, root, () => setOpen(false));
+  const place = state.source ? SOURCE_NAME[state.source.connector] : '';
+  return (
+    <div ref={root} className="relative">
+      <Button
+        variant="quiet"
+        size="sm"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-testid="document-editor-versions"
+        onClick={() => {
+          if (!open && state.originals === null) onOpen();
+          setOpen(!open);
+        }}
+      >
+        <span className="flex items-center gap-1.5 whitespace-nowrap">
+          <Icon path={ICONS.history} className="h-4 w-4" />
+          {statusLine(state)}
+          <Icon path={ICONS.chevronDown} className="h-3.5 w-3.5" />
+        </span>
+      </Button>
+      {open ? (
+        <div
+          role="menu"
+          aria-label={`Versions in ${place}`}
+          className={`${menuClass()} absolute right-0 z-10 mt-1 max-h-80 w-72 overflow-y-auto`}
+        >
+          {state.originals === null ? (
+            <p className="px-3 py-2 text-sm text-gray-500">Loading…</p>
+          ) : state.originals.length === 0 ? (
+            <p className="px-3 py-2 text-sm text-gray-500">{place} lists no versions.</p>
+          ) : (
+            state.originals.map((row) => (
+              <MenuItem
+                key={row.id}
+                disabled={row.current || !canRestoreOriginal(state)}
+                onClick={() => {
+                  onRestore(row.id);
+                  setOpen(false);
+                }}
+                className="flex-col items-start gap-0.5"
+              >
+                <span className="flex w-full items-center gap-2 text-sm font-medium">
+                  Version {row.id}
+                  {row.current ? <Badge tone="green">Current</Badge> : null}
+                  {row.current ? null : <span className="ml-auto text-xs">Restore</span>}
+                </span>
+                <span className="text-xs text-gray-500">
+                  {row.by ? `${row.by} · ` : ''}
+                  {new Date(row.at).toLocaleString()}
+                </span>
+              </MenuItem>
+            ))
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export default function DocumentEditor({
   artifact,
   onClose,
@@ -1263,17 +1336,25 @@ export default function DocumentEditor({
   const conflict = conflictText(state);
   const place = state.source ? SOURCE_NAME[state.source.connector] : '';
   /** Sends the file back to where it came from; `overwrite` over an original that changed. */
-  const sendBack = async (overwrite: boolean) => {
+  const sendBack = async (overwrite: boolean): Promise<boolean> => {
     const { data, error } = await chatClient.saveArtifactBack(artifact.id, overwrite);
     if (data?.savedVersion) dispatch({ type: 'savedBack', version: data.savedVersion });
     else if (data?.code === 'changed') dispatch({ type: 'saveBackConflicted' });
     else {
       dispatch({ type: 'saveBackFailed', error: error ?? 'The file could not be saved back.' });
     }
+    return Boolean(data?.savedVersion);
+  };
+  const loadOriginals = async () => {
+    const { data } = await chatClient.artifactOriginalVersions(artifact.id);
+    dispatch({ type: 'originalsLoaded', versions: data?.versions ?? [] });
   };
   /** Takes the original as it is now; the file is read again when it has arrived. */
-  const takeTheirs = async () => {
-    const { data, error } = await chatClient.takeArtifactOriginal(artifact.id);
+  const takeTheirs = () => settleWith(chatClient.takeArtifactOriginal(artifact.id));
+  const settleWith = async (
+    request: Promise<{ data: { version?: number } | null; error: string | null }>
+  ) => {
+    const { data, error } = await request;
     if (data?.version) await load();
     else {
       dispatch({ type: 'saveBackFailed', error: error ?? 'The file could not be brought in.' });
@@ -1368,7 +1449,18 @@ export default function DocumentEditor({
         {ready && state.viewing === null ? (
           <CommentButton state={state} dispatch={dispatch} thread={FILE_THREAD} name="the file" />
         ) : null}
-        {ready ? <VersionMenu state={state} dispatch={dispatch} onOpen={loadVersions} /> : null}
+        {ready && state.source ? (
+          <OriginalVersions
+            state={state}
+            onOpen={loadOriginals}
+            onRestore={(id) => {
+              dispatch({ type: 'originalChosen' });
+              void settleWith(chatClient.restoreArtifactOriginal(artifact.id, id));
+            }}
+          />
+        ) : ready ? (
+          <VersionMenu state={state} dispatch={dispatch} onOpen={loadVersions} />
+        ) : null}
         {saveBack ? (
           <Button
             variant="secondary"
@@ -1392,7 +1484,18 @@ export default function DocumentEditor({
         >
           <Icon path={ICONS.download} className="h-4 w-4" />
         </DownloadLink>
-        <IconButton label="Close" onClick={() => setClosing(true)}>
+        <IconButton
+          label="Close"
+          onClick={() => {
+            // What is not saved where the file lives is saved on the way out;
+            // if that is refused, the editor stays to say why.
+            if (!canSaveBack(state)) return setClosing(true);
+            dispatch({ type: 'saveBackStarted' });
+            void sendBack(false).then((saved) => {
+              if (saved) setClosing(true);
+            });
+          }}
+        >
           <Icon path={ICONS.close} className="h-4 w-4" />
         </IconButton>
       </header>

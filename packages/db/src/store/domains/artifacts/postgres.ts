@@ -11,6 +11,13 @@ import {
 } from './record';
 import type { ArtifactChatSelection, ArtifactPatch, ArtifactStore, LibraryFilter } from './types';
 
+/**
+ * A file kept here, not one copied from SharePoint or OneDrive: what is
+ * held of those is a copy of a file that lives, and is counted, there.
+ */
+const copiedFromNowhere = (artifactId: 'artifacts.id' | 'a.id') =>
+  sql<boolean>`NOT EXISTS (SELECT 1 FROM artifact_sources s WHERE s.artifact_id = ${sql.ref(artifactId)})`;
+
 /** The columns a patch sets, updated_at stamped. */
 function patchValues(patch: ArtifactPatch) {
   return {
@@ -323,6 +330,7 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
           eb.fn.coalesce(eb.fn.sum<string>('size_bytes'), sql<string>`0`).as('bytes'),
         ])
         .where('owner_subject', '=', ownerSubject)
+        .where(copiedFromNowhere('artifacts.id'))
         .executeTakeFirstOrThrow();
       // A version that is the file as it is now shares the row's bytes.
       const earlier = await db()
@@ -332,6 +340,7 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
           eb.fn.coalesce(eb.fn.sum<string>('v.size_bytes'), sql<string>`0`).as('bytes')
         )
         .where('a.owner_subject', '=', ownerSubject)
+        .where(copiedFromNowhere('a.id'))
         .whereRef('v.blob_key', '!=', 'a.blob_key')
         .executeTakeFirstOrThrow();
       return { count: Number(row.count), bytes: Number(row.bytes) + Number(earlier.bytes) };
@@ -432,6 +441,21 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         .set({ saved_version: version, saved_at: now, content_tag: contentTag })
         .where('artifact_id', '=', artifactId)
         .execute();
+    },
+    async dropVersions(artifactId) {
+      const dropped = await db()
+        .deleteFrom('artifact_versions as v')
+        .where('v.artifact_id', '=', artifactId)
+        .returning('v.blob_key')
+        .execute();
+      const current = await db()
+        .selectFrom('artifacts')
+        .select('blob_key')
+        .where('id', '=', artifactId)
+        .executeTakeFirst();
+      return [...new Set(dropped.map((row) => row.blob_key))]
+        .filter((key) => key !== current?.blob_key)
+        .sort();
     },
     async listVersions(artifactId) {
       const rows = await db()

@@ -1728,6 +1728,16 @@ exports[`scenarios: a-b artifacts.detachFromChats: chat_id cleared on the named 
 ]
 `;
 
+exports[`scenarios: a-b artifacts.dropVersions: the file reads as version 1 again; the keys only its versions named are handed back 1`] = `
+[
+  [
+    "blob/chart-v1",
+  ],
+  [],
+  [],
+]
+`;
+
 exports[`scenarios: a-b artifacts.findInChat: by id or newest by name, owner's own only 1`] = `
 [
   "00000000-0000-4000-8000-000000001001",
@@ -2253,6 +2263,19 @@ exports[`scenarios: a-b artifacts.ocrSamples: finished runs, unfinished ones fir
       "sizeBytes": 600,
     },
   ],
+]
+`;
+
+exports[`scenarios: a-b artifacts.ownedTotals: a file copied from SharePoint is not counted, nor are its versions 1`] = `
+[
+  {
+    "bytes": 1600,
+    "count": 4,
+  },
+  {
+    "bytes": 900,
+    "count": 2,
+  },
 ]
 `;
 

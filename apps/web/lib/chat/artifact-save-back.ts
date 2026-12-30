@@ -1,34 +1,49 @@
 /**
- * Saving a file back where it was copied from. A file a tool brought in
- * from SharePoint or OneDrive (artifact-source.ts) is a copy of its own
- * here; this writes the copy as it is now over the original, as a new
- * version there, so the original's address, sharing and history stay.
- * It goes out on the connection that read it: the person's own, or the
- * organization's account while that still may make changes.
+ * A file brought in from SharePoint or OneDrive (artifact-source.ts) lives
+ * there. What is kept here is one copy of it as it is: for the picture in
+ * the chat, for search, for the model to read, and to hold the changes
+ * made in the editor until they are saved. Its history is the original's.
  *
- * Nothing is merged. So an original that someone changed since this copy
- * last matched it is not written over unasked: the save is refused as
- * `changed`, and the owner chooses — write over it all the same
- * (`overwrite`), or take the original as it is now as this file's next
- * version (`takeOriginal`), their own changes staying in the versions
- * before it.
+ * - Opening it takes the original as it is now, when the copy holds
+ *   nothing unsaved (`refreshFromOriginal`).
+ * - Save writes the copy over the original as a new version there, on the
+ *   connection that read it: the person's own, or the organization's
+ *   account while that still may make changes. The versions kept here
+ *   while it was being changed are then dropped; the file reads as
+ *   version 1 again, in step with the original.
+ * - Nothing is merged. So an original that someone changed while the copy
+ *   held unsaved changes is not written over unasked: the save is refused
+ *   as `changed`, and the owner chooses — write over it all the same
+ *   (`overwrite`), or take the original as it is now (`takeOriginal`),
+ *   giving up what was not saved.
+ * - The versions listed, and restored, are the original's
+ *   (`listOriginalVersions`, `restoreOriginalVersion`).
  */
 
 import { randomUUID } from 'node:crypto';
+import { resolveTenantBlobStore } from '@renkei/blob-store';
 import { getDataStore, type ArtifactSourceRecord } from '@renkei/db';
 import { graphDownload } from '@renkei/connector-microsoft';
 import type { OutboundRedactor } from './outbound-redaction';
 import type { ArtifactAccess } from './artifact-access';
 import { replaceArtifactBytes } from './artifact-library';
-import { SOURCE_NAME, isSourceConnector, type ArtifactSourceView } from './artifact-source';
+import {
+  SOURCE_NAME,
+  isSourceConnector,
+  type ArtifactSourceView,
+  type OriginalVersionView,
+} from './artifact-source';
 import { readAttachmentBytes, type AttachmentRow, type ReadBytesError } from './attachments';
 import { currentVersionOf } from './artifact-versions';
 import { executeUpload } from '@/lib/upload-executors';
 import {
   graphGet,
+  graphPost,
+  rec,
   resolveGraphAccess,
   resolveOrganizationGraphAccess,
   str,
+  values,
   type GraphAccess,
 } from '@/lib/mcp-tools/graph/client';
 
@@ -71,6 +86,24 @@ export function originalChanged(known: string | null, now: string | null): boole
   return known !== null && now !== null && known !== now;
 }
 
+/**
+ * The copy and the original are the same again, the original at
+ * `contentTag`: the versions kept here go, with their bytes, and the file
+ * reads as version 1.
+ */
+async function inStep(artifactId: string, contentTag: string | null, now: Date): Promise<void> {
+  const artifacts = getDataStore().artifacts;
+  const keys = await artifacts.dropVersions(artifactId);
+  await artifacts.markSourceSaved(artifactId, 1, now, contentTag);
+  const store = await resolveTenantBlobStore();
+  if (store.ok) for (const key of keys) await store.val.deleteObject(key);
+}
+
+/** Whether the copy holds changes the original does not: only then is there anything to save. */
+async function unsaved(source: ArtifactSourceRecord): Promise<boolean> {
+  return source.savedVersion !== (await currentVersionOf(source.artifactId));
+}
+
 export type SaveBackOutcome =
   | { ok: true; savedVersion: number }
   | { ok: false; reason: 'no-source' }
@@ -98,8 +131,6 @@ export async function saveArtifactBack(
       return { ok: false, reason: 'changed' };
     }
   }
-  // Read before the bytes, so an edit landing meanwhile is not called saved.
-  const version = await currentVersionOf(access.row.id);
   const bytes = await readAttachmentBytes(access.row, access.cipher);
   if (!bytes.ok) return { ok: false, reason: 'unreadable', error: bytes.err.type };
   const outcome = await executeUpload(
@@ -121,13 +152,8 @@ export async function saveArtifactBack(
     Buffer.from(bytes.val)
   );
   if (!outcome.ok) return { ok: false, reason: 'refused', detail: outcome.detail };
-  await store.artifacts.markSourceSaved(
-    access.row.id,
-    version,
-    options.now,
-    await tagNow(subject, graph, source)
-  );
-  return { ok: true, savedVersion: version };
+  await inStep(access.row.id, await tagNow(subject, graph, source), options.now);
+  return { ok: true, savedVersion: 1 };
 }
 
 export type TakeOriginalOutcome =
@@ -136,9 +162,8 @@ export type TakeOriginalOutcome =
   | { ok: false; reason: 'refused'; detail: string };
 
 /**
- * Takes the original as it is now as this file's next version. What the
- * file was here stays in its versions; the two then match, so a change
- * made after this saves back without a question.
+ * Takes the original as it is now in place of the copy here, whatever
+ * the copy held unsaved. The two then match.
  */
 export async function takeOriginal(
   subject: string,
@@ -176,12 +201,73 @@ export async function takeOriginal(
   if (!replaced.ok) {
     return { ok: false, reason: 'refused', detail: 'The file could not be replaced here.' };
   }
-  const version = await currentVersionOf(access.row.id);
-  await store.artifacts.markSourceSaved(
-    access.row.id,
-    version,
-    options.now,
-    tagOf(downloaded.val.item)
+  await inStep(access.row.id, tagOf(downloaded.val.item), options.now);
+  return { ok: true, row: replaced.val, version: 1 };
+}
+
+/**
+ * For the owner opening the file: when the copy holds nothing unsaved and
+ * the original has moved on, the original is taken. True when it was, and
+ * the caller's row is then out of date.
+ */
+export async function refreshFromOriginal(
+  subject: string,
+  access: ArtifactAccess,
+  options: { now: Date; maxBytes: number; redactor: OutboundRedactor | null }
+): Promise<boolean> {
+  if (access.role !== 'owner') return false;
+  const source = await getDataStore().artifacts.getSource(access.row.id);
+  if (!source || (await unsaved(source))) return false;
+  const graph = await graphFor(subject, source);
+  if (typeof graph === 'string') return false;
+  if (!originalChanged(source.contentTag, await tagNow(subject, graph, source))) return false;
+  return (await takeOriginal(subject, access, options)).ok;
+}
+
+/** The original's versions, newest first; null when they could not be asked for. */
+export async function listOriginalVersions(
+  subject: string,
+  artifactId: string
+): Promise<OriginalVersionView[] | null> {
+  const source = await getDataStore().artifacts.getSource(artifactId);
+  if (!source) return null;
+  const graph = await graphFor(subject, source);
+  if (typeof graph === 'string') return null;
+  const listed = await graphGet({ subject }, graph.auth, `${itemPath(source)}/versions`);
+  if (!listed.ok) return null;
+  return values(listed.body).map((entry, index) => ({
+    id: str(entry.id),
+    by: str(rec(rec(entry.lastModifiedBy).user).displayName) || null,
+    at: str(entry.lastModifiedDateTime),
+    sizeBytes: typeof entry.size === 'number' ? entry.size : 0,
+    current: index === 0,
+  }));
+}
+
+/**
+ * Brings an earlier version of the original back as its newest, there,
+ * and takes it here. Refused while the copy holds unsaved changes: they
+ * would be lost without a word.
+ */
+export async function restoreOriginalVersion(
+  subject: string,
+  access: ArtifactAccess,
+  versionId: string,
+  options: { now: Date; maxBytes: number; redactor: OutboundRedactor | null }
+): Promise<TakeOriginalOutcome> {
+  const source = await getDataStore().artifacts.getSource(access.row.id);
+  if (!source) return { ok: false, reason: 'no-source' };
+  if (await unsaved(source)) {
+    return { ok: false, reason: 'refused', detail: 'Save your changes first.' };
+  }
+  const graph = await graphFor(subject, source);
+  if (typeof graph === 'string') return { ok: false, reason: 'refused', detail: graph };
+  const restored = await graphPost(
+    { subject },
+    graph.auth,
+    `${itemPath(source)}/versions/${encodeURIComponent(versionId)}/restoreVersion`,
+    {}
   );
-  return { ok: true, row: replaced.val, version };
+  if (!restored.ok) return { ok: false, reason: 'refused', detail: restored.error };
+  return takeOriginal(subject, access, options);
 }

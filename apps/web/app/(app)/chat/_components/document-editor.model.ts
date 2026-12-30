@@ -16,7 +16,11 @@
  * pressed at all is decided here and tested in the model test beside it.
  */
 
-import { SOURCE_NAME, type ArtifactSourceView } from '@/lib/chat/artifact-source';
+import {
+  SOURCE_NAME,
+  type ArtifactSourceView,
+  type OriginalVersionView,
+} from '@/lib/chat/artifact-source';
 import {
   parseCell,
   type DocumentOutline,
@@ -65,6 +69,8 @@ export interface EditorState {
   savingBack: boolean;
   /** True when a save was refused because someone changed the original: the owner chooses. */
   conflict: boolean;
+  /** The original's versions, for a file that lives in SharePoint or OneDrive; null until asked for. */
+  originals: OriginalVersionView[] | null;
   /** The version the outline is of. */
   version: number;
   outline: DocumentOutline | null;
@@ -157,6 +163,7 @@ export type EditorAction =
   /** Take the original as it is now instead; the file is read again when it arrives. */
   | { type: 'originalChosen' }
   | { type: 'conflictDismissed' }
+  | { type: 'originalsLoaded'; versions: OriginalVersionView[] }
   | { type: 'savedBack'; version: number }
   | { type: 'saveBackFailed'; error: string }
   | { type: 'versionsLoaded'; versions: VersionRow[] }
@@ -184,6 +191,7 @@ export function initEditor(filename: string): EditorState {
     source: null,
     savingBack: false,
     conflict: false,
+    originals: null,
     version: 1,
     outline: null,
     drafts: {},
@@ -412,10 +420,23 @@ export function canSaveBack(state: EditorState): boolean {
   );
 }
 
+/** Whether a file that lives elsewhere holds changes not yet saved there. */
+export function unsavedBack(state: EditorState): boolean {
+  return state.source !== null && (saving(state) || state.source.savedVersion !== state.version);
+}
+
+/**
+ * Whether an earlier version of the original can be brought back now: by
+ * the owner, with nothing unsaved that it would throw away.
+ */
+export function canRestoreOriginal(state: EditorState): boolean {
+  return editable(state) && !state.savingBack && !state.conflict && !unsavedBack(state);
+}
+
 /** What the choice says when the original changed; null when there is none to make. */
 export function conflictText(state: EditorState): string | null {
   if (!state.conflict || !state.source) return null;
-  return `Someone changed this file in ${SOURCE_NAME[state.source.connector]} since you brought it in.`;
+  return `Someone changed this file in ${SOURCE_NAME[state.source.connector]} while you were editing it.`;
 }
 
 /** What the save-back press reads: where it goes, and whether this version is already there. */
@@ -435,6 +456,8 @@ export function nextRequest(state: EditorState): { baseVersion: number; ops: Edi
 /** The line under the title: what the file is doing or which version it is at. */
 export function statusLine(state: EditorState): string {
   if (state.status === 'loading') return 'Opening…';
+  // A file that lives elsewhere has that place's versions, not numbers of ours.
+  if (state.source) return unsavedBack(state) ? 'Not saved yet' : 'Versions';
   if (state.viewing !== null) return `Version ${state.viewing}`;
   if (saving(state)) return 'Saving…';
   return `Version ${state.version}`;
@@ -615,11 +638,16 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         : state;
     case 'conflictDismissed':
       return state.savingBack ? state : { ...state, conflict: false };
+    case 'originalsLoaded':
+      return { ...state, originals: action.versions };
     case 'savedBack':
+      // Saved, the file here is in step with the original and numbered from there.
       return {
         ...state,
         savingBack: false,
         conflict: false,
+        version: action.version,
+        originals: null,
         source: state.source ? { ...state.source, savedVersion: action.version } : null,
       };
     case 'saveBackFailed':

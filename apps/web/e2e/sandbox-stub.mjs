@@ -4366,7 +4366,29 @@ SHAREPOINT_FILES.set('file-rota', {
     parentReference: { driveId: 'drive-docs', id: 'root-docs' },
   },
   bytes: Buffer.from('Week,On call\nWeek 1,Ada\nWeek 2,Grace\n'),
+  versions: [
+    {
+      id: '1.0',
+      at: '2026-01-01T09:00:00.000Z',
+      by: 'Ada Lovelace',
+      bytes: Buffer.from('Week,On call\nWeek 1,Ada\nWeek 2,Grace\n'),
+    },
+  ],
 });
+
+/** A write to a file kept there: its bytes, a new version, and a content tag that moves on. */
+function writeVersion(file, bytes, by) {
+  file.versions ??= [];
+  file.bytes = bytes;
+  file.item.size = bytes.length;
+  file.item.cTag = `c:${Number(String(file.item.cTag ?? 'c:0').slice(2)) + 1}`;
+  file.versions.push({
+    id: `${file.versions.length + 1}.0`,
+    at: new Date().toISOString(),
+    by: typeof by === 'string' ? by : 'E2E Tester',
+    bytes,
+  });
+}
 
 function handleGraph(request, url, response) {
   const path = url.pathname.replace(/^\/graph\/v1\.0/, '');
@@ -4410,13 +4432,40 @@ function handleGraph(request, url, response) {
     const chunks = [];
     request.on('data', (chunk) => chunks.push(chunk));
     request.on('end', () => {
-      file.bytes = Buffer.concat(chunks);
-      file.item.size = file.bytes.length;
-      // Its content tag moves on with every write, as Graph's does.
-      file.item.cTag = `c:${Number(String(file.item.cTag ?? 'c:0').slice(2)) + 1}`;
+      // `x-stub-reset` starts the file's history over, for a spec to leave it as it found it.
+      if (request.headers['x-stub-reset']) file.versions = [];
+      writeVersion(file, Buffer.concat(chunks), request.headers['x-stub-author']);
       json(response, 200, file.item);
     });
     return;
+  }
+  // Its versions, newest first, and one of them brought back as the newest.
+  const history = /^\/drives\/drive-docs\/items\/([^:/]+)\/versions$/.exec(library);
+  const historied = history ? SHAREPOINT_FILES.get(history[1]) : undefined;
+  if (request.method === 'GET' && historied) {
+    const versions = historied.versions ?? [];
+    return json(response, 200, {
+      value: versions
+        .map(({ id, at, by, bytes }) => ({
+          id,
+          lastModifiedDateTime: at,
+          lastModifiedBy: { user: { displayName: by } },
+          size: bytes.length,
+        }))
+        .reverse(),
+    });
+  }
+  const restore = /^\/drives\/drive-docs\/items\/([^:/]+)\/versions\/([^/]+)\/restoreVersion$/.exec(
+    library
+  );
+  const restored = restore ? SHAREPOINT_FILES.get(restore[1]) : undefined;
+  if (request.method === 'POST' && restored) {
+    request.resume();
+    const version = (restored.versions ?? []).find((entry) => entry.id === restore[2]);
+    if (!version) return json(response, 404, { error: { code: 'itemNotFound' } });
+    writeVersion(restored, version.bytes, 'Restored');
+    response.writeHead(204);
+    return response.end();
   }
   // A larger file, or one moved in the background, goes up in a session:
   // the address to send its pieces to is this stub's own.

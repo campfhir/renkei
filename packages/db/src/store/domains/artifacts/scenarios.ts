@@ -512,6 +512,15 @@ export const artifactScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'artifacts.ownedTotals',
+    name: 'a file copied from SharePoint is not counted, nor are its versions',
+    fixture: { ...versionFixture, artifact_sources: sourceFixture.artifact_sources },
+    run: async (store) => [
+      await store.artifacts.ownedTotals(ANN),
+      await store.artifacts.ownedTotals(BOB),
+    ],
+  },
+  {
+    method: 'artifacts.ownedTotals',
     name: 'an earlier version’s bytes count, the current version’s only once',
     fixture: versionFixture,
     run: async (store) => [
@@ -643,6 +652,16 @@ export const artifactScenarios: Scenario<DataStore>[] = [
         await store.artifacts.getSource(A.annUpload),
       ];
     },
+  },
+  {
+    method: 'artifacts.dropVersions',
+    name: 'the file reads as version 1 again; the keys only its versions named are handed back',
+    fixture: versionFixture,
+    run: async (store) => [
+      await store.artifacts.dropVersions(A.annModel),
+      await store.artifacts.listVersions(A.annModel),
+      await store.artifacts.dropVersions(A.annUpload),
+    ],
   },
   {
     method: 'artifacts.listVersions',

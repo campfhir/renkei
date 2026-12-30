@@ -21,7 +21,7 @@ import { who } from '@/lib/log-actor';
 import type { Session } from '@/lib/session';
 import { isGrantRole } from './access';
 import { isReferenceMode, listSpaceArtifacts, type ReferenceMode } from './attachments';
-import { resolveArtifactAccess } from './artifact-access';
+import { resolveArtifactAccess, type ArtifactAccess } from './artifact-access';
 import { claimArtifactOcr, ocrRefusalFor, runArtifactOcr, type OcrRefusal } from './artifact-ocr';
 import {
   ALWAYS_BUDGET_TOKENS,
@@ -54,7 +54,15 @@ import {
 import { deferDigest } from './artifact-digest';
 import { parseOps } from '@renkei/document-edit';
 import { EDIT_ERROR_STATUS, editArtifact, readArtifactOutline } from './artifact-edit';
-import { saveArtifactBack, sourceViewOf, takeOriginal } from './artifact-save-back';
+import {
+  listOriginalVersions,
+  refreshFromOriginal,
+  restoreOriginalVersion,
+  saveArtifactBack,
+  sourceViewOf,
+  takeOriginal,
+  type TakeOriginalOutcome,
+} from './artifact-save-back';
 import { listArtifactVersions, restoreArtifactVersion } from './artifact-versions';
 import { parseLibraryQuery } from './artifact-library-params';
 import { queryLibrary } from './artifact-library-query';
@@ -232,7 +240,12 @@ export async function outlineRoute(request: NextRequest, artifactId: string): Pr
   if (asked !== null && !/^[1-9]\d{0,8}$/.test(asked)) {
     return jsonError(404, 'not-found', 'No such version');
   }
-  const read = await readArtifactOutline(access, asked === null ? null : Number(asked));
+  // A file that lives in SharePoint or OneDrive is opened as it is there now.
+  let opened = access;
+  if (asked === null && (await refreshFromOriginal(session.subject, access, await takeOptions()))) {
+    opened = (await resolveArtifactAccess(session.subject, artifactId)) ?? access;
+  }
+  const read = await readArtifactOutline(opened, asked === null ? null : Number(asked));
   if (!read.ok) {
     return jsonError(
       EDIT_ERROR_STATUS[read.err.type],
@@ -356,7 +369,7 @@ export async function saveBackRoute(request: NextRequest, artifactId: string): P
     return jsonError(409, 'no-source', 'This file was not copied from SharePoint or OneDrive.');
   }
   if (saved.reason === 'changed') {
-    return jsonError(409, 'changed', 'The original was changed since this copy was taken.');
+    return jsonError(409, 'changed', 'The original was changed while this copy was being edited.');
   }
   if (saved.reason === 'unreadable') return readBytesError(saved.error);
   logger.warn(
@@ -387,13 +400,59 @@ export async function takeOriginalRoute(
   const access = await resolveArtifactAccess(session.subject, artifactId);
   if (!access) return jsonError(404, 'not-found', 'No such file');
   if (access.role !== 'owner') return actError('FORBIDDEN');
+  const taken = await takeOriginal(session.subject, access, await takeOptions());
+  return takenResponse(session, access, taken);
+}
+
+/** What taking the original needs of the organization's settings. */
+async function takeOptions() {
   const settingsResult = await getOrgSettings();
   const settings = settingsResult.ok ? settingsResult.val : null;
-  const taken = await takeOriginal(session.subject, access, {
+  return {
     now: new Date(),
     maxBytes: settings?.maxAttachmentBytes ?? 20_971_520,
     redactor: settings ? createOutboundRedactor(settings) : null,
-  });
+  };
+}
+
+/** GET: the original's versions, newest first, to the file's owner. */
+export async function originalVersionsRoute(
+  request: NextRequest,
+  artifactId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') return actError('FORBIDDEN');
+  const versions = await listOriginalVersions(session.subject, access.row.id);
+  if (!versions) return jsonError(502, 'refused', 'The versions could not be listed.');
+  return NextResponse.json({ versions });
+}
+
+/** POST: brings an earlier version of the original back, there and here; the owner's. */
+export async function restoreOriginalVersionRoute(
+  request: NextRequest,
+  artifactId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') return actError('FORBIDDEN');
+  const body = await readJsonBody(request);
+  if (!isString(body.id) || !body.id) return jsonError(400, 'invalid', 'Name a version.');
+  const taken = await restoreOriginalVersion(session.subject, access, body.id, await takeOptions());
+  return takenResponse(session, access, taken);
+}
+
+function takenResponse(
+  session: Session,
+  access: ArtifactAccess,
+  taken: TakeOriginalOutcome
+): Response {
   if (taken.ok) {
     deferDigest(session.subject, [taken.row], after);
     logger.info('{actor} took "{filename}" as it is in its original, as version {version} here', {

@@ -1,7 +1,7 @@
 /**
  * A SharePoint file brought into a chat is a file of the chat's own that
- * remembers where it came from: it is edited here like any other, and
- * Save to SharePoint writes it back over the original. The path end to
+ * lives in SharePoint: it opens as it is there, changes wait here until
+ * Save writes them back, and its versions are SharePoint's. The path end to
  * end, against the suite's stand-in for Microsoft (sandbox-stub.mjs,
  * which holds Rota.csv and takes what is written over it); the rules of
  * the press are document-editor.model.test.ts's.
@@ -60,82 +60,83 @@ test('a SharePoint file is brought into a chat, changed, and saved back over the
     await page.goto(`/chat/${chatId}`);
     await hydrated(page);
 
-    // The copy is a file under the reply, with the editor's Edit.
-    await page
-      .getByTestId('artifact-inline')
-      .filter({ hasText: 'Rota.csv' })
-      .getByTestId('artifact-edit')
-      .filter({ visible: true })
-      .click();
+    // The file under the reply opens in the editor, in step with SharePoint.
+    const openEditor = () =>
+      page
+        .getByTestId('artifact-inline')
+        .filter({ hasText: 'Rota.csv' })
+        .getByTestId('artifact-edit')
+        .filter({ visible: true })
+        .click();
+    await openEditor();
     const editor = page.getByTestId('document-editor');
-    const cell = editor.getByRole('textbox', { name: 'B3', exact: true });
-    await expect(cell).toHaveValue('Grace');
+    const b2 = editor.getByRole('textbox', { name: 'B2', exact: true });
+    const b3 = editor.getByRole('textbox', { name: 'B3', exact: true });
+    await expect(b3).toHaveValue('Grace');
     const save = editor.getByTestId('document-editor-save-back');
-    await expect(save).toHaveText('Save to SharePoint');
+    const versions = editor.getByTestId('document-editor-versions');
+    await expect(save).toHaveText('Saved to SharePoint');
+    await expect(versions).toHaveText('Versions');
 
-    // A change lands here first; the original has not moved.
-    const edited = page.waitForResponse(
-      (response) => response.url().endsWith('/edits') && response.request().method() === 'POST'
-    );
-    await cell.fill(tag);
-    await cell.press('Enter');
-    expect((await edited).status()).toBe(200);
-    const original = () => request.get(ORIGINAL, { headers: { authorization: 'Bearer spec' } });
-    expect(await (await original()).text()).not.toContain(tag);
+    const original = async () =>
+      (await request.get(ORIGINAL, { headers: { authorization: 'Bearer spec' } })).text();
+    /** Someone else saves the file in SharePoint. */
+    const theyWrite = async (text: string) => {
+      const written = await request.put(ORIGINAL, {
+        headers: { authorization: 'Bearer spec', 'x-stub-author': 'Linus Torvalds' },
+        data: text,
+      });
+      expect(written.ok()).toBe(true);
+    };
+    /** A cell typed here: it lands in the copy, not yet in SharePoint. */
+    const type = async (cell: typeof b2, text: string) => {
+      const edited = page.waitForResponse(
+        (response) => response.url().endsWith('/edits') && response.request().method() === 'POST'
+      );
+      await cell.fill(text);
+      await cell.press('Enter');
+      expect((await edited).status()).toBe(200);
+    };
+    const rows = (week1: string, week2: string) =>
+      `Week,On call\nWeek 1,${week1}\nWeek 2,${week2}\n`;
 
-    // Saved back, the original holds it, and the press says so.
+    // A change waits here until Save; then SharePoint has it as its next version.
+    await type(b3, tag);
+    await expect(versions).toHaveText('Not saved yet');
+    expect(await original()).toBe(rows('Ada', 'Grace'));
     const saved = page.waitForResponse((response) => response.url().endsWith('/save-back'));
     await save.click();
     expect((await saved).status()).toBe(200);
     await expect(save).toHaveText('Saved to SharePoint');
     await expect(save).toBeDisabled();
+    expect(await original()).toBe(rows('Ada', tag));
     await reviewShot(page, { path: testInfo.outputPath('saved-back.png') });
-    expect(await (await original()).text()).toBe(`Week,On call\nWeek 1,Ada\nWeek 2,${tag}\n`);
 
-    // Someone else changes the original; a change made here is then not
-    // written over theirs unasked.
-    const theirs = `Week,On call\nWeek 1,Linus\nWeek 2,${tag}\n`;
-    const written = await request.put(ORIGINAL, {
-      headers: { authorization: 'Bearer spec', 'content-type': 'text/csv' },
-      data: theirs,
-    });
-    expect(written.ok()).toBe(true);
-    const mine = editor.getByRole('textbox', { name: 'B2', exact: true });
-    const editedAgain = page.waitForResponse(
-      (response) => response.url().endsWith('/edits') && response.request().method() === 'POST'
-    );
-    await mine.fill('Margaret');
-    await mine.press('Enter');
-    expect((await editedAgain).status()).toBe(200);
+    // Changed in SharePoint with nothing unsaved here: opening it again shows theirs.
+    await editor.getByRole('button', { name: 'Close' }).click();
+    await expect(editor).toHaveCount(0);
+    await theyWrite(rows('Linus', tag));
+    await openEditor();
+    await expect(b2).toHaveValue('Linus');
+
+    // Changed there while a change waits here: Save asks, and nothing is written.
+    await type(b2, 'Margaret');
+    await theyWrite(rows('Dennis', tag));
     const refused = page.waitForResponse((response) => response.url().endsWith('/save-back'));
     await save.click();
     expect((await refused).status()).toBe(409);
     const choice = editor.getByTestId('document-editor-conflict');
     await expect(choice).toContainText('Someone changed this file in SharePoint');
-    expect(await (await original()).text()).toBe(theirs);
+    expect(await original()).toBe(rows('Dennis', tag));
     await reviewShot(page, { path: testInfo.outputPath('changed.png') });
-
-    // Taking theirs makes it the next version here; what was typed stays in the versions before.
     await choice.getByRole('button', { name: 'Take the SharePoint version' }).click();
-    await expect(mine).toHaveValue('Linus');
+    await expect(b2).toHaveValue('Dennis');
     await expect(choice).toHaveCount(0);
     await expect(save).toHaveText('Saved to SharePoint');
 
-    // Changed there again, and this time written over: a second, deliberate press.
-    expect(
-      (
-        await request.put(ORIGINAL, {
-          headers: { authorization: 'Bearer spec', 'content-type': 'text/csv' },
-          data: 'Week,On call\n',
-        })
-      ).ok()
-    ).toBe(true);
-    const editedThird = page.waitForResponse(
-      (response) => response.url().endsWith('/edits') && response.request().method() === 'POST'
-    );
-    await mine.fill('Margaret');
-    await mine.press('Enter');
-    expect((await editedThird).status()).toBe(200);
+    // The same again, written over this time: a second, deliberate press.
+    await type(b2, 'Margaret');
+    await theyWrite('Week,On call\n');
     await save.click();
     const over = page.waitForResponse(
       (response) => response.url().endsWith('/save-back') && response.status() === 200
@@ -143,11 +144,36 @@ test('a SharePoint file is brought into a chat, changed, and saved back over the
     await choice.getByRole('button', { name: 'Overwrite it' }).click();
     await over;
     await expect(save).toHaveText('Saved to SharePoint');
-    expect(await (await original()).text()).toBe(`Week,On call\nWeek 1,Margaret\nWeek 2,${tag}\n`);
+    expect(await original()).toBe(rows('Margaret', tag));
+
+    // Closing with a change waiting saves it on the way out.
+    await type(b2, 'Barbara');
+    const onClose = page.waitForResponse((response) => response.url().endsWith('/save-back'));
+    await editor.getByRole('button', { name: 'Close' }).click();
+    expect((await onClose).status()).toBe(200);
+    await expect(editor).toHaveCount(0);
+    expect(await original()).toBe(rows('Barbara', tag));
+
+    // The versions are SharePoint's; an earlier one is brought back there, and shown here.
+    await openEditor();
+    await expect(b2).toHaveValue('Barbara');
+    await versions.click();
+    const listed = editor.getByRole('menu', { name: 'Versions in SharePoint' });
+    await expect(listed.getByRole('menuitem').first()).toContainText('Current');
+    await expect(listed.getByText('Linus Torvalds').first()).toBeVisible();
+    await reviewShot(page, { path: testInfo.outputPath('versions.png') });
+    await listed.getByRole('menuitem', { name: /Version 1\.0/ }).click();
+    await expect(b2).toHaveValue('Ada');
+    await expect(b3).toHaveValue('Grace');
+    expect(await original()).toBe(rows('Ada', 'Grace'));
   } finally {
     // The stand-in keeps the file between runs: put it back as it started.
     await request.put(ORIGINAL, {
-      headers: { authorization: 'Bearer spec', 'content-type': 'text/csv' },
+      headers: {
+        authorization: 'Bearer spec',
+        'x-stub-reset': '1',
+        'x-stub-author': 'Ada Lovelace',
+      },
       data: 'Week,On call\nWeek 1,Ada\nWeek 2,Grace\n',
     });
     await removeModel(page.request, modelId);

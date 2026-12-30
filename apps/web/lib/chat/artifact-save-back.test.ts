@@ -1,6 +1,7 @@
 import { originalChanged } from './artifact-save-back';
 
 jest.mock('@renkei/db', () => ({}));
+jest.mock('@renkei/blob-store', () => ({}));
 jest.mock('@renkei/connector-microsoft', () => ({}));
 jest.mock('./artifact-library', () => ({}));
 jest.mock('./attachments', () => ({}));

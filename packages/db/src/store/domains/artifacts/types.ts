@@ -260,6 +260,13 @@ export interface ArtifactStore {
     now: Date,
     contentTag: string | null
   ): Promise<void>;
+  /**
+   * Forgets a file's versions, leaving it as it is now and reading as
+   * version 1 again: for a file whose history is kept where it was copied
+   * from. Answers the blob keys nothing names any more, for the caller to
+   * delete.
+   */
+  dropVersions(artifactId: string): Promise<string[]>;
   listVersions(artifactId: string): Promise<ArtifactVersionRecord[]>;
   getVersion(artifactId: string, version: number): Promise<ArtifactVersionRecord | null>;
   /**
@@ -293,7 +300,11 @@ export interface ArtifactStore {
    * shared — or null when the filter does not admit it.
    */
   libraryPosition(filter: LibraryFilter, focusId: string): Promise<number | null>;
-  /** How many files a person owns and how many bytes they hold, earlier versions' bytes included. */
+  /**
+   * How many files a person owns and how many bytes they hold, earlier
+   * versions' bytes included. A file copied from SharePoint or OneDrive is
+   * left out: it lives, and is counted, there.
+   */
   ownedTotals(ownerSubject: string): Promise<{ count: number; bytes: number }>;
   /** How many of these ids are artifacts that exist. */
   countExisting(artifactIds: string[]): Promise<number>;

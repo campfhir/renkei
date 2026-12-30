@@ -11,6 +11,8 @@ import {
   canRemove,
   canRestore,
   cellText,
+  canRestoreOriginal,
+  unsavedBack,
   canSaveBack,
   chartPlaces,
   conflictText,
@@ -976,10 +978,12 @@ describe('a file copied from SharePoint', () => {
     const going = fold(copied(), { type: 'saveBackStarted' });
     expect(saveBackLabel(going)).toBe('Saving to SharePoint…');
     expect(canSaveBack(going)).toBe(false);
-    const saved = fold(going, { type: 'savedBack', version: 3 });
+    // Saved, the file is in step with the original and numbered from there again.
+    const saved = fold(going, { type: 'savedBack', version: 1 });
+    expect(saved.version).toBe(1);
     expect(saveBackLabel(saved)).toBe('Saved to SharePoint');
     expect(canSaveBack(saved)).toBe(false);
-    const changed = { ...saved, version: 4 };
+    const changed = { ...saved, version: 2 };
     expect(saveBackLabel(changed)).toBe('Save to SharePoint');
     expect(canSaveBack(changed)).toBe(true);
   });
@@ -987,7 +991,7 @@ describe('a file copied from SharePoint', () => {
   it('is not written over an original someone changed until its owner says which to keep', () => {
     const asked = fold(copied(), { type: 'saveBackStarted' }, { type: 'saveBackConflicted' });
     expect(conflictText(asked)).toBe(
-      'Someone changed this file in SharePoint since you brought it in.'
+      'Someone changed this file in SharePoint while you were editing it.'
     );
     expect(canSaveBack(asked)).toBe(false);
     expect(asked.savingBack).toBe(false);
@@ -995,7 +999,7 @@ describe('a file copied from SharePoint', () => {
     // Writing over it is a second, deliberate press.
     const over = fold(asked, { type: 'overwriteChosen' });
     expect(over.savingBack).toBe(true);
-    const done = fold(over, { type: 'savedBack', version: 3 });
+    const done = fold(over, { type: 'savedBack', version: 1 });
     expect(conflictText(done)).toBeNull();
     expect(saveBackLabel(done)).toBe('Saved to SharePoint');
 
@@ -1021,6 +1025,40 @@ describe('a file copied from SharePoint', () => {
     expect(canSaveBack(left)).toBe(true);
     // Neither choice is offered where nothing was asked.
     expect(fold(copied(), { type: 'overwriteChosen' }).savingBack).toBe(false);
+  });
+
+  it('shows the original’s versions, and brings one back only with nothing unsaved to lose', () => {
+    const inStep = fold(initEditor('deck.pptx'), {
+      type: 'loaded',
+      file: {
+        version: 1,
+        outline: three(),
+        filename: 'deck.pptx',
+        canEdit: true,
+        source: { ...source, savedVersion: 1 },
+      },
+    });
+    expect(statusLine(inStep)).toBe('Versions');
+    expect(unsavedBack(inStep)).toBe(false);
+    expect(canRestoreOriginal(inStep)).toBe(true);
+    const listed = fold(inStep, {
+      type: 'originalsLoaded',
+      versions: [
+        { id: '2.0', by: 'Ada Lovelace', at: '2026-01-02T00:00:00Z', sizeBytes: 10, current: true },
+      ],
+    });
+    expect(listed.originals).toHaveLength(1);
+
+    const edited = { ...listed, version: 2 };
+    expect(statusLine(edited)).toBe('Not saved yet');
+    expect(unsavedBack(edited)).toBe(true);
+    expect(canRestoreOriginal(edited)).toBe(false);
+    // A save moves the original on: its versions are asked for again.
+    expect(
+      fold(edited, { type: 'saveBackStarted' }, { type: 'savedBack', version: 1 }).originals
+    ).toBeNull();
+    // A file of here keeps its own numbered versions.
+    expect(statusLine(opened())).toBe('Version 3');
   });
 
   it('a refused save says why and can be pressed again', () => {

@@ -4,7 +4,7 @@
  * never throws.
  */
 
-import type { ArtifactSourceView } from './artifact-source';
+import type { ArtifactSourceView, OriginalVersionView } from './artifact-source';
 import type { McpToolResult } from '@renkei/mcp-client';
 import { getJson, reportFetchFailure, sendJsonFull } from '@/lib/fetch-json';
 import { uploadInParts } from '@/lib/uploads/send-upload';
@@ -583,6 +583,18 @@ export const chatClient = {
       `${base()}/artifacts/${artifactId}/save-back`,
       'POST',
       { overwrite }
+    ),
+  /** The versions of the original a file was brought in from, newest first. */
+  artifactOriginalVersions: (artifactId: string) =>
+    getJson<{ versions: OriginalVersionView[] }>(
+      `${base()}/artifacts/${artifactId}/original-versions`
+    ),
+  /** Brings an earlier version of the original back, there and here. */
+  restoreArtifactOriginal: (artifactId: string, id: string) =>
+    sendJsonFull<{ version?: number }>(
+      `${base()}/artifacts/${artifactId}/original-versions`,
+      'POST',
+      { id }
     ),
   /** Takes the original as it is now as the file's next version here. */
   takeArtifactOriginal: (artifactId: string) =>

@@ -56,3 +56,14 @@ export function parseArtifactSource(raw: unknown): ArtifactSource | null {
     contentTag: isString(contentTag) && contentTag ? contentTag : null,
   };
 }
+
+/** One version of the original, as the place that keeps it lists it. */
+export interface OriginalVersionView {
+  /** The place's own name for it ("3.0"), which restoring takes. */
+  id: string;
+  /** Who saved it, as the place names them; null when it does not say. */
+  by: string | null;
+  at: string;
+  sizeBytes: number;
+  current: boolean;
+}
