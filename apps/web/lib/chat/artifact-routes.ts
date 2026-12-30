@@ -58,8 +58,10 @@ import {
   listOriginalVersions,
   refreshFromOriginal,
   restoreOriginalVersion,
+  fetchCopyAgain,
   saveArtifactBack,
   sourceViewOf,
+  takeOptions,
   takeOriginal,
   type TakeOriginalOutcome,
 } from './artifact-save-back';
@@ -245,7 +247,12 @@ export async function outlineRoute(request: NextRequest, artifactId: string): Pr
   if (asked === null && (await refreshFromOriginal(session.subject, access, await takeOptions()))) {
     opened = (await resolveArtifactAccess(session.subject, artifactId)) ?? access;
   }
-  const read = await readArtifactOutline(opened, asked === null ? null : Number(asked));
+  let read = await readArtifactOutline(opened, asked === null ? null : Number(asked));
+  // The copy of a file in an archived chat is gone: it is fetched again.
+  if (!read.ok && read.err.type === 'STORE' && asked === null) {
+    const again = await fetchCopyAgain(session.subject, artifactId);
+    if (again) read = await readArtifactOutline(again, null);
+  }
   if (!read.ok) {
     return jsonError(
       EDIT_ERROR_STATUS[read.err.type],
@@ -402,17 +409,6 @@ export async function takeOriginalRoute(
   if (access.role !== 'owner') return actError('FORBIDDEN');
   const taken = await takeOriginal(session.subject, access, await takeOptions());
   return takenResponse(session, access, taken);
-}
-
-/** What taking the original needs of the organization's settings. */
-async function takeOptions() {
-  const settingsResult = await getOrgSettings();
-  const settings = settingsResult.ok ? settingsResult.val : null;
-  return {
-    now: new Date(),
-    maxBytes: settings?.maxAttachmentBytes ?? 20_971_520,
-    redactor: settings ? createOutboundRedactor(settings) : null,
-  };
 }
 
 /** GET: the original's versions, newest first, to the file's owner. */

@@ -22,6 +22,7 @@ import { chatRequestContext, jsonError, readBytesError } from '@/lib/chat/route-
 import { openAttachmentStream } from '@/lib/chat/attachments';
 import { parseRange, rangeStillApplies } from '@/lib/http-range';
 import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
+import { fetchCopyAgain } from '@/lib/chat/artifact-save-back';
 import { deleteArtifact, detachFromSpace } from '@/lib/chat/artifact-library';
 import { currentVersionOf, earlierVersion } from '@/lib/chat/artifact-versions';
 
@@ -81,7 +82,16 @@ export async function GET(
     });
   }
   const range = asked === 'whole' ? undefined : asked;
-  const file = await openAttachmentStream(row, access.cipher, range);
+  let file = await openAttachmentStream(row, access.cipher, range);
+  // The copy of a SharePoint or OneDrive file in an archived chat is gone:
+  // it is fetched again, and this request answered from it whole.
+  if (!file.ok && file.err.type === 'NOT_FOUND' && askedVersion === null && !range) {
+    const again = await fetchCopyAgain(session.subject, attachmentId);
+    if (again) {
+      row = again.row;
+      file = await openAttachmentStream(row, again.cipher);
+    }
+  }
   if (!file.ok) return readBytesError(file.err.type);
   return new Response(responseBodyOf(file.val.body), {
     status: range ? 206 : 200,

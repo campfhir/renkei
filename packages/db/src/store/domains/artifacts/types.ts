@@ -390,6 +390,13 @@ export interface ArtifactStore {
    * owner owns it. An empty list reads none.
    */
   listKeptInChats(chatIds: readonly string[]): Promise<ArtifactKeptRecord[]>;
+  /**
+   * The files of these chats that are only a copy of one kept in
+   * SharePoint or OneDrive, and whose bytes can go: in step with the
+   * original (no version of its own waiting to be saved back), the chat
+   * owner's own, held by no space and shared with nobody. By id; an empty list reads none.
+   */
+  listCopiesInChats(chatIds: readonly string[]): Promise<ArtifactBlobRecord[]>;
   /** Clears `chat_id` on these rows, leaving everything else; returns how many. */
   detachFromChats(artifactIds: readonly string[]): Promise<number>;
 }

@@ -764,6 +764,44 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         .execute();
       return rows.map((row) => ({ id: row.id, chatId: row.chat_id, blobKey: row.blob_key }));
     },
+    async listCopiesInChats(chatIds) {
+      if (chatIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('artifacts as a')
+        .innerJoin('artifact_sources as s', 's.artifact_id', 'a.id')
+        .innerJoin('chats as c', 'c.id', 'a.chat_id')
+        .select(['a.id', 'a.chat_id', 'a.blob_key'])
+        .where('a.chat_id', 'in', [...chatIds])
+        .whereRef('a.owner_subject', '=', 'c.owner_subject')
+        .where((eb) =>
+          eb.not(
+            eb.or([
+              eb.exists(
+                eb
+                  .selectFrom('artifact_versions as v')
+                  .select('v.id')
+                  .whereRef('v.artifact_id', '=', 'a.id')
+              ),
+              eb.exists(
+                eb
+                  .selectFrom('artifact_references as r')
+                  .select('r.id')
+                  .whereRef('r.artifact_id', '=', 'a.id')
+              ),
+              eb.exists(
+                eb
+                  .selectFrom('resource_access_grants as g')
+                  .select('g.id')
+                  .where('g.resource_kind', '=', 'artifact')
+                  .whereRef('g.resource_id', '=', 'a.id')
+              ),
+            ])
+          )
+        )
+        .orderBy('a.id')
+        .execute();
+      return rows.map((row) => ({ id: row.id, chatId: row.chat_id, blobKey: row.blob_key }));
+    },
     async listKeptInChats(chatIds) {
       if (chatIds.length === 0) return [];
       const rows = await db()

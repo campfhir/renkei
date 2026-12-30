@@ -16,6 +16,8 @@
  *   as `changed`, and the owner chooses — write over it all the same
  *   (`overwrite`), or take the original as it is now (`takeOriginal`),
  *   giving up what was not saved.
+ * - The copy of a file in an archived chat is dropped, and fetched again
+ *   by whichever reader next finds it gone (`fetchCopyAgain`).
  * - The versions listed, and restored, are the original's
  *   (`listOriginalVersions`, `restoreOriginalVersion`).
  */
@@ -25,7 +27,9 @@ import { resolveTenantBlobStore } from '@renkei/blob-store';
 import { getDataStore, type ArtifactSourceRecord } from '@renkei/db';
 import { graphDownload } from '@renkei/connector-microsoft';
 import type { OutboundRedactor } from './outbound-redaction';
-import type { ArtifactAccess } from './artifact-access';
+import { getOrgSettings } from '@renkei/settings';
+import { resolveArtifactAccess, type ArtifactAccess } from './artifact-access';
+import { createOutboundRedactor } from './outbound-redaction';
 import { replaceArtifactBytes } from './artifact-library';
 import {
   SOURCE_NAME,
@@ -270,4 +274,32 @@ export async function restoreOriginalVersion(
   );
   if (!restored.ok) return { ok: false, reason: 'refused', detail: restored.error };
   return takeOriginal(subject, access, options);
+}
+
+/** What taking the original needs of the organization's settings. */
+export async function takeOptions() {
+  const settingsResult = await getOrgSettings();
+  const settings = settingsResult.ok ? settingsResult.val : null;
+  return {
+    now: new Date(),
+    maxBytes: settings?.maxAttachmentBytes ?? 20_971_520,
+    redactor: settings ? createOutboundRedactor(settings) : null,
+  };
+}
+
+/**
+ * For a reader that found the copy's bytes gone (an archived chat's are
+ * dropped, lib/chat/store.ts): fetches the original again, as its owner.
+ * The access to read with afterwards, the row's bytes being new ones; null
+ * when the file has no original, the reader is not its owner, or it could
+ * not be fetched — the reader then says the file is not available.
+ */
+export async function fetchCopyAgain(
+  subject: string,
+  artifactId: string
+): Promise<ArtifactAccess | null> {
+  const access = await resolveArtifactAccess(subject, artifactId);
+  if (!access || access.role !== 'owner') return null;
+  const taken = await takeOriginal(subject, access, await takeOptions());
+  return taken.ok ? resolveArtifactAccess(subject, artifactId) : null;
 }

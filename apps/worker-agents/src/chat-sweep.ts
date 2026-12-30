@@ -96,7 +96,7 @@ export function createChatRetentionSweep(store: () => Promise<BlobStore | null> 
     const settings = await getOrgSettings();
     // Archiving runs ahead of pruning: a chat a person has set to archive
     // is archived before retention can delete it.
-    await archiveIdleChats(settings.ok ? settings.val.chatRetentionDays : 0);
+    await archiveIdleChats(settings.ok ? settings.val.chatRetentionDays : 0, store);
     if (settings.ok && settings.val.chatRetentionDays > 0) {
       const days = settings.val.chatRetentionDays;
       const chatIds = await getDataStore().chats.listIdsUpdatedBefore(
@@ -162,7 +162,10 @@ async function deleteTemporaryChats(store: () => Promise<BlobStore | null>): Pro
  * `updated_at` — so the two never disagree about what "idle" means. A chat
  * with a reply running is left alone.
  */
-async function archiveIdleChats(orgRetentionDays: number): Promise<void> {
+async function archiveIdleChats(
+  orgRetentionDays: number,
+  store: () => Promise<BlobStore | null>
+): Promise<void> {
   const rows = await getDataStore().userPreferences.listByKey(CHAT_ARCHIVE_KEY);
   for (const row of rows) {
     const days = effectiveArchiveDays(parseChatArchivePrefs(row.value), orgRetentionDays);
@@ -172,6 +175,7 @@ async function archiveIdleChats(orgRetentionDays: number): Promise<void> {
       new Date(Date.now() - days * DAY_MS)
     );
     if (archived.length === 0) continue;
+    await expungeCopies(archived, await store());
     logger.info(
       '{count} chat(s) of {actor} idle past their {days}-day archive window were archived',
       {
@@ -181,6 +185,19 @@ async function archiveIdleChats(orgRetentionDays: number): Promise<void> {
         days,
       }
     );
+  }
+}
+
+/**
+ * An archived chat's copies of SharePoint and OneDrive files go: the
+ * files live there, and the web app fetches a copy again if the chat is
+ * ever looked at. The rows stay, so the files are still listed; the web
+ * app does the same for a chat a person archives (lib/chat/store.ts).
+ */
+async function expungeCopies(chatIds: string[], store: BlobStore | null): Promise<void> {
+  if (!store) return;
+  for (const copy of await getDataStore().artifacts.listCopiesInChats(chatIds)) {
+    await store.deleteObject(copy.blobKey);
   }
 }
 

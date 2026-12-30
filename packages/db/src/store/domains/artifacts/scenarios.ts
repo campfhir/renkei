@@ -1015,6 +1015,43 @@ export const artifactScenarios: Scenario<DataStore>[] = [
     run: async (store) => store.artifacts.listBlobsInChats([CHAT.annA]),
   },
   {
+    method: 'artifacts.listCopiesInChats',
+    name: 'copies of a SharePoint file in the listed chats, less one with a change waiting and those a space or a person holds',
+    fixture: {
+      ...writeFixture,
+      // Every file is a copy; one has a version of its own not yet saved back.
+      artifact_sources: writeFixture.artifacts.map((row) => ({
+        artifact_id: row.id,
+        connector: 'sharepoint',
+        drive_id: 'drive-1',
+        item_id: `item-${row.id}`,
+        web_url: 'https://contoso.sharepoint.com/sites/ops/file.xlsx',
+        created_at: at(2),
+      })),
+      artifact_versions: [
+        {
+          id: uid(1501),
+          artifact_id: W.ocrB,
+          version: 1,
+          blob_key: 'blob/ocr-b-was',
+          filename: 'b.pdf',
+          content_type: 'application/pdf',
+          size_bytes: '10',
+          author_subject: ANN,
+          author_kind: 'person',
+          summary: 'Original',
+          created_at: at(9),
+        },
+      ],
+    },
+    run: async (store) => [
+      ids(await store.artifacts.listCopiesInChats([CHAT.annA])),
+      ids(await store.artifacts.listKeptInChats([CHAT.annA])),
+      ids(await store.artifacts.listCopiesInChats([CHAT.bobShared, CHAT.catPrivate])),
+      await store.artifacts.listCopiesInChats([]),
+    ],
+  },
+  {
     method: 'artifacts.listKeptInChats',
     name: 'referenced, shared or foreign-owned rows of the listed chats only, by id',
     fixture: writeFixture,

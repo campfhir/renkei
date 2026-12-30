@@ -164,12 +164,29 @@ export async function updateChat(
 ): Promise<boolean> {
   if (!isUuid(chatId)) return false;
   const { toolConfig, ...rest } = patch;
-  return getDataStore().chats.update(ownerSubject, chatId, {
+  const updated = await getDataStore().chats.update(ownerSubject, chatId, {
     ...rest,
     ...(toolConfig !== undefined
       ? { toolConfig: toolConfig ? toolConfigJson(toolConfig) : null }
       : {}),
   });
+  if (updated && patch.archived === true) await expungeCopies([chatId]);
+  return updated;
+}
+
+/**
+ * An archived chat's copies of SharePoint and OneDrive files go: the
+ * files live there, and the copy is fetched again if the chat is ever
+ * looked at (artifact-save-back.ts). The rows stay, so the files are
+ * still listed. The agents worker does the same for the chats it
+ * archives as idle (chat-sweep.ts).
+ */
+async function expungeCopies(chatIds: string[]): Promise<void> {
+  const copies = await getDataStore().artifacts.listCopiesInChats(chatIds);
+  if (copies.length === 0) return;
+  const blobStore = await resolveTenantBlobStore();
+  if (!blobStore.ok) return;
+  for (const copy of copies) await blobStore.val.deleteObject(copy.blobKey);
 }
 
 /** Moving is only a space_id change; the chat keeps everything else. */

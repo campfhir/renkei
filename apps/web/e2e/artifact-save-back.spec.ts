@@ -166,6 +166,31 @@ test('a SharePoint file is brought into a chat, changed, and saved back over the
     await expect(b2).toHaveValue('Ada');
     await expect(b3).toHaveValue('Grace');
     expect(await original()).toBe(rows('Ada', 'Grace'));
+    await editor.getByRole('button', { name: 'Close' }).click();
+    await expect(editor).toHaveCount(0);
+
+    // Archived, the chat's copy is dropped. Looked at again, it is fetched
+    // from SharePoint: the picture is of the file as it is there now, which
+    // the copy that was kept never held.
+    const archived = await page.request.patch(`/api/chat/chats/${chatId}`, {
+      data: { archived: true },
+    });
+    expect(archived.ok(), await archived.text()).toBe(true);
+    await theyWrite(rows('Ada', `after-${tag}`));
+    await page.goto(`/chat/${chatId}`);
+    const picture = page
+      .getByTestId('artifact-inline')
+      .filter({ hasText: 'Rota.csv' })
+      .filter({ visible: true });
+    await expect(picture.getByText(`after-${tag}`)).toBeVisible();
+
+    // A copy that cannot be fetched again says so in the picture's place.
+    await page.route('**/api/chat/attachments/*/preview*', (route) =>
+      route.fulfill({ status: 404, json: { error: 'The file is unavailable.', code: 'store' } })
+    );
+    await page.reload();
+    await expect(picture.getByTestId('artifact-inline-gone')).toHaveText('File not available');
+    await reviewShot(page, { path: testInfo.outputPath('gone.png') });
   } finally {
     // The stand-in keeps the file between runs: put it back as it started.
     await request.put(ORIGINAL, {

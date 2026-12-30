@@ -92,11 +92,18 @@ function iconFor(kind: PreviewKind | null): string {
   return ICONS.fileText;
 }
 
+/** The file's bytes are not there to be had (a copy that was dropped and could not be fetched again). */
+class FileGone extends Error {}
+
 async function fetchOk(url: string): Promise<Response> {
   const response = await fetch(url, { credentials: 'same-origin' });
+  if (response.status === 404) throw new FileGone('HTTP 404');
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response;
 }
+
+/** How a preview that could not be drawn reads: the file is gone, or only its picture failed. */
+const failureOf = (error: unknown): Load => (error instanceof FileGone ? 'gone' : 'failed');
 
 /** The nearest ancestor that scrolls — the thread — or null for the page itself. */
 function scrollParent(element: Element): Element | null {
@@ -184,7 +191,7 @@ export function Scaled({
   );
 }
 
-type Load = 'loading' | 'done' | 'failed';
+type Load = 'loading' | 'done' | 'failed' | 'gone';
 
 function Blank({ width, height, state }: { width: number; height: number; state: Load }) {
   return (
@@ -193,16 +200,46 @@ function Blank({ width, height, state }: { width: number; height: number; state:
         state === 'loading' ? 'motion-safe:animate-pulse' : ''
       }`}
       style={{ width, height }}
-      data-testid={state === 'failed' ? 'artifact-inline-error' : undefined}
+      data-testid={
+        state === 'failed'
+          ? 'artifact-inline-error'
+          : state === 'gone'
+            ? 'artifact-inline-gone'
+            : undefined
+      }
     >
-      {state === 'failed' ? (
+      {state === 'failed' || state === 'gone' ? (
         <span className="px-8 text-center text-2xl text-gray-500">
-          No preview — download to open it.
+          {state === 'gone' ? 'File not available' : 'No preview — download to open it.'}
         </span>
       ) : (
         <Icon path={ICONS.file} className="h-24 w-24" />
       )}
     </div>
+  );
+}
+
+/** A picture as itself; one whose bytes will not load says so in a small box. */
+function Picture({ url, alt }: { url: string; alt: string }) {
+  const [gone, setGone] = useState(false);
+  if (gone) {
+    return (
+      <div
+        className="flex h-24 w-64 items-center justify-center text-sm text-gray-500"
+        data-testid="artifact-inline-gone"
+      >
+        File not available
+      </div>
+    );
+  }
+  return (
+    <img
+      src={url}
+      alt={alt}
+      onError={() => setGone(true)}
+      className="block h-auto max-h-96 max-w-full"
+      data-testid="artifact-inline-image"
+    />
   );
 }
 
@@ -243,7 +280,7 @@ function PdfFirstPage({ url }: { url: string }) {
           kind: 'pdf',
           path: url.split('?')[0],
         });
-        setState('failed');
+        setState(failureOf(error));
       }
     })();
     return () => {
@@ -298,7 +335,7 @@ function useFrame(
           kind: 'document',
           path: url.split('?')[0],
         });
-        setState('failed');
+        setState(failureOf(error));
       }
     })();
     return () => {
@@ -435,7 +472,7 @@ function SheetCorner({ url }: { url: string }) {
           kind: 'sheet',
           path: url.split('?')[0],
         });
-        setState('failed');
+        setState(failureOf(error));
       });
     return () => {
       cancelled = true;
@@ -530,7 +567,7 @@ function TextPage({
           kind: 'text',
           path: url.split('?')[0],
         });
-        setState('failed');
+        setState(failureOf(error));
       });
     return () => {
       cancelled = true;
@@ -571,14 +608,7 @@ export default function ArtifactInline({
   if (kind !== null && near) {
     switch (kind) {
       case 'image':
-        picture = (
-          <img
-            src={url}
-            alt={artifact.filename}
-            className="block h-auto max-h-96 max-w-full"
-            data-testid="artifact-inline-image"
-          />
-        );
+        picture = <Picture url={url} alt={artifact.filename} />;
         break;
       case 'pdf':
         picture = <PdfFirstPage url={url} />;
