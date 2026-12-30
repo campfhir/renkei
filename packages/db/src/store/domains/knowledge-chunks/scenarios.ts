@@ -30,10 +30,10 @@ function chunk(
 const fixture = {
   knowledge_chunks: [
     chunk(1, 'jira', 'ENG-1', [1, 0, 0], {
-      metadata: { kind: 'issue', status: 'open', version: 12 },
+      metadata: { kind: 'issue', status: 'open', version: 12, projectKey: 'ENG' },
     }),
     chunk(2, 'jira', 'ENG-2', [0.9, 0.3, 0], {
-      metadata: { kind: 'issue', status: 'done', version: 3 },
+      metadata: { kind: 'issue', status: 'done', version: 3, projectKey: 'OPS' },
     }),
     chunk(3, 'microsoft', 'scott@example.com/msg/1', [0, 1, 0], {
       metadata: { kind: 'msg', to: ['evan@example.com', 'ann@example.com'] },
@@ -60,11 +60,11 @@ const none: ChunkFilters = {
   memberScopes: [],
 };
 
-/** Jira kept to its open issues' "source", Confluence to none: Microsoft is left whole. */
+/** Jira kept to the ENG project, Confluence to none: Microsoft is left whole. */
 const members: Pick<ChunkFilters, 'memberScopes'> = {
   memberScopes: [
-    { provider: 'jira', key: 'status', values: ['open', 'nowhere'] },
-    { provider: 'confluence', key: 'space', values: [] },
+    { provider: 'jira', values: ['ENG', 'nowhere'] },
+    { provider: 'confluence', values: [] },
   ],
 };
 

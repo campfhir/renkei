@@ -1321,6 +1321,7 @@ export interface KnowledgeChunks {
   metadata: Generated<Json>;
   provider: string;
   ref_id: string;
+  scope_key: Generated<string | null>;
   search_text: string | null;
   source_at: Timestamp | null;
 }

@@ -4351,7 +4351,7 @@ exports[`scenarios: c-other contentWatches.listForSubject: own watches by scope 
 ]
 `;
 
-exports[`scenarios: c-other contentWatches.objectCounts: distinct objects per scope and pending jobs per scope, one provider 1`] = `
+exports[`scenarios: c-other contentWatches.objectCounts: distinct objects and pending jobs of the named sources, one provider; the queued scope by its path 1`] = `
 [
   {
     "indexed": [
@@ -4363,9 +4363,19 @@ exports[`scenarios: c-other contentWatches.objectCounts: distinct objects per sc
         "objects": 1,
         "scope": "OPS",
       },
+    ],
+    "queued": [
+      {
+        "objects": 2,
+        "scope": "OPS",
+      },
+    ],
+  },
+  {
+    "indexed": [
       {
         "objects": 1,
-        "scope": null,
+        "scope": "OPS",
       },
     ],
     "queued": [
@@ -4373,20 +4383,25 @@ exports[`scenarios: c-other contentWatches.objectCounts: distinct objects per sc
         "objects": 2,
         "scope": "OPS",
       },
+    ],
+  },
+  {
+    "indexed": [
       {
         "objects": 1,
-        "scope": null,
+        "scope": "drive-1",
+      },
+    ],
+    "queued": [
+      {
+        "objects": 1,
+        "scope": "drive-1",
       },
     ],
   },
   {
     "indexed": [],
-    "queued": [
-      {
-        "objects": 1,
-        "scope": null,
-      },
-    ],
+    "queued": [],
   },
 ]
 `;

@@ -12,6 +12,7 @@
 import { getDataStore, type MemberScope } from '@renkei/db';
 import { deleteChunksByMetadata } from '@renkei/knowledge';
 import { embeddingJobsQueue } from '@renkei/queue';
+import { QUEUED_SCOPE_PATH } from '@/lib/knowledge-queued-scope';
 import type { WatchProvider, WatchScopeType } from '@/lib/mcp-tools/content-watches';
 
 const PROVIDERS: readonly WatchProvider[] = ['jira', 'confluence', 'sharepoint'];
@@ -31,19 +32,11 @@ export const SCOPE_METADATA_KEY: Record<WatchProvider, string> = {
   sharepoint: 'scopeKey',
 };
 
-/**
- * The work still queued for a source, per provider. Jira and Confluence
- * enqueue `ingest.object` messages carrying the extracted content, with
- * the scope under `metadata`. SharePoint enqueues `ingest.document`, an
- * identifier (the bytes are downloaded later), with its scope key at the
- * top level of the payload. Matching SharePoint on ['metadata','scopeKey']
- * finds nothing, reports zero discarded, and lets the backlog write back
- * everything that was just cleared.
- */
-const QUEUED_WORK: Record<WatchProvider, { type: string; scopePath: string[] }> = {
-  jira: { type: 'ingest.object', scopePath: ['metadata', 'projectKey'] },
-  confluence: { type: 'ingest.object', scopePath: ['metadata', 'spaceId'] },
-  sharepoint: { type: 'ingest.document', scopePath: ['scopeKey'] },
+/** The kind of job each provider's poller queues for a source's items. */
+const QUEUED_TYPE: Record<WatchProvider, string> = {
+  jira: 'ingest.object',
+  confluence: 'ingest.object',
+  sharepoint: 'ingest.document',
 };
 
 export function isWatchProvider(value: unknown): value is WatchProvider {
@@ -56,7 +49,6 @@ export function memberScopesOf(
 ): MemberScope[] {
   return PROVIDERS.map((provider) => ({
     provider,
-    key: SCOPE_METADATA_KEY[provider],
     values: watches.filter((watch) => watch.provider === provider).map((watch) => watch.scopeKey),
   }));
 }
@@ -91,10 +83,9 @@ export async function purgeSource(provider: WatchProvider, scopeKey: string): Pr
       error: purged.err.message ?? purged.err.type,
     };
   }
-  const queued = QUEUED_WORK[provider];
-  const discarded = await embeddingJobsQueue().purger.discardPending(queued.type, [
+  const discarded = await embeddingJobsQueue().purger.discardPending(QUEUED_TYPE[provider], [
     { path: ['provider'], value: provider },
-    { path: queued.scopePath, value: scopeKey },
+    { path: [...QUEUED_SCOPE_PATH[provider]], value: scopeKey },
   ]);
   if (!discarded.ok) {
     return {

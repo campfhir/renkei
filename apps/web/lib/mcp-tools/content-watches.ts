@@ -19,6 +19,7 @@
  * already has a client; this layer only owns the row.
  */
 
+import { QUEUED_SCOPE_PATH } from '@/lib/knowledge-queued-scope';
 import { getDataStore } from '@renkei/db';
 
 /**
@@ -62,19 +63,6 @@ export interface WatchRecord {
   syncStatus: string;
   lastError: string | null;
 }
-
-/**
- * The metadata key each provider records its scope under: the one whose
- * value is the watch's scope key. A Jira issue carries `project` too, but
- * that is the project's NAME for reading; counting by it matched no watch
- * whose project is named anything but its key, so every such project read
- * "0 / 0 indexed" however much of it was searchable.
- */
-const SCOPE_METADATA_KEY: Record<string, string> = {
-  jira: 'projectKey',
-  confluence: 'spaceId',
-  sharepoint: 'scopeKey',
-};
 
 type WatchResult<T> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -142,11 +130,17 @@ export async function listWatches(
     const store = getDataStore().contentWatches;
     const rows = await store.list(owner.subject, provider);
 
-    // Two grouped reads for the whole list rather than two per watch.
+    // Two grouped reads for the whole list rather than two per watch,
+    // and of this person's sources only: counting every source the
+    // organization has to show one person theirs is what made the list's
+    // figures arrive long after the list.
     // Counted by OBJECT, not by chunk row: one issue becomes several
     // chunks, and "1,004 indexed" meaning chunks would not line up with
     // the page count an admin recognises.
-    const counts = await store.objectCounts(provider, SCOPE_METADATA_KEY[provider] ?? 'project');
+    const counts = await store.objectCounts(provider, {
+      scopeKeys: rows.map((row) => row.scopeKey),
+      queuedScopePath: QUEUED_SCOPE_PATH[provider],
+    });
     const indexedByScope = new Map(counts.indexed.map((row) => [row.scope, row.objects]));
     const queuedByScope = new Map(counts.queued.map((row) => [row.scope, row.objects]));
 

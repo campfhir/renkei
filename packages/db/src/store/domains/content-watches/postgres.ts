@@ -155,29 +155,33 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
         .execute();
       return rows.map(contentWatchFromRow);
     },
-    async objectCounts(provider, metadataKey) {
-      // GROUP BY the output ALIAS, never a repeat of the expression: each
-      // `${metadataKey}` becomes its own bound parameter, so Postgres sees
-      // `->> $2` against `->> $3`, calls them different expressions, and
-      // rejects the query. Naming it once removes the possibility.
+    async objectCounts(provider, { scopeKeys, queuedScopePath }) {
+      if (scopeKeys.length === 0) return { indexed: [], queued: [] };
+      const keys = [...scopeKeys];
+      // Kept to the sources asked about, and answered from the index
+      // alone (idx_knowledge_chunks_scope holds ref_id): the list of one
+      // person's sources never reads the rest of the organization's.
       const indexed = await db()
         .selectFrom('knowledge_chunks')
         .select([
-          sql<string | null>`metadata ->> ${metadataKey}`.as('scope'),
+          'scope_key as scope',
           sql<string>`count(DISTINCT split_part(ref_id, '#', 1))`.as('objects'),
         ])
         .where('provider', '=', provider)
-        .groupBy(sql`scope`)
-        .orderBy(sql`scope`)
+        .where('scope_key', 'in', keys)
+        .groupBy('scope_key')
+        .orderBy('scope_key')
         .execute();
+      // GROUP BY the output ALIAS, never a repeat of the expression: the
+      // path becomes its own bound parameter each time it is written, so
+      // Postgres would see two different expressions and reject the query.
+      const path = sql`${`{${queuedScopePath.join(',')}}`}::text[]`;
       const queued = await db()
         .selectFrom('embedding_jobs')
-        .select([
-          sql<string | null>`payload -> 'metadata' ->> ${metadataKey}`.as('scope'),
-          sql<string>`count(*)`.as('objects'),
-        ])
+        .select([sql<string>`payload #>> ${path}`.as('scope'), sql<string>`count(*)`.as('objects')])
         .where('status', '=', 'pending')
         .where(sql<boolean>`payload ->> 'provider' = ${provider}`)
+        .where(sql<boolean>`payload #>> ${path} IN (${sql.join(keys.map((key) => sql`${key}`))})`)
         .groupBy(sql`scope`)
         .orderBy(sql`scope`)
         .execute();

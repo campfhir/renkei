@@ -21,9 +21,9 @@ describe('memberScopesOf', () => {
         { provider: 'sharepoint', scopeKey: 'drive-1' },
       ])
     ).toEqual([
-      { provider: 'jira', key: 'projectKey', values: ['ENG', 'OPS'] },
-      { provider: 'confluence', key: 'spaceId', values: [] },
-      { provider: 'sharepoint', key: 'scopeKey', values: ['drive-1'] },
+      { provider: 'jira', values: ['ENG', 'OPS'] },
+      { provider: 'confluence', values: [] },
+      { provider: 'sharepoint', values: ['drive-1'] },
     ]);
   });
 

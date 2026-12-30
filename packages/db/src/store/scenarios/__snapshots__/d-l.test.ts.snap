@@ -2647,6 +2647,7 @@ exports[`scenarios: d-l knowledgeChunks.listRecent: newest dated rows, per sourc
       "lexicalHit": null,
       "metadata": {
         "kind": "issue",
+        "projectKey": "OPS",
         "status": "done",
         "version": 3,
       },
@@ -2668,6 +2669,7 @@ exports[`scenarios: d-l knowledgeChunks.listRecent: newest dated rows, per sourc
       "lexicalHit": null,
       "metadata": {
         "kind": "issue",
+        "projectKey": "ENG",
         "status": "open",
         "version": 12,
       },
@@ -2828,6 +2830,7 @@ exports[`scenarios: d-l knowledgeChunks.objectMetadata: bare refs and their chun
     {
       "metadata": {
         "kind": "issue",
+        "projectKey": "ENG",
         "status": "open",
         "version": 12,
       },
@@ -2836,6 +2839,7 @@ exports[`scenarios: d-l knowledgeChunks.objectMetadata: bare refs and their chun
     {
       "metadata": {
         "kind": "issue",
+        "projectKey": "OPS",
         "status": "done",
         "version": 3,
       },
@@ -2917,6 +2921,7 @@ exports[`scenarios: d-l knowledgeChunks.searchHybrid: semantic arm ranked by cos
       "lexicalHit": false,
       "metadata": {
         "kind": "issue",
+        "projectKey": "ENG",
         "status": "open",
         "version": 12,
       },
@@ -2935,6 +2940,7 @@ exports[`scenarios: d-l knowledgeChunks.searchHybrid: semantic arm ranked by cos
       "lexicalHit": false,
       "metadata": {
         "kind": "issue",
+        "projectKey": "OPS",
         "status": "done",
         "version": 3,
       },

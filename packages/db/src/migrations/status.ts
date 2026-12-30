@@ -290,6 +290,7 @@ export const EXPECTED_MIGRATIONS = [
   '264-artifact-versions',
   '265-artifact-comments',
   '266-artifact-sources',
+  '267-knowledge-scope-key',
 ];
 
 export interface MigrationStatus {
