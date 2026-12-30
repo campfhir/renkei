@@ -633,7 +633,12 @@ ARG PNPM_VERSION
 WORKDIR /app
 
 ARG DISTRO_REFRESH
-RUN apt-get update && \
+# The first line does nothing but change this layer's text, which rebuilds
+# it within the day: raise the date when a distribution fix lands after the
+# day's layer was cached and the scan cannot wait for the next UTC day.
+# 2026-12-30: linux-libc-dev 6.1.196-1 (fifty HIGH kernel advisories).
+RUN : "forced refresh 2026-12-30" && \
+    apt-get update && \
     apt-get upgrade -y --no-install-recommends && \
     apt-get install -y --no-install-recommends \
       dumb-init ca-certificates libnss3-tools util-linux \

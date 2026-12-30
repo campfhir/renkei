@@ -15,15 +15,13 @@ import { SpeechQueue } from './speech-queue';
 
 export const DEFAULT_VOICE_KEY = '';
 
-export function useVoicePreview(
-  options: {
-    rate: number;
-    /** This device's chosen speaker; null for the default. */
-    outputDevice?: string | null;
-    /** Called as a sample starts — to stop a reply being read, say. */
-    onBeforePlay?: () => void;
-  }
-): {
+export function useVoicePreview(options: {
+  rate: number;
+  /** This device's chosen speaker; null for the default. */
+  outputDevice?: string | null;
+  /** Called as a sample starts — to stop a reply being read, say. */
+  onBeforePlay?: () => void;
+}): {
   previewing: string | null;
   error: string | null;
   preview: (voice: string | null, locale: string) => void;

@@ -23,9 +23,7 @@ export const ROLE_USER = 'renkei-user';
  * null otherwise — callers fail closed on null (401 for routes, redirect for
  * pages).
  */
-export async function checkAccess(
-  allowedRoles: readonly string[]
-): Promise<Session | null> {
+export async function checkAccess(allowedRoles: readonly string[]): Promise<Session | null> {
   const session = await getSessionFromCookies();
   if (!session) return null;
   return allowedRoles.some((role) => session.roles.includes(role)) ? session : null;

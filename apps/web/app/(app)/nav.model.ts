@@ -6,9 +6,9 @@
  *
  * The column is the handful of places a person works, in one list with no
  * headings: Home, New chat, Agents, Library, Projects, Spaces and Code. What a person
- * sets up or looks back on is behind the avatar. Knowledge, Artifacts and
- * Files are one place, the Library, and each keeps its own address under
- * it (components/library-tabs.tsx moves between them).
+ * sets up or looks back on is behind the avatar. The Library is one page,
+ * its search; Artifacts and Files keep pages of their own, linked from it
+ * and lit under its row.
  */
 
 import type { CoachAnchor } from '@/lib/coach-marks/anchors';
@@ -49,7 +49,7 @@ export interface NavPlace {
   creates?: boolean;
   /** Paths under `href` that belong to another place, not this one. */
   except?: readonly string[];
-  /** Paths elsewhere that are this place too: the Library's three pages. */
+  /** Paths elsewhere that are this place too: the pages the Library links to. */
   also?: readonly string[];
   /** A count at the row's right edge. */
   badge?: { count: number; label: string };
@@ -82,9 +82,12 @@ export const NEW_CHAT: NavPlace = {
   creates: true,
 };
 
-/** The Library's three pages, in the order its tabs show them. */
-export const LIBRARY_PAGES: readonly NavPlace[] = [
-  { href: '/knowledge', label: 'Knowledge', icon: 'book' },
+/**
+ * The two pages the Library links to and does not hold: managing one's
+ * own files, and the organization's network shares. The menu's Library
+ * row is lit on them too.
+ */
+export const LIBRARY_LINKS: readonly NavPlace[] = [
   { href: '/chat/artifacts', label: 'Artifacts', icon: 'layers' },
   { href: '/files', label: 'Files', icon: 'folder' },
 ];
@@ -119,7 +122,8 @@ export function columnPlaces(facts: Pick<NavFacts, 'hasCodeHost'>): NavPlace[] {
       href: '/library',
       label: 'Library',
       icon: 'book',
-      also: LIBRARY_PAGES.map((page) => page.href),
+      // Knowledge's old addresses lead here, and are lit until they have.
+      also: ['/knowledge', ...LIBRARY_LINKS.map((page) => page.href)],
     },
     { href: '/projects', label: 'Projects', icon: 'flag' },
     { href: '/spaces', label: 'Spaces', icon: 'planet' },
@@ -177,11 +181,11 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
 
 /**
  * Every place the top bar's search finds by name: the column,
- * the Library's three pages under the names people know them by, and the
+ * the two pages the Library links to under the names people know them by, and the
  * account menu. Each address once, the column's wording first.
  */
 export function searchPlaces(facts: NavFacts): NavPlace[] {
-  const all = [...columnPlaces(facts), ...LIBRARY_PAGES, ...accountPlaces(facts).flat()];
+  const all = [...columnPlaces(facts), ...LIBRARY_LINKS, ...accountPlaces(facts).flat()];
   const seen = new Set<string>();
   return all.filter((place) => {
     if (seen.has(place.href)) return false;

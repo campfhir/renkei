@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-30',
     entries: [
       {
+        kind: 'changed',
+        title: 'One Library, with one search over your files and your tools',
+        detail:
+          'Library is one page now: one search box, and tabs for All, Files, Mail, Events, Tickets, Pages and more. Under the results Renkei already holds, the same words are asked of Microsoft 365, Outlook mail and calendar, Jira and Confluence as you, marked Live, and a tool that is slow or fails is named. Your OneDrive can be added as a source of its own, and your uploads and the files chats made, with those shared with you, are found by name and summary. Sources opens from a link on the page; the old Knowledge addresses lead here.',
+      },
+      {
         kind: 'added',
         title: 'Rows, columns, selection, copy and paste in the sheet editor',
         detail:

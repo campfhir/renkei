@@ -19,9 +19,7 @@ export interface VoiceAvailability {
   prefs: VoicePrefs;
 }
 
-export async function loadVoiceAvailability(
-  subject: string
-): Promise<VoiceAvailability | null> {
+export async function loadVoiceAvailability(subject: string): Promise<VoiceAvailability | null> {
   const config = await resolveVoiceConfig();
   if (!config) return null;
   const prefs = await getVoicePrefs(subject, { fresh: true });

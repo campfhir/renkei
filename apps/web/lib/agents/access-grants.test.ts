@@ -36,7 +36,6 @@ async function bot(name: string): Promise<string> {
   return id;
 }
 
-
 const share = (agentId: string, access: 'ask' | 'manage', changes: 'deny' | 'ask' | 'allow') =>
   grantAgentAccess(ADA, agentId, { granteeSubject: GRACE, expiresAt: null, access, changes });
 

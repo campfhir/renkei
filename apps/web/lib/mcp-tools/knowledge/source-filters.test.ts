@@ -76,7 +76,9 @@ describe('sourceFiltersFor', () => {
 
   it('maps a product name onto the stored provider, not the product name', () => {
     // The column says 'microsoft'; nobody calling this tool would guess that.
-    expect(sourceFiltersFor(['sharepoint'])).toEqual([{ provider: 'sharepoint' }]);
+    expect(sourceFiltersFor(['sharepoint'])).toEqual([{ provider: 'sharepoint', kind: 'doc' }]);
+    // A person's own drive is read by the same watch and is a source of its own.
+    expect(sourceFiltersFor(['onedrive'])).toEqual([{ provider: 'sharepoint', kind: 'onedrive' }]);
   });
 
   it('offers no mail or calendar source — neither is indexed', () => {
@@ -93,7 +95,7 @@ describe('sourceFiltersFor', () => {
     // every other kind its provider stored. Each source now carries its own
     // kind and the pairs are OR-ed.
     expect(sourceFiltersFor(['sharepoint', 'zoom'])).toEqual([
-      { provider: 'sharepoint' },
+      { provider: 'sharepoint', kind: 'doc' },
       { provider: 'zoom' },
     ]);
   });

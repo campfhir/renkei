@@ -56,7 +56,7 @@ describe('which row a path is on', () => {
     expect(place('Home').creates).toBeUndefined();
   });
 
-  it('is Library on its own address and on Knowledge, Artifacts and Files', () => {
+  it('is Library on its own address, on Knowledge’s old ones and on Artifacts and Files', () => {
     for (const path of [
       '/library',
       '/knowledge',
@@ -109,9 +109,9 @@ describe('the account menu', () => {
 });
 
 describe('what the search finds', () => {
-  it('finds the Library and its three pages by the names people know', () => {
+  it('finds the Library and the pages it links to by the names people know', () => {
     const found = labels(searchPlaces(PERSON));
-    for (const name of ['Library', 'Knowledge', 'Artifacts', 'Files', 'New chat', 'Memory']) {
+    for (const name of ['Library', 'Artifacts', 'Files', 'New chat', 'Memory']) {
       expect(found).toContain(name);
     }
   });

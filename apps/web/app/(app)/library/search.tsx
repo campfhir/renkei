@@ -1,24 +1,29 @@
 'use client';
 
 /**
- * Knowledge search: a box, the sources and dates to narrow by, and the
+ * The Library's search: a box, the kinds and dates to narrow by, and the
  * results as a list of documents, best match first. A press on one opens
- * the whole document in a dialog. What the page says of an answer is
- * search.model.ts; this makes the call and draws.
+ * the whole document in a dialog. Under them, what the person's connected
+ * tools found that the index does not hold, each a link to it there. What
+ * the page says of an answer is search.model.ts; this makes the calls and
+ * draws.
  */
 
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Badge,
   Button,
-  MultiSelect,
+  MenuItem,
   Notice,
   badgeClass,
   buttonClass,
   cardClass,
   cx,
   fieldClass,
+  menuClass,
+  useMenu,
 } from '@renkei/ui';
 import StructuredContent from './structured-content';
 import { searchMyKnowledge } from './actions';
@@ -27,20 +32,30 @@ import {
   K_OPTIONS,
   canSearch,
   emptyText,
+  filesLinks,
   highlightTerms,
+  indexAsked,
   initialSearch,
+  kindTabs,
+  moreTab,
+  type KindTab,
+  liveAnswersOf,
+  liveRequestOf,
+  liveSections,
   markedParts,
   openDocument,
   requestOf,
   resultRows,
   searchReducer,
-  sourceOptions,
   summaryOf,
   weakHidden,
   type DocumentDetail,
+  type LiveRow,
   type ResultRow,
   type TextPart,
+  unindexedAnswer,
 } from './search.model';
+import type { LiveSourceAnswer } from '@/lib/library/live-search';
 import Modal from '@/components/modal';
 import { signInUrl } from '@/lib/sign-in-url';
 import { LoadingLine } from '@/components/skeleton';
@@ -50,6 +65,26 @@ import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import ExternalLink from '@/components/external-link';
 import { chatClient } from '@/lib/chat/client';
 import { clientLogger } from '@/lib/client-logger';
+
+/**
+ * The words asked of the person's connected tools. Whatever goes wrong
+ * here is an answer with nothing in it: the index's results stand alone.
+ */
+async function askTools(
+  query: string,
+  tools: readonly string[],
+  after: string | undefined
+): Promise<LiveSourceAnswer[]> {
+  const params = new URLSearchParams({ q: query, sources: tools.join(',') });
+  if (after) params.set('after', after);
+  try {
+    const response = await fetch(`/api/library/live?${params.toString()}`);
+    const body: unknown = response.ok ? await response.json() : null;
+    return liveAnswersOf(body);
+  } catch {
+    return [];
+  }
+}
 
 /** A document's date as its reader writes dates: "12 Nov 2026". */
 function shortDate(raw: string): string {
@@ -168,6 +203,40 @@ function ResultLine({ row, onOpen }: { row: ResultRow; onOpen: () => void }) {
   );
 }
 
+/** One thing a tool found: the row is a link to it there. */
+function LiveLine({ row }: { row: LiveRow }) {
+  const body = (
+    <>
+      <span className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+        <span className={badgeClass(row.tone)}>{row.source}</span>
+        {row.where && <span className="min-w-0 break-words">{row.where}</span>}
+        {row.date && <span className="ml-auto shrink-0">{shortDate(row.date)}</span>}
+      </span>
+      <span className="break-words font-medium">{row.title}</span>
+      {row.snippet.length > 0 && (
+        <span className="break-words text-sm text-gray-700 dark:text-gray-300">
+          <Marked parts={row.snippet} />
+        </span>
+      )}
+    </>
+  );
+  const className = 'flex w-full flex-col gap-1 px-4 py-3 text-left';
+  return (
+    <li data-testid="live-result">
+      {row.href ? (
+        <ExternalLink
+          href={row.href}
+          className={cx(className, 'hover:bg-gray-50 dark:hover:bg-gray-900')}
+        >
+          {body}
+        </ExternalLink>
+      ) : (
+        <span className={className}>{body}</span>
+      )}
+    </li>
+  );
+}
+
 /** The whole document, over the list. */
 function DocumentDialog({
   document,
@@ -242,11 +311,131 @@ function DocumentDialog({
   );
 }
 
-export default function KnowledgeSearch() {
+/** A select that reads as text on the summary line: no box, the page's own grey. */
+const QUIET_SELECT =
+  'shrink-0 cursor-pointer rounded-sm bg-transparent py-0.5 text-sm text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100';
+
+const TAB = '-mb-px shrink-0 border-b-2 pb-2 text-sm whitespace-nowrap';
+const TAB_ON =
+  'border-blue-600 font-semibold text-blue-700 dark:border-blue-400 dark:text-blue-300';
+const TAB_OFF =
+  'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100';
+
+function TabCount({ count }: { count: number | null }) {
+  // A count is said only when there is something to count.
+  if (!count) return null;
+  return <span className="ml-1.5 font-normal text-gray-500 dark:text-gray-400">{count}</span>;
+}
+
+/**
+ * The kinds as one line of tabs that never wraps: All and the kinds
+ * searched most in the row, the rest under More. On a phone the `wide`
+ * tabs go under More too, each drawn in both places and shown in one.
+ */
+function KindTabs({
+  tabs,
+  onChoose,
+  anchor,
+}: {
+  tabs: KindTab[];
+  onChoose: (kind: string | null) => void;
+  anchor: ReturnType<typeof useCoachAnchor>;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement | null>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useMenu(open, root, close);
+  const more = moreTab(tabs);
+
+  return (
+    <div
+      role="group"
+      aria-label="Kinds"
+      className="flex gap-4 border-b border-gray-200 sm:gap-5 dark:border-gray-800"
+      {...anchor}
+    >
+      {tabs
+        .filter((tab) => tab.place !== 'more')
+        .map((tab) => (
+          <button
+            key={tab.id ?? 'all'}
+            type="button"
+            aria-pressed={tab.chosen}
+            onClick={() => onChoose(tab.id)}
+            className={cx(
+              TAB,
+              tab.chosen ? TAB_ON : TAB_OFF,
+              tab.place === 'wide' && 'hidden sm:block'
+            )}
+          >
+            {tab.label}
+            <TabCount count={tab.count} />
+          </button>
+        ))}
+      <div ref={root} className="relative flex shrink-0">
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((was) => !was)}
+          className={cx(
+            TAB,
+            'inline-flex items-center gap-1',
+            more.chosen ? TAB_ON : TAB_OFF,
+            more.phoneChosen && !more.chosen && PHONE_TAB_ON
+          )}
+        >
+          {more.label === more.phoneLabel ? (
+            more.label
+          ) : (
+            <>
+              <span className="sm:hidden">{more.phoneLabel}</span>
+              <span className="hidden sm:inline">{more.label}</span>
+            </>
+          )}
+          <Icon path={ICONS.chevronDown} className="h-3.5 w-3.5" />
+        </button>
+        {open && (
+          <div
+            role="menu"
+            aria-label="More kinds"
+            className={`${menuClass()} absolute top-full right-0 z-20 mt-1 flex w-max min-w-40 flex-col p-1`}
+          >
+            {tabs
+              .filter((tab) => tab.place !== 'row')
+              .map((tab) => (
+                <MenuItem
+                  key={tab.id}
+                  onClick={() => {
+                    close();
+                    onChoose(tab.id);
+                  }}
+                  className={cx(
+                    'justify-between text-sm whitespace-nowrap',
+                    tab.chosen && 'font-semibold text-blue-700 dark:text-blue-300',
+                    tab.place === 'wide' && 'sm:hidden'
+                  )}
+                >
+                  {tab.label}
+                  <TabCount count={tab.count} />
+                </MenuItem>
+              ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** More reads as chosen on a phone only: the chosen kind has a tab of its own where there is room. */
+const PHONE_TAB_ON =
+  'max-sm:border-blue-600 max-sm:font-semibold max-sm:text-blue-700 dark:max-sm:border-blue-400 dark:max-sm:text-blue-300';
+
+export default function LibrarySearch() {
   const [state, dispatch] = useReducer(searchReducer, initialSearch);
   const [asking, setAsking] = useState(false);
   const router = useRouter();
-  const { query, sources, date, k } = state;
+  const { query, kinds, date, k } = state;
   // What the filters' own search asks again: the answer on the page, as it was asked.
   const latest = useRef(state);
   latest.current = state;
@@ -257,21 +446,32 @@ export default function KnowledgeSearch() {
    */
   const run = useCallback(
     async (currentQuery: string, withWeak = false) => {
-      dispatch({ type: 'sent' });
-      const request = requestOf({ sources, date, k, weak: withWeak }, currentQuery, Date.now());
-      const result = await searchMyKnowledge(request.query, request.k, request.filters);
+      const request = requestOf({ kinds, date, k, weak: withWeak }, currentQuery, Date.now());
+      const tools = liveRequestOf({ kinds }, currentQuery);
+      dispatch({ type: 'sent', query: currentQuery, live: tools.length > 0 });
+      // The tools are asked beside the index and land when they land: the
+      // index's answer is not kept waiting on them.
+      if (tools.length > 0) {
+        void askTools(currentQuery, tools, request.filters.after).then((answers) =>
+          dispatch({ type: 'liveAnswered', query: currentQuery, answers })
+        );
+      }
+      // Mail and events alone: the index holds neither and is not asked.
+      const result = indexAsked({ kinds })
+        ? await searchMyKnowledge(request.query, request.k, request.filters)
+        : unindexedAnswer(currentQuery);
       if (result.signedOut) {
         window.location.href = signInUrl(window.location.pathname);
         return;
       }
       if (result.error) {
-        clientLogger.warn('knowledge', 'knowledge search failed', result.error, {
-          sources: sources.join(','),
+        clientLogger.warn('library', 'library search failed', result.error, {
+          kinds: kinds.join(','),
         });
       }
       dispatch({ type: 'answered', query: currentQuery, result });
     },
-    [sources, date, k]
+    [kinds, date, k]
   );
 
   // Land on content rather than an empty box, and answer again whenever a
@@ -306,6 +506,7 @@ export default function KnowledgeSearch() {
   const empty = emptyText(state);
   const hidden = weakHidden(state);
   const opened = openDocument(state);
+  const live = liveSections(state);
   const searchAnchor = useCoachAnchor('knowledge-search');
   const sourcesAnchor = useCoachAnchor('knowledge-sources');
 
@@ -322,7 +523,7 @@ export default function KnowledgeSearch() {
           <input
             value={query}
             onChange={(event) => dispatch({ type: 'queryChanged', query: event.target.value })}
-            aria-label="Search knowledge"
+            aria-label="Search your library"
             placeholder="Search, or filter with reporter:… from:… space:…"
             className={`${fieldClass('md', true)} min-w-0 flex-1`}
           />
@@ -332,49 +533,45 @@ export default function KnowledgeSearch() {
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-start gap-2">
-          <div className="min-w-0 flex-1 basis-64" {...sourcesAnchor}>
-            <MultiSelect
-              label="Sources"
-              options={sourceOptions(state)}
-              chosen={sources}
-              onChange={(next) => dispatch({ type: 'sourcesChanged', sources: next })}
-              placeholder="All sources"
-              addHint="Add a source"
-            />
-          </div>
-          <select
-            aria-label="Date"
-            value={date}
-            onChange={(event) => dispatch({ type: 'dateChanged', date: event.target.value })}
-            className={fieldClass('md', true)}
-          >
-            {DATE_PRESETS.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="How many results"
-            value={k}
-            onChange={(event) => dispatch({ type: 'kChanged', k: Number(event.target.value) })}
-            className={fieldClass('md', true)}
-          >
-            {K_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                Show {option}
-              </option>
-            ))}
-          </select>
-        </div>
+        <KindTabs
+          tabs={kindTabs(state)}
+          onChoose={(kind) => dispatch({ type: 'kindChosen', kind })}
+          anchor={sourcesAnchor}
+        />
       </form>
 
       {state.result === null && state.busy && <LoadingLine label="Searching…" />}
 
       {state.result?.error && <Notice tone="error">{state.result.error}</Notice>}
 
-      {summary && <p className="mb-2 text-sm text-gray-600 dark:text-gray-400">{summary}</p>}
+      {/* What the list is, and the two quiet knobs on it, on one line. */}
+      <div className="mb-2 flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
+        <p className="min-w-0 flex-1 truncate">{summary}</p>
+        <select
+          aria-label="Date"
+          value={date}
+          onChange={(event) => dispatch({ type: 'dateChanged', date: event.target.value })}
+          className={QUIET_SELECT}
+        >
+          {DATE_PRESETS.map((preset) => (
+            <option key={preset.id} value={preset.id}>
+              {preset.label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="How many results"
+          value={k}
+          onChange={(event) => dispatch({ type: 'kChanged', k: Number(event.target.value) })}
+          className={`${QUIET_SELECT} hidden sm:block`}
+        >
+          {K_OPTIONS.map((option) => (
+            <option key={option} value={option}>
+              Show {option}
+            </option>
+          ))}
+        </select>
+      </div>
       {empty && <p className="text-sm text-gray-600 dark:text-gray-400">{empty}</p>}
       {rows.length > 0 && (
         <ul
@@ -408,6 +605,53 @@ export default function KnowledgeSearch() {
             Show them
           </button>
         </p>
+      )}
+
+      {state.liveBusy && state.result !== null && (
+        <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Asking your tools…</p>
+      )}
+      {live.length > 0 && (
+        <section aria-label="Live results" className="mt-6">
+          <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+            From your tools <Badge tone="blue">Live</Badge>
+          </h2>
+          {live
+            .filter((section) => section.problem)
+            .map((section) => (
+              <Notice key={section.id} tone="warning" className="mb-2">
+                {section.problem}
+              </Notice>
+            ))}
+          {live.some((section) => section.rows.length > 0) && (
+            <ul
+              className={cx(
+                cardClass('none'),
+                'divide-y divide-gray-200 overflow-hidden dark:divide-gray-800'
+              )}
+            >
+              {live.flatMap((section) =>
+                section.rows.map((row) => <LiveLine key={row.key} row={row} />)
+              )}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {filesLinks(state).length > 0 && (
+        <nav
+          aria-label="More files"
+          className="mt-6 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400"
+        >
+          {filesLinks(state).map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="hover:text-gray-900 hover:underline dark:hover:text-gray-100"
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
       )}
 
       {opened && (

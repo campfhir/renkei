@@ -12,9 +12,7 @@ import ChatFrame from './_components/chat-frame';
  * session for itself, since a layout check does not re-run on partial
  * navigations.
  */
-export default async function ChatLayout({ children }: {
-  children: ReactNode;
-}) {
+export default async function ChatLayout({ children }: { children: ReactNode }) {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/chat`));
   return (

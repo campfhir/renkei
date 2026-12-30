@@ -211,7 +211,9 @@ describe('needsCompaction with a recorded context window', () => {
   });
 
   it('never compacts when too few messages could be folded', () => {
-    const messages = Array.from({ length: CHAT_COMPACT_KEEP_RECENT }, (_, i) => bigRow(i + 1, 50_000));
+    const messages = Array.from({ length: CHAT_COMPACT_KEEP_RECENT }, (_, i) =>
+      bigRow(i + 1, 50_000)
+    );
     expect(needsCompaction(messages, { ...budget, contextWindow: 32_000 })).toBe(false);
   });
 });

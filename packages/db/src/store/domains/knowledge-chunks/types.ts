@@ -28,19 +28,23 @@ export interface ChunkFilters {
   ownerEmail: string;
   /**
    * Providers whose rows belong to sources a person takes up one by one (a
-   * Jira project, a Confluence space, a SharePoint library): a provider
-   * named here has its rows proposed only when `metadata ->> key` is one
-   * of `values`. With no values none of its rows are; a provider not
-   * named is left whole.
+   * Jira project, a Confluence space, a SharePoint library, a OneDrive): a
+   * provider named here has its rows proposed only when their `scope_key`
+   * is one of `values`, or their ref one of `refIds`. With neither none of
+   * its rows are; a provider not named is left whole.
    */
   memberScopes: readonly MemberScope[];
 }
 
-/** The sources of one provider a reader has taken up, by the metadata key that names a row's source. */
+/** The sources of one provider a reader has taken up, by scope key. */
 export interface MemberScope {
   provider: string;
-  key: string;
   values: readonly string[];
+  /**
+   * Rows of the provider proposed one by one as well, by ref: what was
+   * shared with the reader out of a source that is somebody else's.
+   */
+  refIds?: readonly string[];
 }
 
 /** A proposed chunk, still ciphertext and still unverified — the gate decides what is shown. */
@@ -98,6 +102,10 @@ export interface KnowledgeChunkStore {
    * `overfetch`.
    *
    * pgvector for the semantic arm, `websearch_to_tsquery` for the lexical one.
+   * Where the server's pgvector can (0.8 and up), the semantic arm keeps
+   * reading the ANN index until `overfetch` rows pass the filters, so a
+   * reader with few sources in a large index is not left with the handful
+   * of their rows that happened to be among the index's first candidates.
    */
   searchHybrid(
     filters: ChunkFilters,

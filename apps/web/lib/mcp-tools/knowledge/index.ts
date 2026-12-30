@@ -11,6 +11,12 @@
  */
 
 import { memberScopesFor } from '@/lib/knowledge-sources';
+import {
+  liveSearchInTools,
+  liveSourcesFor,
+  renderLiveAnswers,
+  searchLive,
+} from '@/lib/library/live-search';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
@@ -50,6 +56,7 @@ import {
   RELEVANCE_LABELS,
   titleOf,
   NOTE_KNOWLEDGE_PROVIDER,
+  FILE_KNOWLEDGE_PROVIDER,
   createNoteAccessVerifier,
 } from '@renkei/knowledge';
 import type { MCPToolContext } from '../common';
@@ -123,6 +130,11 @@ export async function buildKnowledgeVerifiers(): Promise<ReadonlyMap<string, Acc
     createSharepointAccessVerifier((userEmail) => microsoftCredentialFor(userEmail))
   );
 
+  // A person's files, by name and digest: asked of the file itself, which
+  // is theirs or shared with them. Imported lazily, as WebEx's resolver is.
+  const { createFileAccessVerifier } = await import('@/lib/chat/artifact-knowledge');
+  verifiers.set(FILE_KNOWLEDGE_PROVIDER, createFileAccessVerifier(subjectOf));
+
   return verifiers;
 }
 
@@ -166,9 +178,12 @@ async function atlassianCredentialFor(
  * Freshness is the delegate's job now: the fetcher it hands back refreshes
  * the hour-long Graph token before a call and retries once on a 401, so a
  * stale token no longer presents as "SharePoint search returns nothing".
- * What stays here is the scope check — returning null on a missing
- * Files.Read.All denies immediately, which is cheaper than 20 sub-request
- * 403s and gives one place to see why a user's SharePoint results are empty.
+ * What stays here is the scope check: a grant with no Files scope at all
+ * cannot read a drive item, and returning null denies at once, which is
+ * cheaper than 20 sub-request 403s and gives one place to see why a
+ * user's results are empty. Files.Read is enough to be asked: it reads the
+ * person's own OneDrive, and Graph refuses it a library's file item by
+ * item, which the verifier takes as a denial.
  */
 async function microsoftCredentialFor(userEmail: string): Promise<{ auth: AuthedFetch } | null> {
   const subject = await subjectOf(userEmail);
@@ -179,9 +194,9 @@ async function microsoftCredentialFor(userEmail: string): Promise<{ auth: Authed
   const { accountId, grantedScopes, requestedScopes } = described.val;
 
   const scopes = grantedScopes ?? requestedScopes;
-  if (!scopes.includes('Files.Read.All')) {
+  if (!scopes.some((scope) => scope.startsWith('Files.'))) {
     logger.info(
-      "{actor}'s Microsoft grant lacks Files.Read.All, so SharePoint and OneDrive results are withheld from their knowledge search",
+      "{actor}'s Microsoft grant carries no Files scope, so SharePoint and OneDrive results are withheld from their knowledge search",
       {
         component: 'knowledge/verify',
         ...(await whoIs(subject)),
@@ -192,6 +207,12 @@ async function microsoftCredentialFor(userEmail: string): Promise<{ auth: Authed
   }
 
   return { auth: grantFetch({ provider: MICROSOFT, accountId }) };
+}
+
+/** The document a passage belongs to: passage refs are `${ref}#0001`. */
+function documentRefOf(refId: string): string {
+  const hash = refId.lastIndexOf('#');
+  return hash > 0 ? refId.slice(0, hash) : refId;
 }
 
 function formatDistance(distance: number): string {
@@ -216,11 +237,15 @@ const SOURCE_FILTERS: Record<string, { provider: string; kind?: string }> = {
   jira: { provider: 'jira' },
   // Drive documents live under their own provider key rather than
   // 'microsoft', because the provider column is what selects the ACL
-  // verifier and these need the live one, not mail's ownership check. No
-  // `kind` pin: 'doc' is the only kind stored there.
-  sharepoint: { provider: 'sharepoint' },
+  // verifier and these need the live one, not mail's ownership check. A
+  // person's own OneDrive is read by the same watch and told apart by
+  // kind: 'onedrive' there, 'doc' in a library.
+  onedrive: { provider: 'sharepoint', kind: 'onedrive' },
+  sharepoint: { provider: 'sharepoint', kind: 'doc' },
   // Authored notes (knowledge_create_note) — private to their author.
   notes: { provider: 'note' },
+  // What a person uploaded or a chat made, found by name and digest.
+  files: { provider: FILE_KNOWLEDGE_PROVIDER },
 };
 
 export const KNOWLEDGE_SOURCE_NAMES = Object.keys(SOURCE_FILTERS);
@@ -365,7 +390,18 @@ export async function registerKnowledgeTools(
           .optional()
           .describe('Maximum results to return (1-10, default 5)'),
         sources: z
-          .array(z.enum(['zoom', 'webex', 'confluence', 'jira', 'sharepoint', 'notes']))
+          .array(
+            z.enum([
+              'zoom',
+              'webex',
+              'confluence',
+              'jira',
+              'sharepoint',
+              'onedrive',
+              'notes',
+              'files',
+            ])
+          )
           .optional()
           .describe('Only search these sources (default: everything indexed)'),
         after: z
@@ -412,7 +448,8 @@ export async function registerKnowledgeTools(
       const sourceFilters = sourceFiltersFor(sources);
       const verifiers = await buildKnowledgeVerifiers();
       // Jira, Confluence and SharePoint are found source by source: only
-      // the ones this person added. Nobody on record has none.
+      // the ones this person added, and files only as their own. Nobody on
+      // record has none.
       const memberScopes = await memberScopesFor(context.subject ?? '');
 
       // No query: answer with the newest indexed items rather than an
@@ -491,10 +528,24 @@ export async function registerKnowledgeTools(
         }
       );
 
+      const indexed = renderHits(searched.val, false, knowledge.maxDistance);
+      // Behind the deployment's flag: the same words asked of the caller's
+      // connected tools, on their own grant, as the Library's page does.
+      const live =
+        liveSearchInTools() && context.subject
+          ? renderLiveAnswers(
+              await searchLive({
+                subject: context.subject,
+                query,
+                sources: liveSourcesFor(sources),
+                ...(typeof args.after === 'string' && args.after ? { after: args.after } : {}),
+              }),
+              new Set(searched.val.hits.map((hit) => `${hit.provider}:${documentRefOf(hit.refId)}`))
+            )
+          : '';
+
       return {
-        content: [
-          { type: 'text' as const, text: renderHits(searched.val, false, knowledge.maxDistance) },
-        ],
+        content: [{ type: 'text' as const, text: live ? `${indexed}\n\n${live}` : indexed }],
       };
     }
   );

@@ -2100,6 +2100,81 @@ exports[`scenarios: a-b artifacts.listForSpace: in attach order, with the refere
 ]
 `;
 
+exports[`scenarios: a-b artifacts.listIndexOrphans: index entries whose file is gone, by id; other providers’ rows are left alone 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000001198",
+    "00000000-0000-4000-8000-000000001199",
+  ],
+  [
+    "00000000-0000-4000-8000-000000001198",
+  ],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listIndexPending: files with no index entry, or one made from another name, owner or digest; oldest change first 1`] = `
+[
+  [
+    {
+      "contentType": "text/plain",
+      "filename": "handed-over.txt",
+      "id": "00000000-0000-4000-8000-000000001104",
+      "keywords": [],
+      "origin": "upload",
+      "ownerSubject": "bob",
+      "summary": null,
+      "updatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+    },
+    {
+      "contentType": "text/plain",
+      "filename": "Plan.docx",
+      "id": "00000000-0000-4000-8000-000000001102",
+      "keywords": [
+        "rollout",
+        "plan",
+      ],
+      "origin": "upload",
+      "ownerSubject": "ann",
+      "summary": "The rollout plan.",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+    },
+    {
+      "contentType": "text/plain",
+      "filename": "renamed-since.txt",
+      "id": "00000000-0000-4000-8000-000000001103",
+      "keywords": [],
+      "origin": "upload",
+      "ownerSubject": "bob",
+      "summary": null,
+      "updatedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+    },
+    {
+      "contentType": "text/plain",
+      "filename": "never-indexed.txt",
+      "id": "00000000-0000-4000-8000-000000001101",
+      "keywords": [],
+      "origin": "upload",
+      "ownerSubject": "ann",
+      "summary": null,
+      "updatedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+    },
+  ],
+  true,
+  [
+    "handed-over.txt",
+    "Plan.docx",
+  ],
+]
+`;
+
 exports[`scenarios: a-b artifacts.listKeptInChats: referenced, shared or foreign-owned rows of the listed chats only, by id 1`] = `
 [
   [

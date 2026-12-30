@@ -13,7 +13,9 @@ import OrgUsageViewer from './usage-viewer';
  * Operator-only, checked here and again inside every server action the
  * viewer calls.
  */
-export default async function OrgUsagePage({ searchParams }: {
+export default async function OrgUsagePage({
+  searchParams,
+}: {
   searchParams: Promise<{ user?: string | string[]; period?: string | string[] }>;
 }) {
   const query = await searchParams;

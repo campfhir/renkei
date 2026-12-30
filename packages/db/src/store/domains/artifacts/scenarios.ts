@@ -48,6 +48,18 @@ function artifact(
   };
 }
 
+/** A file's entry in the knowledge index, as the worker's sweep writes it. */
+function indexEntry(n: number, artifactId: string, stamp: string) {
+  return {
+    id: uid(1900 + n),
+    provider: 'artifact',
+    ref_id: artifactId,
+    content: 'enc',
+    embedding: '[1,0,0]',
+    metadata: { kind: 'file', stamp },
+  };
+}
+
 const world = chatWorld();
 const fixture = {
   ...world,
@@ -442,6 +454,57 @@ export const artifactScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       ids(await store.artifacts.listOwned(ANN)),
       await store.artifacts.listOwned('nobody'),
+    ],
+  },
+  {
+    method: 'artifacts.listIndexPending',
+    name: 'files with no index entry, or one made from another name, owner or digest; oldest change first',
+    fixture: {
+      artifacts: [
+        artifact(uid(1101), ANN, 5, { filename: 'never-indexed.txt' }),
+        artifact(uid(1102), ANN, 3, {
+          filename: 'Plan.docx',
+          summary: 'The rollout plan.',
+          keywords: ['rollout', 'plan'],
+          digest_status: 'done',
+        }),
+        artifact(uid(1103), BOB, 4, { filename: 'renamed-since.txt' }),
+        artifact(uid(1104), BOB, 2, { filename: 'handed-over.txt' }),
+        artifact(uid(1105), ANN, 1, { filename: 'in-step.txt' }),
+      ],
+      knowledge_chunks: [
+        // In step: the stamp is the one the file's name, owner and digest give now.
+        indexEntry(1, uid(1105), 'c91e7d7c932aba9c5b836460437fa269'),
+        indexEntry(2, uid(1103), 'stamp-of-the-old-name'),
+        indexEntry(3, uid(1104), 'stamp-of-the-old-owner'),
+        // Somebody else's row under the same ref is not a file's entry.
+        { ...indexEntry(4, uid(1101), 'x'), provider: 'note' },
+      ],
+    },
+    run: async (store) => {
+      const pending = await store.artifacts.listIndexPending(10);
+      return [
+        pending.map(({ stamp: _stamp, ...file }) => file),
+        pending.every((file) => /^[0-9a-f]{32}$/.test(file.stamp)),
+        (await store.artifacts.listIndexPending(2)).map((file) => file.filename),
+      ];
+    },
+  },
+  {
+    method: 'artifacts.listIndexOrphans',
+    name: 'index entries whose file is gone, by id; other providers’ rows are left alone',
+    fixture: {
+      artifacts: [artifact(uid(1101), ANN, 1)],
+      knowledge_chunks: [
+        indexEntry(1, uid(1101), 'a'),
+        indexEntry(2, uid(1199), 'b'),
+        indexEntry(3, uid(1198), 'c'),
+        { ...indexEntry(4, uid(1197), 'd'), provider: 'note' },
+      ],
+    },
+    run: async (store) => [
+      await store.artifacts.listIndexOrphans(10),
+      await store.artifacts.listIndexOrphans(1),
     ],
   },
   {
