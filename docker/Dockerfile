@@ -11,10 +11,11 @@ ARG PNPM_VERSION=10.34.6
 # commands, put there once the image's own install is done (see that stage).
 # Not the repository's: pnpm 10 bundles tar 7.5.22 and cross-spawn 7.0.6,
 # both with open advisories and no pnpm 10 release that fixes them; 12
-# bundles tar 8 and no cross-spawn. It reads a pnpm 9, 10 or 11 lockfile as
+# bundles tar 8 and no cross-spawn (12.31.0 for its tar 8.1.12: 8.0 has
+# CVE-2026-162048 and 162092, fixed in 8.1.5). It reads a pnpm 9, 10 or 11 lockfile as
 # it is, and in a project whose package.json names another pnpm in
 # "packageManager" it fetches and runs that one.
-ARG SANDBOX_PNPM_VERSION=12.25.1
+ARG SANDBOX_PNPM_VERSION=12.31.0
 # The build's git commit, baked into every stage's environment so the loggers
 # can stamp each row with the exact code that produced it (version 0.43.0+sha),
 # and the app's version (the release's tag), which they stamp with it and
@@ -751,10 +752,10 @@ ARG GO_X_TEXT_VERSION=v0.43.0
 ARG RUSTUP_VERSION=1.29.1
 ARG RUST_TOOLCHAIN=1.99.0
 ARG MICROSOFT_JDK_VERSION=21.0.12
-ARG JDTLS_VERSION=1.63.0
+ARG JDTLS_VERSION=1.64.0
 ARG SALESFORCE_CLI_VERSION=2.161.15
 ARG SALESFORCE_CLI_PROTOBUFJS_VERSION=7.6.6
-ARG SALESFORCE_CLI_TAR_VERSION=8.0.5
+ARG SALESFORCE_CLI_TAR_VERSION=8.1.12
 ARG SALESFORCE_CLI_NPM_TAR_VERSION=7.5.24
 ARG SALESFORCE_CLI_ES_TOOLKIT_VERSION=1.53.1
 
