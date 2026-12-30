@@ -9,7 +9,13 @@
 import { pipelinesLabel, type PipelineHost } from '../../code/_components/pipeline-runs.model';
 
 export type SpaceTab =
-  'chats' | 'pipelines' | 'environments' | 'repository' | 'files' | 'knowledge' | 'settings';
+  | 'chats'
+  | 'pipelines'
+  | 'environments'
+  | 'repository'
+  | 'files'
+  | 'knowledge'
+  | 'settings';
 
 export interface SpaceTabItem {
   id: SpaceTab;
