@@ -161,6 +161,7 @@ export const MICROSOFT_SCOPE_OPTIONS: ScopeOption[] = [
     label: 'Read my OneDrive',
     hint:
       'onedrive_list_folder, onedrive_get_document, onedrive_download_document, ' +
+      'onedrive_open_document, ' +
       'onedrive_search_documents, onedrive_list_recent — the caller’s own OneDrive only. Off by ' +
       'default: add Files.Read as a delegated Microsoft Graph permission on the Entra app ' +
       'registration before checking this, or Microsoft will reject the consent. Anyone already ' +

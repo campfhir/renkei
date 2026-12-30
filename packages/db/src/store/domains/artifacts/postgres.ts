@@ -5,6 +5,7 @@ import {
   artifactFromRow,
   likePattern,
   commentFromRow,
+  sourceFromRow,
   versionFromRow,
   versionValues,
 } from './record';
@@ -390,6 +391,46 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         FROM unnest(${from}::text[], ${to}::text[]) AS m(old_id, new_id)
         WHERE c.artifact_id = ${artifactId} AND c.part_id = m.old_id
       `.execute(db());
+    },
+    async setSource(source) {
+      const values = {
+        connector: source.connector,
+        drive_id: source.driveId,
+        item_id: source.itemId,
+        web_url: source.webUrl,
+        organization_account_id: source.organizationAccountId,
+      };
+      await db()
+        .insertInto('artifact_sources')
+        .values({ artifact_id: source.artifactId, ...values })
+        .onConflict((oc) =>
+          oc.column('artifact_id').doUpdateSet({ ...values, saved_version: null, saved_at: null })
+        )
+        .execute();
+    },
+    async getSource(artifactId) {
+      const row = await db()
+        .selectFrom('artifact_sources')
+        .selectAll()
+        .where('artifact_id', '=', artifactId)
+        .executeTakeFirst();
+      return row ? sourceFromRow(row) : null;
+    },
+    async listSources(artifactIds) {
+      if (artifactIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('artifact_sources')
+        .selectAll()
+        .where('artifact_id', 'in', [...artifactIds])
+        .execute();
+      return rows.map(sourceFromRow);
+    },
+    async markSourceSaved(artifactId, version, now) {
+      await db()
+        .updateTable('artifact_sources')
+        .set({ saved_version: version, saved_at: now })
+        .where('artifact_id', '=', artifactId)
+        .execute();
     },
     async listVersions(artifactId) {
       const rows = await db()

@@ -4353,6 +4353,20 @@ const SHAREPOINT_FIELDS = new Map();
  */
 const SHAREPOINT_FILES = new Map();
 
+// One file there from the start, for a chat to bring in, change and save back
+// (artifact-save-back.spec.ts, the only spec that writes it).
+SHAREPOINT_FILES.set('file-rota', {
+  item: {
+    id: 'file-rota',
+    name: 'Rota.csv',
+    size: 30,
+    webUrl: `${SHAREPOINT_DOCS}/Rota.csv`,
+    file: { mimeType: 'text/csv' },
+    parentReference: { driveId: 'drive-docs', id: 'root-docs' },
+  },
+  bytes: Buffer.from('Week,On call\nWeek 1,Ada\nWeek 2,Grace\n'),
+});
+
 function handleGraph(request, url, response) {
   const path = url.pathname.replace(/^\/graph\/v1\.0/, '');
   if (!request.headers.authorization) {
@@ -4389,6 +4403,17 @@ function handleGraph(request, url, response) {
       'content-length': file.bytes.length,
     });
     return response.end(file.bytes);
+  }
+  // A file written over in place: the same item, its bytes the new ones.
+  if (request.method === 'PUT' && file && kept[2]) {
+    const chunks = [];
+    request.on('data', (chunk) => chunks.push(chunk));
+    request.on('end', () => {
+      file.bytes = Buffer.concat(chunks);
+      file.item.size = file.bytes.length;
+      json(response, 200, file.item);
+    });
+    return;
   }
   // A larger file, or one moved in the background, goes up in a session:
   // the address to send its pieces to is this stub's own.

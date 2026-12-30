@@ -5,6 +5,7 @@
  * 'chat', attributed to the person whose turn it was.
  */
 
+import { getDataStore } from '@renkei/db';
 import { recordLlmCall, type LlmCallModel } from '@renkei/agents/runs';
 import { getOrgSettings } from '@renkei/settings';
 import { logger } from '@/lib/logger';
@@ -154,6 +155,12 @@ export function createTurnStore(scope: {
         });
         if (created.ok) {
           kept.push(toAttachmentView(created.val));
+          if (file.source) {
+            await getDataStore().artifacts.setSource({
+              artifactId: created.val.id,
+              ...file.source,
+            });
+          }
           // Its summary and keywords for the library's search: the ones
           // the model gave as it wrote the file, stored as they are; else
           // asked of the organization's model once the turn's response is

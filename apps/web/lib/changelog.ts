@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Work on SharePoint and OneDrive files here, and save them back',
+        detail:
+          'Ask a chat to open a SharePoint or OneDrive file and it brings a copy in under its reply. Edit it like any other file; Save to SharePoint (or OneDrive) in the editor writes your copy over the original as a new version there.',
+      },
+      {
+        kind: 'added',
         title: 'Edit Library files, and open Office files in their desktop app',
         detail:
           'A Word, PowerPoint, Excel or CSV file in the Library has Edit, which shows it in the same editor a chat does. Open, there and under a file in a chat, starts Word, Excel or PowerPoint on the file. What is saved from the desktop app is not a new version here.',

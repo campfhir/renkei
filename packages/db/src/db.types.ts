@@ -378,6 +378,18 @@ export interface ArtifactComments {
   resolved_at: Timestamp | null;
 }
 
+export interface ArtifactSources {
+  artifact_id: string;
+  connector: string;
+  created_at: Generated<Timestamp>;
+  drive_id: string;
+  item_id: string;
+  organization_account_id: string | null;
+  saved_at: Timestamp | null;
+  saved_version: number | null;
+  web_url: string;
+}
+
 export interface ArtifactVersions {
   artifact_id: string;
   author_kind: string;
@@ -2482,6 +2494,7 @@ export interface DB {
   artifact_bulk_jobs: ArtifactBulkJobs;
   artifact_references: ArtifactReferences;
   artifact_comments: ArtifactComments;
+  artifact_sources: ArtifactSources;
   artifact_versions: ArtifactVersions;
   artifacts: Artifacts;
   audit_events: AuditEvents;

@@ -54,6 +54,7 @@ import {
 import { deferDigest } from './artifact-digest';
 import { parseOps } from '@renkei/document-edit';
 import { EDIT_ERROR_STATUS, editArtifact, readArtifactOutline } from './artifact-edit';
+import { saveArtifactBack, sourceViewOf } from './artifact-save-back';
 import { listArtifactVersions, restoreArtifactVersion } from './artifact-versions';
 import { parseLibraryQuery } from './artifact-library-params';
 import { queryLibrary } from './artifact-library-query';
@@ -61,7 +62,7 @@ import { createOutboundRedactor } from './outbound-redaction';
 import { parseExpiry } from './grant-input';
 import { resolveSpaceAccess } from './access';
 import { isString } from '@renkei/guards';
-import { chatRequestContext, jsonError, readJsonBody } from './route-support';
+import { chatRequestContext, jsonError, readBytesError, readJsonBody } from './route-support';
 import { notifyArtifactEvent } from './artifact-notifications';
 import { startCopyTransfer } from '@/lib/transfers/transfers';
 import { refusalResponse } from '@/lib/uploads/uploads';
@@ -243,6 +244,7 @@ export async function outlineRoute(request: NextRequest, artifactId: string): Pr
     ...read.val,
     filename: access.row.filename,
     canEdit: access.role === 'owner',
+    source: await sourceViewOf(access.row.id),
   });
 }
 
@@ -322,6 +324,45 @@ export async function openLinkRoute(request: NextRequest, artifactId: string): P
     expiresAt: Date.now() + OPEN_LINK_TTL_MS,
   });
   return NextResponse.json({ path: openLinkPath(token, access.row.filename) });
+}
+
+/** POST: writes the file as it is now over the original it was copied from; the owner's. */
+export async function saveBackRoute(request: NextRequest, artifactId: string): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') {
+    return jsonError(403, 'forbidden', 'Only the file’s owner can save it back.');
+  }
+  const saved = await saveArtifactBack(session.subject, access, new Date());
+  if (saved.ok) {
+    logger.info('{actor} saved "{filename}" back over its original in {connector}', {
+      component: 'chat/artifact-save-back',
+      ...who(session),
+      filename: access.row.filename,
+      artifactId: access.row.id,
+      connector: (await sourceViewOf(access.row.id))?.connector ?? 'its drive',
+      version: saved.savedVersion,
+    });
+    return NextResponse.json({ savedVersion: saved.savedVersion });
+  }
+  if (saved.reason === 'no-source') {
+    return jsonError(409, 'no-source', 'This file was not copied from SharePoint or OneDrive.');
+  }
+  if (saved.reason === 'unreadable') return readBytesError(saved.error);
+  logger.warn(
+    '{actor} tried to save "{filename}" back over its original, but it was refused ({detail}); the original is unchanged',
+    {
+      component: 'chat/artifact-save-back',
+      ...who(session),
+      filename: access.row.filename,
+      artifactId: access.row.id,
+      detail: saved.detail,
+    }
+  );
+  return jsonError(502, 'refused', saved.detail);
 }
 
 /** GET: the file's versions, newest first, to anyone who may read it. */

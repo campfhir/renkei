@@ -57,6 +57,24 @@ export interface LibraryFilter {
   terms: string[];
 }
 
+/** Where a file was copied from (migration 266), and what of it was last saved back there. */
+export interface ArtifactSourceRecord {
+  artifactId: string;
+  /** `sharepoint` or `onedrive`. */
+  connector: string;
+  driveId: string;
+  itemId: string;
+  /** The address a person opens the original at. */
+  webUrl: string;
+  /** The organization's account that read it; null for the person's own connection. */
+  organizationAccountId: string | null;
+  /** The version here last written over the original; null until one is. */
+  savedVersion: number | null;
+  savedAt: Date | null;
+}
+
+export type NewArtifactSource = Omit<ArtifactSourceRecord, 'savedVersion' | 'savedAt'>;
+
 /** One state a file has been in (migration 264); the highest number is the file as it is now. */
 export interface ArtifactVersionRecord {
   id: string;
@@ -225,6 +243,13 @@ export interface ArtifactStore {
    * All at once, so a swap of two ids lands right.
    */
   remapComments(artifactId: string, moved: Readonly<Record<string, string | null>>): Promise<void>;
+  /** Says where a file was copied from; a file has one source, and saying it again replaces it. */
+  setSource(source: NewArtifactSource): Promise<void>;
+  getSource(artifactId: string): Promise<ArtifactSourceRecord | null>;
+  /** The sources of these files, in no order; a file copied from nowhere has none. */
+  listSources(artifactIds: readonly string[]): Promise<ArtifactSourceRecord[]>;
+  /** Notes that `version` of the file was written over its original at `now`. */
+  markSourceSaved(artifactId: string, version: number, now: Date): Promise<void>;
   listVersions(artifactId: string): Promise<ArtifactVersionRecord[]>;
   getVersion(artifactId: string, version: number): Promise<ArtifactVersionRecord | null>;
   /**

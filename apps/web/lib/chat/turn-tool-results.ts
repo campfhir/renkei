@@ -4,6 +4,7 @@
  * in its `_meta`, and the order a round's calls run in. Pure; the round
  * that runs them is turn-tool-round.ts.
  */
+import { parseArtifactSource } from './artifact-source';
 import { isChartResultTool } from '@/lib/mockups/chart';
 import type { LlmContentBlock, LlmToolDef } from '@renkei/agent-llm';
 import { isRecord } from '@renkei/guards';
@@ -80,6 +81,7 @@ export function artifactsOfMeta(
       mediaType: document.mediaType,
       dataBase64: document.dataBase64,
       digest: parseDigest(document.entry),
+      source: parseArtifactSource(document.entry.source),
     };
   });
 }

@@ -32,6 +32,7 @@ import {
 import { graphDownload } from '@renkei/connector-microsoft';
 import { extractText } from '@renkei/document-text';
 import { logger } from '@/lib/logger';
+import type { ArtifactSource } from '@/lib/chat/artifact-source';
 import {
   resolveDriveItem,
   resolveMyDriveId,
@@ -468,6 +469,78 @@ export function registerDocumentTools(
           `itemId: ${str(body.id)}`,
         ].join('\n')
       );
+    }
+  );
+
+  server.registerTool(
+    `${prefix}_open_document`,
+    {
+      title: `${title} · Read — Bring a file into the chat`,
+      description:
+        `Copies a ${title} file into the chat as a file of its own: the person sees it under ` +
+        `the reply, can look at it, edit it there (Word, PowerPoint, Excel, CSV), and save ` +
+        `their changes back over the original in ${title}. Use it when the person wants to ` +
+        `work on the file, not only hear what it says (${prefix}_read_document does that). ` +
+        `The copy remembers where it came from; the original is untouched until they save back.`,
+      annotations: { readOnlyHint: true },
+      inputSchema: z.object(selector),
+    },
+    async (args: Record<string, unknown>) => {
+      const access = await auth.resolve();
+      if (typeof access === 'string') return errText(access);
+      const fallback = await defaultDriveFor(options, context, access.auth);
+
+      const resolved = await resolveDriveItem(context, access.auth, selectorOf(args), fallback);
+      if (!resolved.ok) return errText(resolved.error);
+      if (resolved.item.isFolder) {
+        return errText(`"${resolved.item.name}" is a folder — name one file in it.`);
+      }
+
+      const downloaded = await graphDownload(
+        access.auth,
+        resolved.item.driveId,
+        resolved.item.itemId,
+        { lane: 'interactive' }
+      );
+      if (!downloaded.ok) {
+        return errText(
+          downloaded.err.type === 'CONTENT_TOO_LARGE'
+            ? `"${resolved.item.name}" is too large to bring into the chat.`
+            : `Could not download "${resolved.item.name}".`
+        );
+      }
+      const source: ArtifactSource = {
+        connector: options.usesMyDrive ? 'onedrive' : 'sharepoint',
+        driveId: resolved.item.driveId,
+        itemId: resolved.item.itemId,
+        webUrl: resolved.item.webUrl,
+        organizationAccountId: options.usesMyDrive
+          ? null
+          : (context.sharepointOrganizationAccountId ?? null),
+      };
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text:
+              `"${resolved.item.name}" (${byteSize(downloaded.val.bytes.byteLength)}) is now a ` +
+              `file in this chat, shown under your reply with Edit and Open. Changes made ` +
+              `there stay in the chat's copy until the person saves them back to ${title}.`,
+          },
+        ],
+        _meta: {
+          renkeiDocuments: [
+            {
+              mediaType: downloaded.val.contentType ?? 'application/octet-stream',
+              dataBase64: Buffer.from(downloaded.val.bytes).toString('base64'),
+              title: resolved.item.name,
+              source,
+            },
+          ],
+          // Kept as a file; the model reads it with the file tools, not from here.
+          renkeiDocumentsShown: false,
+        },
+      };
     }
   );
 

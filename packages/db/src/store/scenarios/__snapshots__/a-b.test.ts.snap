@@ -1793,6 +1793,22 @@ exports[`scenarios: a-b artifacts.getMany: oldest first, ties by id, unknown lef
 ]
 `;
 
+exports[`scenarios: a-b artifacts.getSource: null for a file copied from nowhere 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001002",
+    "connector": "sharepoint",
+    "driveId": "drive-1",
+    "itemId": "item-1",
+    "organizationAccountId": null,
+    "savedAt": null,
+    "savedVersion": null,
+    "webUrl": "https://contoso.sharepoint.com/sites/ops/item-1.xlsx",
+  },
+  null,
+]
+`;
+
 exports[`scenarios: a-b artifacts.getText: sealed text or null 1`] = `
 [
   "sealed-text-é",
@@ -2117,6 +2133,24 @@ exports[`scenarios: a-b artifacts.listReferences: every space holding it 1`] = `
 ]
 `;
 
+exports[`scenarios: a-b artifacts.listSources: of the files named that have one 1`] = `
+[
+  [
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001002",
+      "connector": "sharepoint",
+      "driveId": "drive-1",
+      "itemId": "item-1",
+      "organizationAccountId": null,
+      "savedAt": null,
+      "savedVersion": null,
+      "webUrl": "https://contoso.sharepoint.com/sites/ops/item-1.xlsx",
+    },
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: a-b artifacts.listUnsent: unsent rows of the selection with their text, oldest first, ties by id 1`] = `
 [
   [
@@ -2177,6 +2211,24 @@ exports[`scenarios: a-b artifacts.listVersions: newest first; none for a file th
     },
   ],
   [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.markSourceSaved: notes the version written over the original, and when 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001002",
+    "connector": "sharepoint",
+    "driveId": "drive-1",
+    "itemId": "item-1",
+    "organizationAccountId": null,
+    "savedAt": {
+      "$date": "2026-01-01T00:09:00.000Z",
+    },
+    "savedVersion": 3,
+    "webUrl": "https://contoso.sharepoint.com/sites/ops/item-1.xlsx",
+  },
+  null,
 ]
 `;
 
@@ -2476,6 +2528,33 @@ exports[`scenarios: a-b artifacts.setReferenceMode: held: changed; not held: fal
       },
     },
   ],
+]
+`;
+
+exports[`scenarios: a-b artifacts.setSource: a file has one source; saying it again replaces it and forgets what was saved 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001001",
+    "connector": "sharepoint",
+    "driveId": "drive-1",
+    "itemId": "item-1",
+    "organizationAccountId": null,
+    "savedAt": {
+      "$date": "2026-01-01T00:09:00.000Z",
+    },
+    "savedVersion": 2,
+    "webUrl": "https://contoso.sharepoint.com/sites/ops/item-1.xlsx",
+  },
+  {
+    "artifactId": "00000000-0000-4000-8000-000000001001",
+    "connector": "onedrive",
+    "driveId": "drive-1",
+    "itemId": "item-2",
+    "organizationAccountId": null,
+    "savedAt": null,
+    "savedVersion": null,
+    "webUrl": "https://contoso.sharepoint.com/sites/ops/item-2.xlsx",
+  },
 ]
 `;
 

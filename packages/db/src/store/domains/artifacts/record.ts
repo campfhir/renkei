@@ -1,8 +1,14 @@
 import type { Selectable } from 'kysely';
-import type { ArtifactComments, ArtifactVersions, Artifacts } from '../../../db.types';
+import type {
+  ArtifactComments,
+  ArtifactSources,
+  ArtifactVersions,
+  Artifacts,
+} from '../../../db.types';
 import type {
   ArtifactCommentRecord,
   ArtifactRecord,
+  ArtifactSourceRecord,
   ArtifactVersionRecord,
   NewArtifactVersion,
 } from './types';
@@ -72,6 +78,19 @@ export function commentFromRow(row: Selectable<ArtifactComments>): ArtifactComme
     body: row.body,
     resolvedAt: row.resolved_at,
     createdAt: row.created_at,
+  };
+}
+
+export function sourceFromRow(row: Selectable<ArtifactSources>): ArtifactSourceRecord {
+  return {
+    artifactId: row.artifact_id,
+    connector: row.connector,
+    driveId: row.drive_id,
+    itemId: row.item_id,
+    webUrl: row.web_url,
+    organizationAccountId: row.organization_account_id,
+    savedVersion: row.saved_version,
+    savedAt: row.saved_at ? new Date(row.saved_at) : null,
   };
 }
 

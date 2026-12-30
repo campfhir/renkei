@@ -16,6 +16,7 @@
  * pressed at all is decided here and tested in the model test beside it.
  */
 
+import { SOURCE_NAME, type ArtifactSourceView } from '@/lib/chat/artifact-source';
 import {
   parseCell,
   type DocumentOutline,
@@ -58,6 +59,10 @@ export interface EditorState {
   error: string | null;
   filename: string;
   canEdit: boolean;
+  /** Where the file was copied from, and the version last saved back there; null for a file of here. */
+  source: ArtifactSourceView | null;
+  /** True while the file is on its way back to where it came from. */
+  savingBack: boolean;
   /** The version the outline is of. */
   version: number;
   outline: DocumentOutline | null;
@@ -97,6 +102,7 @@ export interface Loaded {
   outline: DocumentOutline;
   filename: string;
   canEdit: boolean;
+  source?: ArtifactSourceView | null;
 }
 
 export type EditorAction =
@@ -140,6 +146,10 @@ export type EditorAction =
   | { type: 'indented'; part: string; by: -1 | 1 }
   | { type: 'saveFailed'; error: string; stale: boolean }
   | { type: 'noticeDismissed' }
+  /** Save back was pressed: the file as it is now goes over its original. */
+  | { type: 'saveBackStarted' }
+  | { type: 'savedBack'; version: number }
+  | { type: 'saveBackFailed'; error: string }
   | { type: 'versionsLoaded'; versions: VersionRow[] }
   | { type: 'versionChosen'; version: number }
   /** The earlier version asked for has been read. */
@@ -162,6 +172,8 @@ export function initEditor(filename: string): EditorState {
     error: null,
     filename,
     canEdit: false,
+    source: null,
+    savingBack: false,
     version: 1,
     outline: null,
     drafts: {},
@@ -374,6 +386,29 @@ export function saving(state: EditorState): boolean {
   return state.sending !== null || state.queue.length > 0;
 }
 
+/**
+ * Whether the file can go back over its original now: it was copied from
+ * somewhere, it is the owner looking at it as it is, every change has
+ * landed, and this version is not the one already there.
+ */
+export function canSaveBack(state: EditorState): boolean {
+  return (
+    state.source !== null &&
+    editable(state) &&
+    !saving(state) &&
+    !state.savingBack &&
+    state.source.savedVersion !== state.version
+  );
+}
+
+/** What the save-back press reads: where it goes, and whether this version is already there. */
+export function saveBackLabel(state: EditorState): string | null {
+  if (!state.source || !state.canEdit) return null;
+  const place = SOURCE_NAME[state.source.connector];
+  if (state.savingBack) return `Saving to ${place}…`;
+  return state.source.savedVersion === state.version ? `Saved to ${place}` : `Save to ${place}`;
+}
+
 /** The request to send now, or null: nothing waits, or one is still out. */
 export function nextRequest(state: EditorState): { baseVersion: number; ops: EditOp[] } | null {
   if (state.sending !== null || state.queue.length === 0 || state.stale) return null;
@@ -402,6 +437,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         ...initEditor(action.file.filename),
         status: 'ready',
         canEdit: action.file.canEdit,
+        source: action.file.source ?? null,
         version: action.file.version,
         outline: action.file.outline,
         versions: state.versions,
@@ -551,6 +587,16 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       };
     case 'noticeDismissed':
       return { ...state, notice: null };
+    case 'saveBackStarted':
+      return canSaveBack(state) ? { ...state, savingBack: true, notice: null } : state;
+    case 'savedBack':
+      return {
+        ...state,
+        savingBack: false,
+        source: state.source ? { ...state.source, savedVersion: action.version } : null,
+      };
+    case 'saveBackFailed':
+      return { ...state, savingBack: false, notice: action.error };
     case 'versionsLoaded':
       return { ...state, versions: action.versions };
     case 'versionChosen': {

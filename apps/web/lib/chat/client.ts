@@ -4,6 +4,7 @@
  * never throws.
  */
 
+import type { ArtifactSourceView } from './artifact-source';
 import type { McpToolResult } from '@renkei/mcp-client';
 import { getJson, reportFetchFailure, sendJsonFull } from '@/lib/fetch-json';
 import { uploadInParts } from '@/lib/uploads/send-upload';
@@ -569,8 +570,19 @@ export const chatClient = {
   attachmentUrl: (attachmentId: string) => `${base()}/attachments/${attachmentId}`,
   /** The file as parts and fields (lib/chat/artifact-edit.ts), as it is or as it was at `version`. */
   artifactOutline: (artifactId: string, version: number | null = null) =>
-    getJson<{ version: number; outline: DocumentOutline; filename: string; canEdit: boolean }>(
-      `${base()}/artifacts/${artifactId}/outline${version === null ? '' : `?version=${version}`}`
+    getJson<{
+      version: number;
+      outline: DocumentOutline;
+      filename: string;
+      canEdit: boolean;
+      source?: ArtifactSourceView | null;
+    }>(`${base()}/artifacts/${artifactId}/outline${version === null ? '' : `?version=${version}`}`),
+  /** Writes the file as it is now over the original it was copied from (artifact-save-back.ts). */
+  saveArtifactBack: (artifactId: string) =>
+    sendJsonFull<{ savedVersion?: number }>(
+      `${base()}/artifacts/${artifactId}/save-back`,
+      'POST',
+      {}
     ),
   /** A link a desktop app opens the file from (lib/chat/open-link.ts); a path on this origin. */
   artifactOpenLink: (artifactId: string) =>

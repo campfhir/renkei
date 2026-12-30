@@ -57,7 +57,9 @@ import {
   canRemove,
   canRestore,
   cellText,
+  canSaveBack,
   chartPlaces,
+  saveBackLabel,
   chartSpecOf,
   GRID,
   editable,
@@ -1255,6 +1257,7 @@ export default function DocumentEditor({
 
   // The pictures are drawn from the bytes of the version on screen.
   const shownVersion = state.viewing ?? state.version;
+  const saveBack = saveBackLabel(state);
   const ready = state.status === 'ready';
   const drawn = ready && shownOutline(state)?.kind === 'slides';
   useEffect(() => {
@@ -1345,6 +1348,31 @@ export default function DocumentEditor({
           <CommentButton state={state} dispatch={dispatch} thread={FILE_THREAD} name="the file" />
         ) : null}
         {ready ? <VersionMenu state={state} dispatch={dispatch} onOpen={loadVersions} /> : null}
+        {saveBack ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!canSaveBack(state)}
+            data-testid="document-editor-save-back"
+            onClick={() => {
+              dispatch({ type: 'saveBackStarted' });
+              void chatClient
+                .saveArtifactBack(artifact.id)
+                .then(({ data, error }) =>
+                  dispatch(
+                    data?.savedVersion
+                      ? { type: 'savedBack', version: data.savedVersion }
+                      : {
+                          type: 'saveBackFailed',
+                          error: error ?? 'The file could not be saved back.',
+                        }
+                  )
+                );
+            }}
+          >
+            {saveBack}
+          </Button>
+        ) : null}
         <DownloadLink
           href={`${url}?version=${shownVersion}`}
           filename={state.filename}

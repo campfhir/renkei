@@ -11,7 +11,9 @@ import {
   canRemove,
   canRestore,
   cellText,
+  canSaveBack,
   chartPlaces,
+  saveBackLabel,
   chartSpecOf,
   editable,
   editorReducer,
@@ -935,5 +937,59 @@ describe('a sheet’s chart', () => {
   it('a pie is its first series; a kind that is not drawn has no request', () => {
     expect(chartSpecOf({ ...chart, kind: 'donut' })?.series).toEqual(['Units']);
     expect(chartSpecOf({ ...chart, kind: null, type: 'Scatter' })).toBeNull();
+  });
+});
+
+describe('a file copied from SharePoint', () => {
+  const source = {
+    connector: 'sharepoint' as const,
+    webUrl: 'https://contoso.sharepoint.com/sites/ops/deck.pptx',
+    savedVersion: null,
+  };
+  const copied = (canEdit = true) =>
+    fold(initEditor('deck.pptx'), {
+      type: 'loaded',
+      file: { version: 3, outline: three(), filename: 'deck.pptx', canEdit, source },
+    });
+
+  it('can be saved back by its owner; a file of here, or one only looked at, has no such press', () => {
+    expect(saveBackLabel(copied())).toBe('Save to SharePoint');
+    expect(canSaveBack(copied())).toBe(true);
+    expect(saveBackLabel(opened())).toBeNull();
+    expect(canSaveBack(opened())).toBe(false);
+    expect(saveBackLabel(copied(false))).toBeNull();
+    expect(canSaveBack(copied(false))).toBe(false);
+  });
+
+  it('waits for a change on its way before it goes back', () => {
+    const typed = fold(
+      copied(),
+      { type: 'typed', part: 'a', field: 'title', text: 'Welcome' },
+      { type: 'committed', part: 'a', field: 'title' }
+    );
+    expect(canSaveBack(typed)).toBe(false);
+    expect(fold(typed, { type: 'saveBackStarted' }).savingBack).toBe(false);
+  });
+
+  it('says it is saved once it is, until the file changes again', () => {
+    const going = fold(copied(), { type: 'saveBackStarted' });
+    expect(saveBackLabel(going)).toBe('Saving to SharePoint…');
+    expect(canSaveBack(going)).toBe(false);
+    const saved = fold(going, { type: 'savedBack', version: 3 });
+    expect(saveBackLabel(saved)).toBe('Saved to SharePoint');
+    expect(canSaveBack(saved)).toBe(false);
+    const changed = { ...saved, version: 4 };
+    expect(saveBackLabel(changed)).toBe('Save to SharePoint');
+    expect(canSaveBack(changed)).toBe(true);
+  });
+
+  it('a refused save says why and can be pressed again', () => {
+    const refused = fold(
+      copied(),
+      { type: 'saveBackStarted' },
+      { type: 'saveBackFailed', error: 'The file is locked for editing.' }
+    );
+    expect(refused.notice).toBe('The file is locked for editing.');
+    expect(canSaveBack(refused)).toBe(true);
   });
 });

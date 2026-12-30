@@ -120,6 +120,29 @@ const stamped = (record: ArtifactRecord | null) =>
   record ? { ...record, createdAt: null, updatedAt: record.updatedAt > at(1000) } : null;
 
 /** The model's chart has changed once: version 1 kept, version 2 the file as it is. */
+const source = (artifactId: string, itemId: string) => ({
+  artifactId,
+  connector: 'sharepoint',
+  driveId: 'drive-1',
+  itemId,
+  webUrl: `https://contoso.sharepoint.com/sites/ops/${itemId}.xlsx`,
+  organizationAccountId: null,
+});
+
+const sourceFixture = {
+  ...fixture,
+  artifact_sources: [
+    {
+      artifact_id: A.annModel,
+      connector: 'sharepoint',
+      drive_id: 'drive-1',
+      item_id: 'item-1',
+      web_url: 'https://contoso.sharepoint.com/sites/ops/item-1.xlsx',
+      created_at: at(2),
+    },
+  ],
+};
+
 const versionFixture = {
   ...fixture,
   artifact_versions: [
@@ -575,6 +598,49 @@ export const artifactScenarios: Scenario<DataStore>[] = [
       await store.artifacts.remapComments(A.annModel, { '256': null });
       await store.artifacts.remapComments(A.annModel, {});
       return [swapped, where(await store.artifacts.listComments(A.annModel))];
+    },
+  },
+  {
+    method: 'artifacts.setSource',
+    name: 'a file has one source; saying it again replaces it and forgets what was saved',
+    fixture,
+    run: async (store) => {
+      await store.artifacts.setSource(source(A.annUpload, 'item-1'));
+      await store.artifacts.markSourceSaved(A.annUpload, 2, at(9));
+      const first = await store.artifacts.getSource(A.annUpload);
+      await store.artifacts.setSource({ ...source(A.annUpload, 'item-2'), connector: 'onedrive' });
+      return [first, await store.artifacts.getSource(A.annUpload)];
+    },
+  },
+  {
+    method: 'artifacts.getSource',
+    name: 'null for a file copied from nowhere',
+    fixture: sourceFixture,
+    run: async (store) => [
+      await store.artifacts.getSource(A.annModel),
+      await store.artifacts.getSource(A.annUpload),
+    ],
+  },
+  {
+    method: 'artifacts.listSources',
+    name: 'of the files named that have one',
+    fixture: sourceFixture,
+    run: async (store) => [
+      await store.artifacts.listSources([A.annModel, A.annUpload, A.bobShared]),
+      await store.artifacts.listSources([]),
+    ],
+  },
+  {
+    method: 'artifacts.markSourceSaved',
+    name: 'notes the version written over the original, and when',
+    fixture: sourceFixture,
+    run: async (store) => {
+      await store.artifacts.markSourceSaved(A.annModel, 3, at(9));
+      await store.artifacts.markSourceSaved(A.annUpload, 1, at(9));
+      return [
+        await store.artifacts.getSource(A.annModel),
+        await store.artifacts.getSource(A.annUpload),
+      ];
     },
   },
   {

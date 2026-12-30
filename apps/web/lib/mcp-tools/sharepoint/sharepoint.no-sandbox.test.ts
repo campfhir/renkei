@@ -109,6 +109,7 @@ const TOOLS = [
   'sharepoint_get_document',
   'sharepoint_read_document',
   'sharepoint_download_document',
+  'sharepoint_open_document',
   'sharepoint_search_documents',
   'sharepoint_create_folder',
   'sharepoint_rename_document',

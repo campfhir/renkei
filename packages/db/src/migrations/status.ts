@@ -289,6 +289,7 @@ export const EXPECTED_MIGRATIONS = [
   '263-reports',
   '264-artifact-versions',
   '265-artifact-comments',
+  '266-artifact-sources',
 ];
 
 export interface MigrationStatus {
