@@ -1798,6 +1798,7 @@ exports[`scenarios: a-b artifacts.getSource: null for a file copied from nowhere
   {
     "artifactId": "00000000-0000-4000-8000-000000001002",
     "connector": "sharepoint",
+    "contentTag": null,
     "driveId": "drive-1",
     "itemId": "item-1",
     "organizationAccountId": null,
@@ -2139,6 +2140,7 @@ exports[`scenarios: a-b artifacts.listSources: of the files named that have one 
     {
       "artifactId": "00000000-0000-4000-8000-000000001002",
       "connector": "sharepoint",
+      "contentTag": null,
       "driveId": "drive-1",
       "itemId": "item-1",
       "organizationAccountId": null,
@@ -2219,6 +2221,7 @@ exports[`scenarios: a-b artifacts.markSourceSaved: notes the version written ove
   {
     "artifactId": "00000000-0000-4000-8000-000000001002",
     "connector": "sharepoint",
+    "contentTag": "c:7",
     "driveId": "drive-1",
     "itemId": "item-1",
     "organizationAccountId": null,
@@ -2536,6 +2539,7 @@ exports[`scenarios: a-b artifacts.setSource: a file has one source; saying it ag
   {
     "artifactId": "00000000-0000-4000-8000-000000001001",
     "connector": "sharepoint",
+    "contentTag": "c:2",
     "driveId": "drive-1",
     "itemId": "item-1",
     "organizationAccountId": null,
@@ -2548,6 +2552,7 @@ exports[`scenarios: a-b artifacts.setSource: a file has one source; saying it ag
   {
     "artifactId": "00000000-0000-4000-8000-000000001001",
     "connector": "onedrive",
+    "contentTag": "c:1",
     "driveId": "drive-1",
     "itemId": "item-2",
     "organizationAccountId": null,

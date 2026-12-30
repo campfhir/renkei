@@ -61,8 +61,10 @@ export interface EditorState {
   canEdit: boolean;
   /** Where the file was copied from, and the version last saved back there; null for a file of here. */
   source: ArtifactSourceView | null;
-  /** True while the file is on its way back to where it came from. */
+  /** True while the file is on its way back to where it came from, or the original on its way here. */
   savingBack: boolean;
+  /** True when a save was refused because someone changed the original: the owner chooses. */
+  conflict: boolean;
   /** The version the outline is of. */
   version: number;
   outline: DocumentOutline | null;
@@ -148,6 +150,13 @@ export type EditorAction =
   | { type: 'noticeDismissed' }
   /** Save back was pressed: the file as it is now goes over its original. */
   | { type: 'saveBackStarted' }
+  /** The original changed since this copy last matched it; nothing was written. */
+  | { type: 'saveBackConflicted' }
+  /** Write over the original all the same. */
+  | { type: 'overwriteChosen' }
+  /** Take the original as it is now instead; the file is read again when it arrives. */
+  | { type: 'originalChosen' }
+  | { type: 'conflictDismissed' }
   | { type: 'savedBack'; version: number }
   | { type: 'saveBackFailed'; error: string }
   | { type: 'versionsLoaded'; versions: VersionRow[] }
@@ -174,6 +183,7 @@ export function initEditor(filename: string): EditorState {
     canEdit: false,
     source: null,
     savingBack: false,
+    conflict: false,
     version: 1,
     outline: null,
     drafts: {},
@@ -397,8 +407,15 @@ export function canSaveBack(state: EditorState): boolean {
     editable(state) &&
     !saving(state) &&
     !state.savingBack &&
+    !state.conflict &&
     state.source.savedVersion !== state.version
   );
+}
+
+/** What the choice says when the original changed; null when there is none to make. */
+export function conflictText(state: EditorState): string | null {
+  if (!state.conflict || !state.source) return null;
+  return `Someone changed this file in ${SOURCE_NAME[state.source.connector]} since you brought it in.`;
 }
 
 /** What the save-back press reads: where it goes, and whether this version is already there. */
@@ -589,14 +606,24 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...state, notice: null };
     case 'saveBackStarted':
       return canSaveBack(state) ? { ...state, savingBack: true, notice: null } : state;
+    case 'saveBackConflicted':
+      return { ...state, savingBack: false, conflict: true };
+    case 'overwriteChosen':
+    case 'originalChosen':
+      return state.conflict && !state.savingBack
+        ? { ...state, savingBack: true, notice: null }
+        : state;
+    case 'conflictDismissed':
+      return state.savingBack ? state : { ...state, conflict: false };
     case 'savedBack':
       return {
         ...state,
         savingBack: false,
+        conflict: false,
         source: state.source ? { ...state.source, savedVersion: action.version } : null,
       };
     case 'saveBackFailed':
-      return { ...state, savingBack: false, notice: action.error };
+      return { ...state, savingBack: false, conflict: false, notice: action.error };
     case 'versionsLoaded':
       return { ...state, versions: action.versions };
     case 'versionChosen': {

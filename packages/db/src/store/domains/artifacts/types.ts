@@ -68,6 +68,8 @@ export interface ArtifactSourceRecord {
   webUrl: string;
   /** The organization's account that read it; null for the person's own connection. */
   organizationAccountId: string | null;
+  /** The original's content tag when this file last matched it; null when it gave none. */
+  contentTag: string | null;
   /** The version here last written over the original; null until one is. */
   savedVersion: number | null;
   savedAt: Date | null;
@@ -248,8 +250,16 @@ export interface ArtifactStore {
   getSource(artifactId: string): Promise<ArtifactSourceRecord | null>;
   /** The sources of these files, in no order; a file copied from nowhere has none. */
   listSources(artifactIds: readonly string[]): Promise<ArtifactSourceRecord[]>;
-  /** Notes that `version` of the file was written over its original at `now`. */
-  markSourceSaved(artifactId: string, version: number, now: Date): Promise<void>;
+  /**
+   * Notes that `version` of the file and its original were made the same at
+   * `now` (one written over the other), the original then at `contentTag`.
+   */
+  markSourceSaved(
+    artifactId: string,
+    version: number,
+    now: Date,
+    contentTag: string | null
+  ): Promise<void>;
   listVersions(artifactId: string): Promise<ArtifactVersionRecord[]>;
   getVersion(artifactId: string, version: number): Promise<ArtifactVersionRecord | null>;
   /**

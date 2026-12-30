@@ -8,6 +8,10 @@ import { type Kysely, sql } from 'kysely';
  * original at, and the connection that read it (`organization_account_id`
  * when an organization's account did, a person's own otherwise).
  *
+ * `content_tag` is the original's content as it was when this file last
+ * matched it (Graph's cTag): when the copy was taken, and after each save
+ * back. An original whose tag has moved on was changed by someone else.
+ *
  * `saved_version` is the version of the file here that was last written
  * over the original, and `saved_at` when; both null until it is saved
  * back once. One source per file, gone with it.
@@ -25,6 +29,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn('item_id', 'text', (col) => col.notNull())
     .addColumn('web_url', 'text', (col) => col.notNull())
     .addColumn('organization_account_id', 'uuid')
+    .addColumn('content_tag', 'text')
     .addColumn('saved_version', 'integer')
     .addColumn('saved_at', 'timestamptz')
     .addColumn('created_at', 'timestamptz', (col) => col.notNull().defaultTo(sql`NOW()`))

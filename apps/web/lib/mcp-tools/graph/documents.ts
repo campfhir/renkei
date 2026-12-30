@@ -517,6 +517,7 @@ export function registerDocumentTools(
         organizationAccountId: options.usesMyDrive
           ? null
           : (context.sharepointOrganizationAccountId ?? null),
+        contentTag: str(downloaded.val.item.cTag) || str(downloaded.val.item.eTag) || null,
       };
       return {
         content: [

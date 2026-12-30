@@ -89,6 +89,7 @@ export function sourceFromRow(row: Selectable<ArtifactSources>): ArtifactSourceR
     itemId: row.item_id,
     webUrl: row.web_url,
     organizationAccountId: row.organization_account_id,
+    contentTag: row.content_tag,
     savedVersion: row.saved_version,
     savedAt: row.saved_at ? new Date(row.saved_at) : null,
   };

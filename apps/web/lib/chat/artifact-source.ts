@@ -18,6 +18,8 @@ export interface ArtifactSource {
   webUrl: string;
   /** The organization's account that read it; null for the person's own connection. */
   organizationAccountId: string | null;
+  /** The original's content tag as it was copied (Graph's cTag); null when it gave none. */
+  contentTag: string | null;
 }
 
 /** What the Library and the editor show of a file's source. */
@@ -40,7 +42,7 @@ export function isSourceConnector(value: unknown): value is SourceConnector {
 /** A tool's word on where a file came from; null when it gave none, or one that is not whole. */
 export function parseArtifactSource(raw: unknown): ArtifactSource | null {
   if (!isRecord(raw)) return null;
-  const { connector, driveId, itemId, webUrl, organizationAccountId } = raw;
+  const { connector, driveId, itemId, webUrl, organizationAccountId, contentTag } = raw;
   if (!isSourceConnector(connector)) return null;
   if (!isString(driveId) || !driveId || !isString(itemId) || !itemId) return null;
   if (!isString(webUrl) || !/^https:\/\//.test(webUrl)) return null;
@@ -51,5 +53,6 @@ export function parseArtifactSource(raw: unknown): ArtifactSource | null {
     webUrl,
     organizationAccountId:
       isString(organizationAccountId) && organizationAccountId ? organizationAccountId : null,
+    contentTag: isString(contentTag) && contentTag ? contentTag : null,
   };
 }

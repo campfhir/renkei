@@ -9,10 +9,24 @@ const whole = {
 
 describe('where a tool says a file came from', () => {
   it('is kept when it names the connector, the drive, the item and an https address', () => {
-    expect(parseArtifactSource(whole)).toEqual({ ...whole, organizationAccountId: null });
+    expect(parseArtifactSource(whole)).toEqual({
+      ...whole,
+      organizationAccountId: null,
+      contentTag: null,
+    });
     expect(
-      parseArtifactSource({ ...whole, connector: 'onedrive', organizationAccountId: 'acct-1' })
-    ).toEqual({ ...whole, connector: 'onedrive', organizationAccountId: 'acct-1' });
+      parseArtifactSource({
+        ...whole,
+        connector: 'onedrive',
+        organizationAccountId: 'acct-1',
+        contentTag: 'c:4',
+      })
+    ).toEqual({
+      ...whole,
+      connector: 'onedrive',
+      organizationAccountId: 'acct-1',
+      contentTag: 'c:4',
+    });
   });
 
   it('is dropped when any part is missing or it names something else', () => {

@@ -17,6 +17,7 @@
  * reach; on a phone it is the whole screen.
  */
 
+import { SOURCE_NAME } from '@/lib/chat/artifact-source';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -59,6 +60,7 @@ import {
   cellText,
   canSaveBack,
   chartPlaces,
+  conflictText,
   saveBackLabel,
   chartSpecOf,
   GRID,
@@ -1258,6 +1260,25 @@ export default function DocumentEditor({
   // The pictures are drawn from the bytes of the version on screen.
   const shownVersion = state.viewing ?? state.version;
   const saveBack = saveBackLabel(state);
+  const conflict = conflictText(state);
+  const place = state.source ? SOURCE_NAME[state.source.connector] : '';
+  /** Sends the file back to where it came from; `overwrite` over an original that changed. */
+  const sendBack = async (overwrite: boolean) => {
+    const { data, error } = await chatClient.saveArtifactBack(artifact.id, overwrite);
+    if (data?.savedVersion) dispatch({ type: 'savedBack', version: data.savedVersion });
+    else if (data?.code === 'changed') dispatch({ type: 'saveBackConflicted' });
+    else {
+      dispatch({ type: 'saveBackFailed', error: error ?? 'The file could not be saved back.' });
+    }
+  };
+  /** Takes the original as it is now; the file is read again when it has arrived. */
+  const takeTheirs = async () => {
+    const { data, error } = await chatClient.takeArtifactOriginal(artifact.id);
+    if (data?.version) await load();
+    else {
+      dispatch({ type: 'saveBackFailed', error: error ?? 'The file could not be brought in.' });
+    }
+  };
   const ready = state.status === 'ready';
   const drawn = ready && shownOutline(state)?.kind === 'slides';
   useEffect(() => {
@@ -1356,18 +1377,7 @@ export default function DocumentEditor({
             data-testid="document-editor-save-back"
             onClick={() => {
               dispatch({ type: 'saveBackStarted' });
-              void chatClient
-                .saveArtifactBack(artifact.id)
-                .then(({ data, error }) =>
-                  dispatch(
-                    data?.savedVersion
-                      ? { type: 'savedBack', version: data.savedVersion }
-                      : {
-                          type: 'saveBackFailed',
-                          error: error ?? 'The file could not be saved back.',
-                        }
-                  )
-                );
+              void sendBack(false);
             }}
           >
             {saveBack}
@@ -1388,6 +1398,45 @@ export default function DocumentEditor({
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3 sm:px-4">
         {state.status === 'failed' ? <Notice tone="error">{state.error}</Notice> : null}
+        {conflict ? (
+          <Notice
+            tone="warning"
+            className="mb-3 flex flex-wrap items-center gap-2"
+            data-testid="document-editor-conflict"
+          >
+            <span className="min-w-48 flex-1">{conflict}</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={state.savingBack}
+              onClick={() => {
+                dispatch({ type: 'originalChosen' });
+                void takeTheirs();
+              }}
+            >
+              Take the {place} version
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              disabled={state.savingBack}
+              onClick={() => {
+                dispatch({ type: 'overwriteChosen' });
+                void sendBack(true);
+              }}
+            >
+              Overwrite it
+            </Button>
+            <Button
+              size="sm"
+              variant="quiet"
+              disabled={state.savingBack}
+              onClick={() => dispatch({ type: 'conflictDismissed' })}
+            >
+              Not now
+            </Button>
+          </Notice>
+        ) : null}
         {state.notice ? (
           <Notice tone="error" className="mb-3 flex items-center gap-3">
             <span className="flex-1">{state.notice}</span>

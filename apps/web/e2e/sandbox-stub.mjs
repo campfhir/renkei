@@ -4362,6 +4362,7 @@ SHAREPOINT_FILES.set('file-rota', {
     size: 30,
     webUrl: `${SHAREPOINT_DOCS}/Rota.csv`,
     file: { mimeType: 'text/csv' },
+    cTag: 'c:1',
     parentReference: { driveId: 'drive-docs', id: 'root-docs' },
   },
   bytes: Buffer.from('Week,On call\nWeek 1,Ada\nWeek 2,Grace\n'),
@@ -4411,6 +4412,8 @@ function handleGraph(request, url, response) {
     request.on('end', () => {
       file.bytes = Buffer.concat(chunks);
       file.item.size = file.bytes.length;
+      // Its content tag moves on with every write, as Graph's does.
+      file.item.cTag = `c:${Number(String(file.item.cTag ?? 'c:0').slice(2)) + 1}`;
       json(response, 200, file.item);
     });
     return;

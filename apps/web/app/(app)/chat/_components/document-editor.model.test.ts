@@ -13,6 +13,7 @@ import {
   cellText,
   canSaveBack,
   chartPlaces,
+  conflictText,
   saveBackLabel,
   chartSpecOf,
   editable,
@@ -981,6 +982,45 @@ describe('a file copied from SharePoint', () => {
     const changed = { ...saved, version: 4 };
     expect(saveBackLabel(changed)).toBe('Save to SharePoint');
     expect(canSaveBack(changed)).toBe(true);
+  });
+
+  it('is not written over an original someone changed until its owner says which to keep', () => {
+    const asked = fold(copied(), { type: 'saveBackStarted' }, { type: 'saveBackConflicted' });
+    expect(conflictText(asked)).toBe(
+      'Someone changed this file in SharePoint since you brought it in.'
+    );
+    expect(canSaveBack(asked)).toBe(false);
+    expect(asked.savingBack).toBe(false);
+
+    // Writing over it is a second, deliberate press.
+    const over = fold(asked, { type: 'overwriteChosen' });
+    expect(over.savingBack).toBe(true);
+    const done = fold(over, { type: 'savedBack', version: 3 });
+    expect(conflictText(done)).toBeNull();
+    expect(saveBackLabel(done)).toBe('Saved to SharePoint');
+
+    // Taking theirs reads the file again: what arrives is in step with the original.
+    const theirs = fold(asked, { type: 'originalChosen' });
+    expect(theirs.savingBack).toBe(true);
+    const arrived = fold(theirs, {
+      type: 'loaded',
+      file: {
+        version: 4,
+        outline: three(),
+        filename: 'deck.pptx',
+        canEdit: true,
+        source: { ...source, savedVersion: 4 },
+      },
+    });
+    expect(conflictText(arrived)).toBeNull();
+    expect(saveBackLabel(arrived)).toBe('Saved to SharePoint');
+
+    // Left alone, the file stays as it is and can be saved another time.
+    const left = fold(asked, { type: 'conflictDismissed' });
+    expect(conflictText(left)).toBeNull();
+    expect(canSaveBack(left)).toBe(true);
+    // Neither choice is offered where nothing was asked.
+    expect(fold(copied(), { type: 'overwriteChosen' }).savingBack).toBe(false);
   });
 
   it('a refused save says why and can be pressed again', () => {

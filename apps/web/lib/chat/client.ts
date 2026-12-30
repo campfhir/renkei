@@ -578,9 +578,16 @@ export const chatClient = {
       source?: ArtifactSourceView | null;
     }>(`${base()}/artifacts/${artifactId}/outline${version === null ? '' : `?version=${version}`}`),
   /** Writes the file as it is now over the original it was copied from (artifact-save-back.ts). */
-  saveArtifactBack: (artifactId: string) =>
-    sendJsonFull<{ savedVersion?: number }>(
+  saveArtifactBack: (artifactId: string, overwrite: boolean) =>
+    sendJsonFull<{ savedVersion?: number; code?: string }>(
       `${base()}/artifacts/${artifactId}/save-back`,
+      'POST',
+      { overwrite }
+    ),
+  /** Takes the original as it is now as the file's next version here. */
+  takeArtifactOriginal: (artifactId: string) =>
+    sendJsonFull<{ version?: number }>(
+      `${base()}/artifacts/${artifactId}/take-original`,
       'POST',
       {}
     ),

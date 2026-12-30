@@ -399,6 +399,7 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         item_id: source.itemId,
         web_url: source.webUrl,
         organization_account_id: source.organizationAccountId,
+        content_tag: source.contentTag,
       };
       await db()
         .insertInto('artifact_sources')
@@ -425,10 +426,10 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         .execute();
       return rows.map(sourceFromRow);
     },
-    async markSourceSaved(artifactId, version, now) {
+    async markSourceSaved(artifactId, version, now, contentTag) {
       await db()
         .updateTable('artifact_sources')
-        .set({ saved_version: version, saved_at: now })
+        .set({ saved_version: version, saved_at: now, content_tag: contentTag })
         .where('artifact_id', '=', artifactId)
         .execute();
     },

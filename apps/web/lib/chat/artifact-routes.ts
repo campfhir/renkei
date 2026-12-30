@@ -54,7 +54,7 @@ import {
 import { deferDigest } from './artifact-digest';
 import { parseOps } from '@renkei/document-edit';
 import { EDIT_ERROR_STATUS, editArtifact, readArtifactOutline } from './artifact-edit';
-import { saveArtifactBack, sourceViewOf } from './artifact-save-back';
+import { saveArtifactBack, sourceViewOf, takeOriginal } from './artifact-save-back';
 import { listArtifactVersions, restoreArtifactVersion } from './artifact-versions';
 import { parseLibraryQuery } from './artifact-library-params';
 import { queryLibrary } from './artifact-library-query';
@@ -336,7 +336,11 @@ export async function saveBackRoute(request: NextRequest, artifactId: string): P
   if (access.role !== 'owner') {
     return jsonError(403, 'forbidden', 'Only the file’s owner can save it back.');
   }
-  const saved = await saveArtifactBack(session.subject, access, new Date());
+  const body = await readJsonBody(request);
+  const saved = await saveArtifactBack(session.subject, access, {
+    overwrite: body.overwrite === true,
+    now: new Date(),
+  });
   if (saved.ok) {
     logger.info('{actor} saved "{filename}" back over its original in {connector}', {
       component: 'chat/artifact-save-back',
@@ -351,6 +355,9 @@ export async function saveBackRoute(request: NextRequest, artifactId: string): P
   if (saved.reason === 'no-source') {
     return jsonError(409, 'no-source', 'This file was not copied from SharePoint or OneDrive.');
   }
+  if (saved.reason === 'changed') {
+    return jsonError(409, 'changed', 'The original was changed since this copy was taken.');
+  }
   if (saved.reason === 'unreadable') return readBytesError(saved.error);
   logger.warn(
     '{actor} tried to save "{filename}" back over its original, but it was refused ({detail}); the original is unchanged',
@@ -363,6 +370,55 @@ export async function saveBackRoute(request: NextRequest, artifactId: string): P
     }
   );
   return jsonError(502, 'refused', saved.detail);
+}
+
+/**
+ * POST: takes the original as it is now as the file's next version
+ * (artifact-save-back.ts), for an owner whose save was refused because
+ * the original had changed.
+ */
+export async function takeOriginalRoute(
+  request: NextRequest,
+  artifactId: string
+): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  if (access.role !== 'owner') return actError('FORBIDDEN');
+  const settingsResult = await getOrgSettings();
+  const settings = settingsResult.ok ? settingsResult.val : null;
+  const taken = await takeOriginal(session.subject, access, {
+    now: new Date(),
+    maxBytes: settings?.maxAttachmentBytes ?? 20_971_520,
+    redactor: settings ? createOutboundRedactor(settings) : null,
+  });
+  if (taken.ok) {
+    deferDigest(session.subject, [taken.row], after);
+    logger.info('{actor} took "{filename}" as it is in its original, as version {version} here', {
+      component: 'chat/artifact-save-back',
+      ...who(session),
+      filename: access.row.filename,
+      artifactId: access.row.id,
+      version: taken.version,
+    });
+    return NextResponse.json({ version: taken.version });
+  }
+  if (taken.reason === 'no-source') {
+    return jsonError(409, 'no-source', 'This file was not copied from SharePoint or OneDrive.');
+  }
+  logger.warn(
+    '{actor} tried to take "{filename}" as it is in its original, but it was refused ({detail}); the file here is unchanged',
+    {
+      component: 'chat/artifact-save-back',
+      ...who(session),
+      filename: access.row.filename,
+      artifactId: access.row.id,
+      detail: taken.detail,
+    }
+  );
+  return jsonError(502, 'refused', taken.detail);
 }
 
 /** GET: the file's versions, newest first, to anyone who may read it. */

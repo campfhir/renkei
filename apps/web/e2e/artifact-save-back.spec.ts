@@ -91,7 +91,65 @@ test('a SharePoint file is brought into a chat, changed, and saved back over the
     await expect(save).toBeDisabled();
     await reviewShot(page, { path: testInfo.outputPath('saved-back.png') });
     expect(await (await original()).text()).toBe(`Week,On call\nWeek 1,Ada\nWeek 2,${tag}\n`);
+
+    // Someone else changes the original; a change made here is then not
+    // written over theirs unasked.
+    const theirs = `Week,On call\nWeek 1,Linus\nWeek 2,${tag}\n`;
+    const written = await request.put(ORIGINAL, {
+      headers: { authorization: 'Bearer spec', 'content-type': 'text/csv' },
+      data: theirs,
+    });
+    expect(written.ok()).toBe(true);
+    const mine = editor.getByRole('textbox', { name: 'B2', exact: true });
+    const editedAgain = page.waitForResponse(
+      (response) => response.url().endsWith('/edits') && response.request().method() === 'POST'
+    );
+    await mine.fill('Margaret');
+    await mine.press('Enter');
+    expect((await editedAgain).status()).toBe(200);
+    const refused = page.waitForResponse((response) => response.url().endsWith('/save-back'));
+    await save.click();
+    expect((await refused).status()).toBe(409);
+    const choice = editor.getByTestId('document-editor-conflict');
+    await expect(choice).toContainText('Someone changed this file in SharePoint');
+    expect(await (await original()).text()).toBe(theirs);
+    await reviewShot(page, { path: testInfo.outputPath('changed.png') });
+
+    // Taking theirs makes it the next version here; what was typed stays in the versions before.
+    await choice.getByRole('button', { name: 'Take the SharePoint version' }).click();
+    await expect(mine).toHaveValue('Linus');
+    await expect(choice).toHaveCount(0);
+    await expect(save).toHaveText('Saved to SharePoint');
+
+    // Changed there again, and this time written over: a second, deliberate press.
+    expect(
+      (
+        await request.put(ORIGINAL, {
+          headers: { authorization: 'Bearer spec', 'content-type': 'text/csv' },
+          data: 'Week,On call\n',
+        })
+      ).ok()
+    ).toBe(true);
+    const editedThird = page.waitForResponse(
+      (response) => response.url().endsWith('/edits') && response.request().method() === 'POST'
+    );
+    await mine.fill('Margaret');
+    await mine.press('Enter');
+    expect((await editedThird).status()).toBe(200);
+    await save.click();
+    const over = page.waitForResponse(
+      (response) => response.url().endsWith('/save-back') && response.status() === 200
+    );
+    await choice.getByRole('button', { name: 'Overwrite it' }).click();
+    await over;
+    await expect(save).toHaveText('Saved to SharePoint');
+    expect(await (await original()).text()).toBe(`Week,On call\nWeek 1,Margaret\nWeek 2,${tag}\n`);
   } finally {
+    // The stand-in keeps the file between runs: put it back as it started.
+    await request.put(ORIGINAL, {
+      headers: { authorization: 'Bearer spec', 'content-type': 'text/csv' },
+      data: 'Week,On call\nWeek 1,Ada\nWeek 2,Grace\n',
+    });
     await removeModel(page.request, modelId);
   }
 });

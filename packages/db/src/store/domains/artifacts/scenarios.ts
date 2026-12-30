@@ -127,6 +127,7 @@ const source = (artifactId: string, itemId: string) => ({
   itemId,
   webUrl: `https://contoso.sharepoint.com/sites/ops/${itemId}.xlsx`,
   organizationAccountId: null,
+  contentTag: 'c:1',
 });
 
 const sourceFixture = {
@@ -606,7 +607,7 @@ export const artifactScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => {
       await store.artifacts.setSource(source(A.annUpload, 'item-1'));
-      await store.artifacts.markSourceSaved(A.annUpload, 2, at(9));
+      await store.artifacts.markSourceSaved(A.annUpload, 2, at(9), 'c:2');
       const first = await store.artifacts.getSource(A.annUpload);
       await store.artifacts.setSource({ ...source(A.annUpload, 'item-2'), connector: 'onedrive' });
       return [first, await store.artifacts.getSource(A.annUpload)];
@@ -635,8 +636,8 @@ export const artifactScenarios: Scenario<DataStore>[] = [
     name: 'notes the version written over the original, and when',
     fixture: sourceFixture,
     run: async (store) => {
-      await store.artifacts.markSourceSaved(A.annModel, 3, at(9));
-      await store.artifacts.markSourceSaved(A.annUpload, 1, at(9));
+      await store.artifacts.markSourceSaved(A.annModel, 3, at(9), 'c:7');
+      await store.artifacts.markSourceSaved(A.annUpload, 1, at(9), null);
       return [
         await store.artifacts.getSource(A.annModel),
         await store.artifacts.getSource(A.annUpload),

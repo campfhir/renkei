@@ -381,6 +381,7 @@ export interface ArtifactComments {
 export interface ArtifactSources {
   artifact_id: string;
   connector: string;
+  content_tag: string | null;
   created_at: Generated<Timestamp>;
   drive_id: string;
   item_id: string;
