@@ -90,10 +90,31 @@ function parseOp(item: unknown): EditOp | null {
       return isId(item.part) && isId(item.name)
         ? { op: 'rename', part: item.part, name: item.name }
         : null;
+    case 'insertRows':
+    case 'removeRows':
+    case 'insertColumns':
+    case 'removeColumns':
+      return isId(item.part) && isCount(item.at, LAST_ROW) && isCount(item.count, MAX_SHIFT)
+        ? { op: item.op, part: item.part, at: Number(item.at), count: Number(item.count) }
+        : null;
+    case 'setColumnWidth':
+      return isId(item.part) && isCount(item.column, LAST_COLUMN) && isCount(item.width, 2000)
+        ? {
+            op: 'setColumnWidth',
+            part: item.part,
+            column: Number(item.column),
+            width: Number(item.width),
+          }
+        : null;
     default:
       return null;
   }
 }
+
+/** How many rows or columns one change puts in or takes out. */
+const MAX_SHIFT = 1000;
+const isCount = (value: unknown, most: number): boolean =>
+  Number.isInteger(value) && Number(value) >= 1 && Number(value) <= most;
 
 /** One thing that was done, as its editor words it ("Moved slide 3 to 1"). */
 export interface Done {

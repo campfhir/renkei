@@ -103,6 +103,19 @@ export interface EditorState {
   thread: string | null;
   /** A comment being written, by the thread it is for. */
   commentDrafts: Readonly<Record<string, string>>;
+  /** The changes made since the file was opened, oldest first: the version each was made to, and what it was. */
+  done: readonly { from: number; ops: readonly EditOp[] }[];
+  /** The changes undone, the next to make again last; a new change empties it. */
+  undone: readonly (readonly EditOp[])[];
+  /**
+   * Widths a person gave columns of a file that keeps none (a CSV), by
+   * part and then by the column's place: theirs while the editor is open.
+   */
+  widths: Readonly<Record<string, Readonly<Record<number, number>>>>;
+  /** True while the file is on its way back a step. */
+  undoing: boolean;
+  /** True while the request that is out makes an undone change again. */
+  redoing: boolean;
 }
 
 export interface Loaded {
@@ -171,7 +184,21 @@ export type EditorAction =
   /** The earlier version asked for has been read. */
   | { type: 'versionOpened'; version: number; outline: DocumentOutline }
   | { type: 'commentsLoaded'; comments: CommentRow[] }
+  /** Changes to a sheet made at once: a paste, cells emptied, rows or columns put in or taken out. */
+  | { type: 'changed'; ops: readonly EditOp[] }
+  /** A column, by its place from 0, was dragged to a width in pixels. */
+  | { type: 'columnSized'; part: string; column: number; width: number }
+  /** Something asked for is not done, and why. */
+  | { type: 'refused'; why: string }
+  /** Undo was pressed, and the request to step back went out. */
+  | { type: 'undoStarted' }
+  | { type: 'undid'; version: number; outline: DocumentOutline }
+  | { type: 'undoFailed'; error: string }
+  /** Redo was pressed: the last change undone waits to go out again. */
+  | { type: 'redone' }
   | { type: 'threadToggled'; thread: string }
+  /** Escape, or a press outside the open thread. */
+  | { type: 'threadClosed' }
   | { type: 'commentTyped'; thread: string; text: string }
   /** The comment went out: its box empties. */
   | { type: 'commentSent'; thread: string }
@@ -210,6 +237,11 @@ export function initEditor(filename: string): EditorState {
     comments: null,
     thread: null,
     commentDrafts: {},
+    widths: {},
+    done: [],
+    undone: [],
+    undoing: false,
+    redoing: false,
   };
 }
 
@@ -248,7 +280,29 @@ export function supports(state: EditorState, op: EditOpName): boolean {
 }
 
 function queued(state: EditorState, op: EditOp): EditorState {
-  return { ...state, queue: [...state.queue, op], notice: null };
+  // A new change is the end of what could be made again.
+  return { ...state, queue: [...state.queue, op], notice: null, undone: [] };
+}
+
+const idle = (state: EditorState): boolean =>
+  editable(state) && !saving(state) && !state.undoing && !state.savingBack && !state.conflict;
+
+/**
+ * Whether the last change can be taken back now. Not while text typed in
+ * a field has yet to be handed over: there the browser's own undo, of
+ * the typing, is what the keys mean.
+ */
+export function canUndo(state: EditorState): boolean {
+  return idle(state) && state.done.length > 0 && Object.keys(state.drafts).length === 0;
+}
+
+export function canRedo(state: EditorState): boolean {
+  return idle(state) && state.undone.length > 0 && Object.keys(state.drafts).length === 0;
+}
+
+/** The version an undo goes back to; null when there is nothing to undo now. */
+export function undoRequest(state: EditorState): { version: number } | null {
+  return canUndo(state) ? { version: state.done[state.done.length - 1].from } : null;
 }
 
 /**
@@ -339,6 +393,17 @@ const CATEGORY = 'Category';
  */
 export const GRID = { column: 7, row: 2, header: 2, gutter: 2.5 } as const;
 
+/** A column's width in pixels: what it is when the file gives none, and how far a drag takes it. */
+export const COLUMN_PX = { usual: GRID.column * 16, least: 32, most: 640 } as const;
+
+/** How wide each listed column of a sheet is drawn, in pixels. */
+export function columnWidths(state: EditorState, part: OutlinePart): number[] {
+  const given = state.widths[part.id];
+  return (part.grid?.columns ?? []).map(
+    (_, index) => given?.[index] ?? part.grid?.widths?.[index] ?? COLUMN_PX.usual
+  );
+}
+
 export interface PlacedChart {
   chart: OutlineChart;
   /** Where it sits over the grid and how large, in rem. */
@@ -357,7 +422,10 @@ const clamp = (value: number, least: number, most: number): number =>
  * here. One pinned to no cell, or to cells past the grid's edge, goes
  * under the grid instead.
  */
-export function chartPlaces(part: OutlinePart): {
+export function chartPlaces(
+  part: OutlinePart,
+  widths: readonly number[] = []
+): {
   placed: PlacedChart[];
   below: OutlineChart[];
   /** How far the placed charts reach, in rem: the sheet is at least this large, so none is cut off. */
@@ -365,6 +433,14 @@ export function chartPlaces(part: OutlinePart): {
 } {
   const placed: PlacedChart[] = [];
   const below: OutlineChart[] = [];
+  /** How far in a column starts, in rem, past the columns before it. */
+  const leftOf = (column: number): number => {
+    let rem = GRID.gutter;
+    for (let index = 0; index < column; index += 1) {
+      rem += (widths[index] ?? COLUMN_PX.usual) / 16;
+    }
+    return rem;
+  };
   for (const chart of part.charts ?? []) {
     const at = chart.at;
     const row = at ? at.row - (part.grid?.firstRow ?? 1) : -1;
@@ -373,7 +449,7 @@ export function chartPlaces(part: OutlinePart): {
     else {
       placed.push({
         chart,
-        left: GRID.gutter + at.column * GRID.column,
+        left: leftOf(at.column),
         top: GRID.header + row * GRID.row,
         width: clamp(at.columns * GRID.column, 18, 40),
         // A chart that is only named needs a line, not its whole place.
@@ -586,6 +662,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         outline: action.outline,
         sending: null,
         queue,
+        // One request is one step to take back, whatever it carried.
+        done: [...state.done, { from: state.version, ops: state.sending ?? [] }],
+        redoing: false,
       };
       // A draft the file now agrees with has been saved; one typed since stays.
       const drafts: Record<string, string> = {};
@@ -624,6 +703,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         drafts: {},
         notice: action.error,
         stale: action.stale,
+        // A change that would not be made again leaves nothing behind it to make.
+        undone: state.redoing ? [] : state.undone,
+        redoing: false,
       };
     case 'noticeDismissed':
       return { ...state, notice: null };
@@ -649,6 +731,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         version: action.version,
         originals: null,
         source: state.source ? { ...state.source, savedVersion: action.version } : null,
+        // The steps back were versions kept here, which saving let go.
+        done: [],
+        undone: [],
       };
     case 'saveBackFailed':
       return { ...state, savingBack: false, conflict: false, notice: action.error };
@@ -704,6 +789,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...state, comments: action.comments };
     case 'threadToggled':
       return { ...state, thread: state.thread === action.thread ? null : action.thread };
+    case 'threadClosed':
+      return state.thread === null ? state : { ...state, thread: null };
     case 'commentTyped':
       return {
         ...state,
@@ -723,6 +810,74 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         },
         notice: action.error,
       };
+    case 'changed': {
+      if (action.ops.length === 0 || !action.ops.every((op) => supports(state, op.op))) {
+        return state;
+      }
+      return { ...state, queue: [...state.queue, ...action.ops], notice: null, undone: [] };
+    }
+    case 'columnSized': {
+      const part = partOf(state, action.part);
+      if (!part?.grid || !editable(state)) return state;
+      const width = Math.round(Math.min(Math.max(action.width, COLUMN_PX.least), COLUMN_PX.most));
+      if (!supports(state, 'setColumnWidth')) {
+        return {
+          ...state,
+          widths: {
+            ...state.widths,
+            [part.id]: { ...state.widths[part.id], [action.column]: width },
+          },
+        };
+      }
+      // Shown at once at its new width; the file's answer then says the same.
+      const widths = part.grid.columns.map((_, index) =>
+        index === action.column ? width : (part.grid?.widths?.[index] ?? null)
+      );
+      const outline = state.outline && {
+        ...state.outline,
+        parts: state.outline.parts.map((candidate) =>
+          candidate.id === part.id && candidate.grid
+            ? { ...candidate, grid: { ...candidate.grid, widths } }
+            : candidate
+        ),
+      };
+      return queued(
+        { ...state, outline },
+        { op: 'setColumnWidth', part: part.id, column: action.column + 1, width }
+      );
+    }
+    case 'refused':
+      return { ...state, notice: action.why };
+    case 'undoStarted':
+      return canUndo(state) ? { ...state, undoing: true, notice: null } : state;
+    case 'undid': {
+      const last = state.done[state.done.length - 1];
+      if (!state.undoing || !last) return state;
+      return {
+        ...state,
+        undoing: false,
+        version: action.version,
+        outline: action.outline,
+        done: state.done.slice(0, -1),
+        undone: [...state.undone, last.ops],
+        editing: null,
+        renaming: null,
+        versions: null,
+      };
+    }
+    case 'undoFailed':
+      // The file is not where the steps thought it was: they are let go.
+      return { ...state, undoing: false, done: [], undone: [], notice: action.error };
+    case 'redone': {
+      if (!canRedo(state)) return state;
+      return {
+        ...state,
+        queue: [...state.undone[state.undone.length - 1]],
+        undone: state.undone.slice(0, -1),
+        redoing: true,
+        notice: null,
+      };
+    }
     case 'restoreSent':
       return state.viewing !== null && state.canEdit ? { ...state, restoring: true } : state;
     case 'restoreFailed':
@@ -809,6 +964,17 @@ export function canComment(state: EditorState): boolean {
  * A thread's comments, oldest first. The file's own thread also holds
  * the comments whose part is no longer in the file.
  */
+/** What the open thread is about, in the words its comments are filed under; null with none open. */
+export function threadName(state: EditorState): string | null {
+  if (state.thread === null) return null;
+  const outline = state.outline;
+  const index = outline?.parts.findIndex((part) => part.id === state.thread) ?? -1;
+  if (!outline || index === -1) return 'the file';
+  if (outline.kind === 'slides') return `slide ${index + 1}`;
+  if (outline.kind === 'document') return `paragraph ${index + 1}`;
+  return outline.parts[index].label;
+}
+
 export function commentsOn(state: EditorState, thread: string): CommentRow[] {
   const comments = state.comments ?? [];
   if (thread !== FILE_THREAD) return comments.filter((comment) => comment.partId === thread);

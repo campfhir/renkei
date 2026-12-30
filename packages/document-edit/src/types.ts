@@ -38,6 +38,8 @@ export interface OutlineGrid {
   values?: string[][];
   /** True when the sheet goes on past what is listed. */
   truncated: boolean;
+  /** Each listed column's width in pixels where the file gives it one; null for the default. */
+  widths?: (number | null)[];
 }
 
 /** A chart a sheet holds, as the figures it draws. */
@@ -90,7 +92,12 @@ export type EditOpName =
   | 'setNotes'
   | 'setLayout'
   | 'rename'
-  | 'indent';
+  | 'indent'
+  | 'insertRows'
+  | 'removeRows'
+  | 'insertColumns'
+  | 'removeColumns'
+  | 'setColumnWidth';
 
 export interface DocumentOutline {
   kind: DocumentKind;
@@ -117,7 +124,15 @@ export type EditOp =
   | { op: 'setLayout'; part: string; layout: string }
   | { op: 'rename'; part: string; name: string }
   /** One step further in, or back out. */
-  | { op: 'indent'; part: string; by: 1 | -1 };
+  | { op: 'indent'; part: string; by: 1 | -1 }
+  /**
+   * `count` empty rows or columns put in before the one numbered `at`,
+   * or `count` taken out from `at` on. Both count from 1: A is column 1.
+   */
+  | { op: 'insertRows' | 'removeRows'; part: string; at: number; count: number }
+  | { op: 'insertColumns' | 'removeColumns'; part: string; at: number; count: number }
+  /** A column, counted from 1, drawn `width` pixels wide. */
+  | { op: 'setColumnWidth'; part: string; column: number; width: number };
 
 export type EditErrorCode =
   /** The bytes are not a file of this type, or one this editor cannot take apart. */
@@ -166,6 +181,6 @@ export interface DocumentEditor {
 }
 
 /** How many operations one edit may carry. */
-export const MAX_OPS = 200;
+export const MAX_OPS = 2500;
 /** How long one field's text may be. */
 export const MAX_FIELD_CHARS = 20_000;

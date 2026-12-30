@@ -146,6 +146,7 @@ export function fileEditTools(): LocalTool[] {
           '{"op":"setNotes","part":id,"text":…} (speaker notes); {"op":"move","part":id,"to":n} (n counts from 0); ' +
           '{"op":"remove","part":id}; {"op":"duplicate","part":id}; {"op":"add","after":id or null,"text":…}; ' +
           '{"op":"setLayout","part":id,"layout":id} (a slide’s layout, or the kind of block a paragraph is); {"op":"indent","part":id,"by":1 or -1} (a paragraph or list item, a step in or out); {"op":"rename","part":id,"name":…} (a sheet). ' +
+          'In a sheet or table: {"op":"insertRows","part":id,"at":n,"count":k} puts k empty rows in before row n and {"op":"removeRows",…} takes k out from row n on; insertColumns and removeColumns do the same with columns counted from 1 (A is 1); formulas, merged cells and charts follow. {"op":"setColumnWidth","part":id,"column":n,"width":pixels} (a workbook). ' +
           'A file takes only the operations its outline lists.',
         inputSchema: {
           type: 'object',

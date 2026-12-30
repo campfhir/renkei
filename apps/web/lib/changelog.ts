@@ -50,6 +50,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Rows, columns, selection, copy and paste in the sheet editor',
+        detail:
+          "In a workbook or CSV file, press a row or column header to select it and press it again (or right-click) to insert or delete rows and columns; formulas, merged cells and charts follow. Drag a column's right edge to resize it. Drag or Shift-click to select a block of cells, press the corner or Ctrl+A for the whole sheet, and copy it into Excel or anywhere else; paste cells from a spreadsheet into the grid. In Word and PowerPoint files, Shift- or Ctrl-click selects several paragraphs or slides to copy, and lines pasted into a paragraph become paragraphs.",
+      },
+      {
+        kind: 'changed',
+        title: 'Undo, floating comments, and a viewer for pictures and PDFs in the file panel',
+        detail:
+          'In the editor, Ctrl+Z (⌘Z) takes the last change back without adding a version, and Ctrl+Shift+Z or Ctrl+Y makes it again. A comment thread now floats over the slide, paragraph or sheet it is about instead of pushing the content down. Pictures and PDFs open in the same panel to be looked at; any other kind says it is unsupported and offers its download.',
+      },
+      {
+        kind: 'added',
         title: 'Work on SharePoint and OneDrive files here, and save them back',
         detail:
           'Ask a chat to open a SharePoint or OneDrive file and it shows under the reply. Edit opens it as it is there now; your changes go back as one new version when you press Save, or close the editor. If someone changed it meanwhile, it asks first: take their version, or overwrite it. The version list is SharePoint’s or OneDrive’s own, and the file does not count against your storage here. Archiving a chat drops its copies; they are fetched again when you, or the model working for you, next open the file.',

@@ -457,6 +457,34 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         .filter((key) => key !== current?.blob_key)
         .sort();
     },
+    async rewindVersions(artifactId, toVersion, blobKey) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const target = await trx
+            .selectFrom('artifact_versions')
+            .select(['id', 'blob_key'])
+            .where('artifact_id', '=', artifactId)
+            .where('version', '=', toVersion)
+            .forUpdate()
+            .executeTakeFirst();
+          if (!target) return null;
+          const later = await trx
+            .deleteFrom('artifact_versions')
+            .where('artifact_id', '=', artifactId)
+            .where('version', '>', toVersion)
+            .returning('blob_key')
+            .execute();
+          await trx
+            .updateTable('artifact_versions')
+            .set({ blob_key: blobKey })
+            .where('id', '=', target.id)
+            .execute();
+          return [...new Set([target.blob_key, ...later.map((row) => row.blob_key)])]
+            .filter((key) => key !== blobKey)
+            .sort();
+        });
+    },
     async listVersions(artifactId) {
       const rows = await db()
         .selectFrom('artifact_versions')

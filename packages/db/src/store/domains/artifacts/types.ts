@@ -267,6 +267,13 @@ export interface ArtifactStore {
    * delete.
    */
   dropVersions(artifactId: string): Promise<string[]>;
+  /**
+   * Steps a file back to `toVersion`, for an undo: the versions after it
+   * are forgotten, and that version is now told by `blobKey`, the bytes
+   * the file has been given back. The keys nothing names any more, sorted;
+   * null, changing nothing, when the file has no such version.
+   */
+  rewindVersions(artifactId: string, toVersion: number, blobKey: string): Promise<string[] | null>;
   listVersions(artifactId: string): Promise<ArtifactVersionRecord[]>;
   getVersion(artifactId: string, version: number): Promise<ArtifactVersionRecord | null>;
   /**

@@ -613,6 +613,13 @@ export const chatClient = {
       moved?: Record<string, string | null>;
       code?: string;
     }>(`${base()}/artifacts/${artifactId}/edits`, 'POST', { baseVersion, ops }),
+  /** Steps the file back to an earlier version, adding none. */
+  undoArtifact: (artifactId: string, version: number) =>
+    sendJsonFull<{ version: number; outline: DocumentOutline }>(
+      `${base()}/artifacts/${artifactId}/undo`,
+      'POST',
+      { version }
+    ),
   artifactVersions: (artifactId: string) =>
     getJson<{ versions: ArtifactVersionView[]; canRestore: boolean }>(
       `${base()}/artifacts/${artifactId}/versions`

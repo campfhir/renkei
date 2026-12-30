@@ -486,16 +486,17 @@ export default function ArtifactsIndex({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-4 py-3 dark:border-gray-900">
-        {editableKind(current.filename) ? (
-          <button
-            type="button"
-            onClick={() => setEditing(current)}
-            className={`inline-flex items-center gap-1 ${smallButton}`}
-          >
-            <Icon path={ICONS.pencil} className="h-3.5 w-3.5" />
-            Edit
-          </button>
-        ) : null}
+        <button
+          type="button"
+          onClick={() => setEditing(current)}
+          className={`inline-flex items-center gap-1 ${smallButton}`}
+        >
+          <Icon
+            path={editableKind(current.filename) ? ICONS.pencil : ICONS.file}
+            className="h-3.5 w-3.5"
+          />
+          {editableKind(current.filename) ? 'Edit' : 'View'}
+        </button>
         {officeScheme(current.filename) ? (
           <button
             type="button"

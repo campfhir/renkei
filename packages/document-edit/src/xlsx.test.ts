@@ -254,3 +254,140 @@ describe('a workbook a script wrote, never calculated', () => {
     expect(Object.keys(zip.files).filter((name) => name.startsWith('xl/charts/'))).toHaveLength(4);
   });
 });
+
+describe('rows and columns put in, taken out and sized', () => {
+  const charts = (): Uint8Array =>
+    new Uint8Array(readFileSync(join(__dirname, 'fixtures', 'python-charts.xlsx')));
+  const shown = (outline: DocumentOutline, name: string, reference: string) => {
+    const at = parseCell(reference)!;
+    return sheet(outline, name).grid.values?.[at.row - 1]?.[at.column];
+  };
+  /** The workbook with one of its parts rewritten. */
+  const rewritten = async (bytes: Uint8Array, part: string, change: (xml: string) => string) => {
+    const zip = await JSZip.loadAsync(bytes);
+    zip.file(part, change(await zip.file(part)!.async('string')));
+    return zip.generateAsync({ type: 'uint8array' });
+  };
+
+  it('a row put in moves what is under it, and every formula that reads it follows', async () => {
+    const before = await readOutline('book.xlsx', book());
+    const id = sheet(before, 'Sales').id;
+    const edited = await edit(book(), [{ op: 'insertRows', part: id, at: 3, count: 1 }]);
+    expect(
+      sheet(edited.outline, 'Sales')
+        .grid.rows.slice(0, 5)
+        .map((row) => row.slice(0, 2))
+    ).toEqual([
+      ['Region', 'Units'],
+      ['EMEA', '1200'],
+      ['', ''],
+      ['APAC', '900'],
+      ['Total', '=SUM(B2:B4)'],
+    ]);
+    expect(cell(edited.outline, 'Notes & more', 'A2')).toBe('=Sales!B5*2');
+    expect(edited.summary).toBe('Added a row to sheet 1');
+    // The file reads the same when opened again.
+    expect(await readOutline('book.xlsx', edited.bytes)).toEqual(edited.outline);
+  });
+
+  it('a row taken out shortens what summed it, and a formula that read only it says #REF!', async () => {
+    const before = await readOutline('book.xlsx', book());
+    const id = sheet(before, 'Sales').id;
+    const edited = await edit(book(), [
+      { op: 'setText', part: id, field: 'C1', text: '=B3+1' },
+      { op: 'removeRows', part: id, at: 3, count: 1 },
+    ]);
+    expect(cell(edited.outline, 'Sales', 'B3')).toBe('=SUM(B2:B2)');
+    expect(cell(edited.outline, 'Sales', 'C1')).toBe('=#REF!+1');
+    expect(cell(edited.outline, 'Notes & more', 'A2')).toBe('=Sales!B3*2');
+  });
+
+  it('columns move the same way', async () => {
+    const before = await readOutline('book.xlsx', book());
+    const id = sheet(before, 'Sales').id;
+    const wider = await edit(book(), [{ op: 'insertColumns', part: id, at: 1, count: 2 }]);
+    expect(sheet(wider.outline, 'Sales').grid.rows[3].slice(0, 4)).toEqual([
+      '',
+      '',
+      'Total',
+      '=SUM(D2:D3)',
+    ]);
+    expect(cell(wider.outline, 'Notes & more', 'A2')).toBe('=Sales!D4*2');
+    const back = await edit(wider.bytes, [{ op: 'removeColumns', part: id, at: 1, count: 2 }]);
+    expect(back.outline).toEqual(before);
+  });
+
+  it('a chart moves with the cells it sits on and still draws the cells it drew', async () => {
+    const before = await readOutline('book.xlsx', charts());
+    const sales = sheet(before, 'Sales');
+    const edited = await edit(charts(), [
+      { op: 'insertRows', part: sales.id, at: 1, count: 2 },
+      { op: 'insertColumns', part: sales.id, at: 1, count: 1 },
+    ]);
+    const now = sheet(edited.outline, 'Sales');
+    expect(now.charts?.[0]).toMatchObject({
+      at: { row: 4, column: 7, rows: 14, columns: 9 },
+      categories: ['North', 'South', 'West'],
+      series: [{ name: 'Revenue', values: [30, 36, 30] }],
+    });
+    // What each formula comes to is what it came to, a place along.
+    expect(shown(edited.outline, 'Sales', 'E4')).toBe('$30.00');
+    expect(shown(edited.outline, 'Sales', 'C9')).toBe('19.20');
+    expect(shown(edited.outline, 'Rates', 'B2')).toBe(shown(before, 'Rates', 'B2'));
+  });
+
+  it('a formula written once for a range is written out for each cell first', async () => {
+    const shared = await rewritten(charts(), 'xl/worksheets/sheet1.xml', (xml) =>
+      xml
+        .replace('<f>B2*C2</f>', '<f t="shared" si="0" ref="D2:D4">B2*C2</f>')
+        .replace('<f>B3*C3</f>', '<f t="shared" si="0"/>')
+        .replace('<f>B4*C4</f>', '<f t="shared" si="0"/>')
+    );
+    const id = sheet(await readOutline('book.xlsx', shared), 'Sales').id;
+    const edited = await edit(shared, [{ op: 'insertRows', part: id, at: 3, count: 1 }]);
+    expect(['D2', 'D4', 'D5'].map((at) => cell(edited.outline, 'Sales', at))).toEqual([
+      '=B2*C2',
+      '=B4*C4',
+      '=B5*C5',
+    ]);
+    expect(await xmlOf(edited.bytes, 'xl/worksheets/sheet1.xml')).not.toContain('t="shared"');
+  });
+
+  it('merged cells follow, and a merge down to one cell is one cell again', async () => {
+    const merged = await rewritten(charts(), 'xl/worksheets/sheet1.xml', (xml) =>
+      xml.replace(
+        '</sheetData>',
+        '</sheetData><mergeCells count="2"><mergeCell ref="A12:C13"/><mergeCell ref="A15:A16"/></mergeCells>'
+      )
+    );
+    const id = sheet(await readOutline('book.xlsx', merged), 'Sales').id;
+    const edited = await edit(merged, [{ op: 'removeRows', part: id, at: 13, count: 3 }]);
+    const xml = await xmlOf(edited.bytes, 'xl/worksheets/sheet1.xml');
+    expect(xml).toContain('<mergeCells count="1"><mergeCell ref="A12:C12"/></mergeCells>');
+  });
+
+  it('a sheet with an Excel table is not changed this way, and says why', async () => {
+    const tabled = await rewritten(charts(), 'xl/worksheets/sheet1.xml', (xml) =>
+      xml.replace(
+        '</worksheet>',
+        '<tableParts count="1"><tablePart r:id="rId9"/></tableParts></worksheet>'
+      )
+    );
+    const id = sheet(await readOutline('book.xlsx', tabled), 'Sales').id;
+    await expect(
+      edit(tabled, [{ op: 'insertRows', part: id, at: 2, count: 1 }])
+    ).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringContaining('table') });
+  });
+
+  it('a column is given a width, which moves with it', async () => {
+    const before = await readOutline('book.xlsx', book());
+    const id = sheet(before, 'Sales').id;
+    const sized = await edit(book(), [{ op: 'setColumnWidth', part: id, column: 2, width: 180 }]);
+    expect(sheet(sized.outline, 'Sales').grid.widths?.slice(0, 3)).toEqual([null, 180, null]);
+    expect(await xmlOf(sized.bytes, 'xl/worksheets/sheet1.xml')).toMatch(
+      /<cols><col min="2" max="2" width="25" customWidth="1"\/><\/cols><sheetData>/
+    );
+    const moved = await edit(sized.bytes, [{ op: 'insertColumns', part: id, at: 1, count: 1 }]);
+    expect(sheet(moved.outline, 'Sales').grid.widths?.slice(0, 3)).toEqual([null, null, 180]);
+  });
+});

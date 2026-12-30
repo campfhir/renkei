@@ -30,6 +30,7 @@ import {
   type OutlineGrid,
   type OutlinePart,
 } from './types';
+import { columnWidths, setColumnWidth, shiftSheet } from './xlsx-structure';
 import { readValues, type WorkbookValues } from './xlsx-values';
 import {
   attr,
@@ -136,7 +137,8 @@ async function gridOf(
   values: WorkbookValues,
   charts: OutlineChart[]
 ): Promise<OutlineGrid> {
-  const data = child(await book.pack.root(sheet.part), 'sheetData');
+  const root = await book.pack.root(sheet.part);
+  const data = child(root, 'sheetData');
   const cells = new Map<string, string>();
   let lastRow = 0;
   let lastColumn = 0;
@@ -184,6 +186,7 @@ async function gridOf(
     rows,
     values: results,
     truncated,
+    widths: columnWidths(root, columnCount),
   };
 }
 
@@ -255,7 +258,18 @@ async function outlineOf(book: Book): Promise<DocumentOutline> {
     kind: 'workbook',
     parts,
     layouts: [],
-    supports: ['move', 'remove', 'add', 'rename', 'setText'],
+    supports: [
+      'move',
+      'remove',
+      'add',
+      'rename',
+      'setText',
+      'insertRows',
+      'removeRows',
+      'insertColumns',
+      'removeColumns',
+      'setColumnWidth',
+    ],
   };
 }
 
@@ -507,6 +521,31 @@ async function applyOp(book: Book, op: EditOp): Promise<Done> {
       const after = op.after === null ? null : sheetOf(book, op.after).sheet;
       const added = await addSheet(book, after);
       return { op: op.op, text: `Added sheet ${book.sheets.indexOf(added) + 1}` };
+    }
+    case 'insertRows':
+    case 'removeRows':
+    case 'insertColumns':
+    case 'removeColumns': {
+      const { sheet, index } = sheetOf(book, op.part);
+      const rows = op.op === 'insertRows' || op.op === 'removeRows';
+      const remove = op.op === 'removeRows' || op.op === 'removeColumns';
+      await shiftSheet(book, sheet, {
+        axis: rows ? 'row' : 'column',
+        at: op.at,
+        count: op.count,
+        remove,
+      });
+      await recalculateOnOpen(book);
+      const what = `${op.count === 1 ? 'a' : op.count} ${rows ? 'row' : 'column'}${op.count === 1 ? '' : 's'}`;
+      return {
+        op: op.op,
+        text: `${remove ? 'Removed' : 'Added'} ${what} ${remove ? 'from' : 'to'} sheet ${index + 1}`,
+      };
+    }
+    case 'setColumnWidth': {
+      const { sheet, index } = sheetOf(book, op.part);
+      setColumnWidth(await book.pack.root(sheet.part), op.column, op.width);
+      return { op: op.op, text: `Resized a column of sheet ${index + 1}` };
     }
     default:
       throw new EditError('UNSUPPORTED', 'A workbook does not take that change.');

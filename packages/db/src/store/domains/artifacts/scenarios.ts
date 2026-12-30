@@ -664,6 +664,17 @@ export const artifactScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'artifacts.rewindVersions',
+    name: 'the later versions go and the one stepped back to is told by the new bytes; no such version changes nothing',
+    fixture: versionFixture,
+    run: async (store) => [
+      await store.artifacts.rewindVersions(A.annModel, 3, 'blob/again'),
+      await store.artifacts.rewindVersions(A.annModel, 1, 'blob/again'),
+      (await store.artifacts.listVersions(A.annModel)).map((row) => [row.version, row.blobKey]),
+      await store.artifacts.rewindVersions(A.annUpload, 1, 'blob/again'),
+    ],
+  },
+  {
     method: 'artifacts.listVersions',
     name: 'newest first; none for a file that never changed',
     fixture: versionFixture,

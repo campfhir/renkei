@@ -162,6 +162,17 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     await title.fill('Basis: latest Webex message');
     expect(await edited(page, () => title.blur())).toBe(2);
     await expect(editor.getByTestId('document-editor-versions')).toContainText('Version 2');
+
+    // Ctrl+Z takes the change back, adding no version; Ctrl+Shift+Z makes it again.
+    const undone = page.waitForResponse((response) => response.url().endsWith('/undo'));
+    await page.keyboard.press('Control+z');
+    expect((await undone).status()).toBe(200);
+    await expect(title).toHaveValue('Latest message');
+    await expect(editor.getByTestId('document-editor-versions')).toContainText('Version 1');
+    await expect(editor.getByTestId('document-editor-undo')).toBeDisabled();
+    expect(await edited(page, () => page.keyboard.press('Control+Shift+z'))).toBe(2);
+    await expect(title).toHaveValue('Basis: latest Webex message');
+    await expect(editor.getByTestId('document-editor-redo')).toBeDisabled();
     await expect(
       parts.nth(1).frameLocator('iframe').getByText('Basis: latest Webex message')
     ).toBeVisible();
@@ -218,12 +229,18 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     await thread.getByRole('button', { name: 'Comment', exact: true }).click();
     expect((await commented).status()).toBe(200);
     await expect(thread).toContainText('Name the team here');
+    // The thread floats over the deck beside its slide, and Escape puts it away.
+    await expect(thread).toHaveCSS('position', 'fixed');
     await shot(page, testInfo, 'document-editor-desktop-comments.png');
+    await page.keyboard.press('Escape');
+    await expect(thread).toHaveCount(0);
     await editor.getByTestId('document-editor-ask').click();
     await expect(page.getByRole('textbox', { name: /Message/ })).toHaveValue(
       /update\.pptx[\s\S]*Slide 2: Name the team here/
     );
+    await editor.getByRole('button', { name: 'Comments on slide 2' }).click();
     await thread.getByRole('button', { name: 'Resolve comment' }).click();
+    await page.keyboard.press('Escape');
     await expect(editor.getByTestId('document-editor-ask')).toHaveCount(0);
 
     await editor.getByRole('button', { name: 'Close' }).click();
@@ -263,6 +280,44 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
       await page.keyboard.press('Escape');
     }
     await shot(page, testInfo, 'document-editor-desktop-word.png');
+
+    // A press, then a press with Shift, chooses the paragraphs between, which a copy takes.
+    await parts.nth(1).getByRole('textbox').click();
+    await parts
+      .nth(3)
+      .getByRole('textbox')
+      .click({ modifiers: ['Shift'] });
+    await expect(editor.locator('[data-part][data-chosen]')).toHaveCount(3);
+    const clip = await page.evaluate(() => {
+      const data = new DataTransfer();
+      document.activeElement?.dispatchEvent(
+        new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true })
+      );
+      return { text: data.getData('text/plain'), html: data.getData('text/html') };
+    });
+    expect(clip.text.split('\n')).toHaveLength(3);
+    expect(clip.html).toMatch(/^<(h\d|p|ul|ol|blockquote)>/);
+    await shot(page, testInfo, 'document-editor-desktop-word-selection.png');
+    await page.keyboard.press('Escape');
+    await expect(editor.locator('[data-part][data-chosen]')).toHaveCount(0);
+    await expect(editor).toBeVisible();
+
+    // Lines pasted into a paragraph become paragraphs after it; Ctrl+Z takes them back.
+    await edited(page, () =>
+      page.evaluate(() => {
+        const data = new DataTransfer();
+        data.setData('text/plain', 'First pasted line\nSecond pasted line');
+        document.activeElement?.dispatchEvent(
+          new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+        );
+      })
+    );
+    await expect(parts).toHaveCount(7);
+    await expect(parts.nth(2).getByRole('textbox')).toHaveValue('First pasted line');
+    const unpastedLines = page.waitForResponse((response) => response.url().endsWith('/undo'));
+    await page.keyboard.press('Control+z');
+    expect((await unpastedLines).status()).toBe(200);
+    await expect(parts).toHaveCount(5);
     await editor.getByRole('button', { name: 'Close' }).click();
     await expect(editor).toHaveCount(0);
 
@@ -354,6 +409,61 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
       (await editor.getByRole('link', { name: 'Download calls.csv' }).getAttribute('href')) ?? ''
     );
     expect(await csv.text()).toBe('Week,Logged\nWeek 1,12\nWeek 2,11\n');
+
+    // A header is its whole row; pressed again it offers what can be done with the row.
+    const rowTwo = grid.getByRole('button', { name: 'Row 2', exact: true });
+    await rowTwo.click();
+    await rowTwo.click();
+    const gridMenu = editor.getByTestId('document-editor-grid-menu');
+    await shot(page, testInfo, 'document-editor-desktop-grid-menu.png');
+    expect(
+      await edited(page, () => gridMenu.getByRole('menuitem', { name: 'Insert row above' }).click())
+    ).toBe(3);
+    await expect(grid.getByRole('textbox', { name: 'A3', exact: true })).toHaveValue('Week 1');
+
+    // A press and a press with Shift choose a block, which a copy takes as cells.
+    await grid.getByRole('textbox', { name: 'A1', exact: true }).click();
+    await grid.getByRole('textbox', { name: 'B4', exact: true }).click({ modifiers: ['Shift'] });
+    await expect(grid.locator('td[data-selected]')).toHaveCount(8);
+    const copied = await page.evaluate(() => {
+      const data = new DataTransfer();
+      document.activeElement?.dispatchEvent(
+        new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true })
+      );
+      return data.getData('text/plain');
+    });
+    expect(copied).toBe('Week\tLogged\n\t\nWeek 1\t12\nWeek 2\t11');
+    await shot(page, testInfo, 'document-editor-desktop-grid-selection.png');
+
+    // Cells pasted are written from the cell the caret is in, as one change, which Ctrl+Z takes back.
+    await grid.getByRole('textbox', { name: 'A2', exact: true }).click();
+    expect(
+      await edited(page, () =>
+        page.evaluate(() => {
+          const data = new DataTransfer();
+          data.setData('text/plain', 'Week 0\t7');
+          document.activeElement?.dispatchEvent(
+            new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+          );
+        })
+      )
+    ).toBe(4);
+    await expect(grid.getByRole('textbox', { name: 'B2', exact: true })).toHaveValue('7');
+    const unpasted = page.waitForResponse((response) => response.url().endsWith('/undo'));
+    await page.keyboard.press('Control+z');
+    expect((await unpasted).status()).toBe(200);
+    await expect(grid.getByRole('textbox', { name: 'B2', exact: true })).toHaveValue('');
+
+    // A column's right edge drags it wider.
+    const columnA = grid.getByRole('button', { name: 'Column A', exact: true });
+    const before = (await columnA.boundingBox())?.width ?? 0;
+    const edge = await grid.getByRole('separator', { name: 'Resize column A' }).boundingBox();
+    if (!edge) throw new Error('no resize handle');
+    await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(edge.x + edge.width / 2 + 80, edge.y + edge.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(async () => (await columnA.boundingBox())?.width ?? 0).toBe(before + 80);
     await editor.getByRole('button', { name: 'Close' }).click();
     await expect(editor).toHaveCount(0);
 
@@ -384,7 +494,7 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     const details = page.getByRole('complementary', { name: 'Selected artifact' });
     await expect(details.getByRole('button', { name: 'Open' })).toBeVisible();
     await details.getByRole('button', { name: 'Edit' }).click();
-    await expect(editor.getByRole('textbox', { name: 'B3', exact: true })).toHaveValue('11');
+    await expect(editor.getByRole('textbox', { name: 'B4', exact: true })).toHaveValue('11');
     // With no chat to keep beside it, the editor is the whole page.
     expect((await editor.boundingBox())?.width).toBe(1280);
     await shot(page, testInfo, 'document-editor-library.png');

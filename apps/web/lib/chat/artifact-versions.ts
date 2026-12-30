@@ -126,3 +126,36 @@ export async function restoreArtifactVersion(input: {
   });
   return restored.ok ? ok(restored.val) : restored;
 }
+
+/**
+ * The owner undoes back to an earlier version: the file is that version
+ * again and the ones after it are forgotten, so no version is added (a
+ * restore, above, adds one).
+ */
+export async function undoArtifactTo(input: {
+  access: ArtifactAccess;
+  version: number;
+  maxBytes: number;
+  redactor: OutboundRedactor | null;
+}): Promise<Result<AttachmentRow, ArtifactActError>> {
+  const { access } = input;
+  if (access.role !== 'owner') return err('FORBIDDEN' as const);
+  const version = await earlierVersion(access.row, input.version);
+  if (!version) return err('NOT_FOUND' as const);
+  const bytes = await readAttachmentBytes(
+    { blobKey: version.blobKey, sizeBytes: version.sizeBytes },
+    access.cipher
+  );
+  if (!bytes.ok) {
+    return err(bytes.err.type === 'CONTENT_KEY' ? ('CONTENT_KEY' as const) : ('STORE' as const));
+  }
+  return replaceArtifactBytes({
+    access,
+    bytes: bytes.val,
+    contentType: version.contentType,
+    filename: version.filename,
+    maxBytes: Math.max(input.maxBytes, bytes.val.byteLength),
+    redactor: input.redactor,
+    rewindTo: version.version,
+  });
+}
