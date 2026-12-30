@@ -18,10 +18,25 @@
  */
 
 import { SOURCE_NAME } from '@/lib/chat/artifact-source';
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { editableKind } from '@renkei/document-edit/pure';
 import FileViewer from './file-viewer';
+import { SheetGrid } from './sheet-grid';
+import {
+  NO_PARTS,
+  partSelectionReducer,
+  partsClip,
+  pastedParagraphs,
+} from './document-selection.model';
 import {
   Badge,
   Button,
@@ -36,12 +51,7 @@ import {
   menuClass,
   useMenu,
 } from '@renkei/ui';
-import {
-  columnName,
-  type OutlineChart,
-  type OutlineField,
-  type OutlinePart,
-} from '@renkei/document-edit/pure';
+import { type OutlineChart, type OutlineField, type OutlinePart } from '@renkei/document-edit/pure';
 import DownloadLink from '@/components/download-link';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
@@ -59,22 +69,20 @@ import {
   canMove,
   canRemove,
   canRestore,
-  cellText,
   canRedo,
   canRestoreOriginal,
   canUndo,
   canSaveBack,
   chartPlaces,
+  columnWidths,
   conflictText,
   saveBackLabel,
   chartSpecOf,
-  GRID,
   editable,
   editorReducer,
   fieldText,
   listNumber,
   initEditor,
-  isResult,
   nextRequest,
   openPart,
   saving,
@@ -366,12 +374,15 @@ function PartCard({
   part,
   number,
   bytes,
+  chosen,
 }: {
   state: EditorState;
   dispatch: (action: EditorAction) => void;
   part: OutlinePart;
   number: number;
   bytes: ArrayBuffer | null;
+  /** One of the slides selected, to copy. */
+  chosen: boolean;
 }) {
   const outline = shownOutline(state);
   if (!outline) return null;
@@ -385,6 +396,7 @@ function PartCard({
     <li
       data-testid="document-editor-part"
       data-part={part.id}
+      data-chosen={chosen ? '' : undefined}
       onDragOver={(event) => {
         if (!state.drag) return;
         event.preventDefault();
@@ -395,7 +407,11 @@ function PartCard({
         dispatch({ type: 'dropped' });
       }}
       className={`rounded-lg border p-3 ${
-        target ? 'border-blue-500 bg-blue-50 dark:bg-blue-950' : 'border-transparent'
+        target
+          ? 'border-blue-500 bg-blue-50 dark:bg-blue-950'
+          : chosen
+            ? 'border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/50'
+            : 'border-transparent'
       } ${dragged ? 'opacity-50' : ''}`}
     >
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
@@ -592,7 +608,6 @@ function SheetChart({ chart, height }: { chart: OutlineChart; height?: number })
 }
 
 /** A value set as a figure: a number, with its sign, symbol, separators or percent. */
-const NUMERIC = /^[-(]?[$€£¥]?[\d.,]+%?\)?$/;
 
 /**
  * A workbook, or a table on its own: the chosen sheet as a grid of cells
@@ -616,7 +631,8 @@ function Workbook({
   const grid = sheet.grid;
   const tabbed = shownOutline(state)?.kind === 'workbook';
   const canEdit = editable(state);
-  const places = chartPlaces(sheet);
+  const widths = columnWidths(state, sheet);
+  const places = chartPlaces(sheet, widths);
   const chosenClass =
     'bg-white font-semibold text-gray-900 shadow-sm ring-1 ring-gray-200 dark:bg-gray-900 dark:text-gray-100 dark:ring-gray-700';
   return (
@@ -629,79 +645,7 @@ function Workbook({
             minHeight: `${places.reach.height + 1}rem`,
           }}
         >
-          <table
-            aria-label={sheet.label}
-            data-testid="document-editor-grid"
-            className="table-fixed border-collapse text-sm"
-            style={{ width: `${GRID.gutter + grid.columns.length * GRID.column}rem` }}
-          >
-            <thead>
-              <tr>
-                <th className="sticky left-0 h-8 w-10 border-r border-b border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900" />
-                {grid.columns.map((column) => (
-                  <th
-                    key={column}
-                    scope="col"
-                    className="w-28 border-r border-b border-gray-200 bg-gray-50 px-2 py-1 text-xs font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-900"
-                  >
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {grid.rows.map((_, rowIndex) => {
-                const row = grid.firstRow + rowIndex;
-                return (
-                  <tr key={row} className="h-8">
-                    <th
-                      scope="row"
-                      className="sticky left-0 border-r border-b border-gray-200 bg-gray-50 px-2 text-xs font-medium text-gray-500 tabular-nums dark:border-gray-800 dark:bg-gray-900"
-                    >
-                      {row}
-                    </th>
-                    {grid.columns.map((_column, columnIndex) => {
-                      const reference = `${columnName(columnIndex)}${row}`;
-                      const value = cellText(state, sheet.id, reference);
-                      return (
-                        <td
-                          key={reference}
-                          className="border-r border-b border-gray-200 p-0 dark:border-gray-800"
-                        >
-                          <input
-                            aria-label={reference}
-                            value={value}
-                            data-result={isResult(state, sheet.id, reference) ? '' : undefined}
-                            onFocus={() =>
-                              dispatch({ type: 'cellEntered', part: sheet.id, field: reference })
-                            }
-                            readOnly={!supports(state, 'setText')}
-                            onChange={(event) =>
-                              dispatch({
-                                type: 'typed',
-                                part: sheet.id,
-                                field: reference,
-                                text: event.target.value,
-                              })
-                            }
-                            onBlur={() =>
-                              dispatch({ type: 'committed', part: sheet.id, field: reference })
-                            }
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter') event.currentTarget.blur();
-                            }}
-                            className={`block w-full bg-transparent px-2 py-1 text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 focus:ring-inset dark:text-gray-100 ${
-                              NUMERIC.test(value) ? 'text-right tabular-nums' : ''
-                            }`}
-                          />
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <SheetGrid state={state} dispatch={dispatch} sheet={{ ...sheet, grid }} widths={widths} />
           {places.placed.map((place, index) => (
             <div
               key={index}
@@ -966,11 +910,14 @@ function Block({
   dispatch,
   part,
   number,
+  chosen,
 }: {
   state: EditorState;
   dispatch: (action: EditorAction) => void;
   part: OutlinePart;
   number: number;
+  /** One of the paragraphs selected, to copy. */
+  chosen: boolean;
 }) {
   const [menu, setMenu] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -998,6 +945,7 @@ function Block({
     <li
       data-testid="document-editor-part"
       data-part={part.id}
+      data-chosen={chosen ? '' : undefined}
       data-layout={layout ?? ''}
       onDragOver={(event) => {
         if (!state.drag) return;
@@ -1010,7 +958,7 @@ function Block({
       }}
       className={`group relative border-t-2 ${target ? 'border-blue-500' : 'border-transparent'} ${
         dragged ? 'opacity-40' : ''
-      }`}
+      } ${chosen ? 'bg-blue-50 dark:bg-blue-950/50' : ''}`}
     >
       <div className="flex items-start gap-1">
         <div ref={root} className="relative flex h-7 w-6 shrink-0 items-center">
@@ -1117,6 +1065,85 @@ function Block({
         </div>
       </div>
     </li>
+  );
+}
+
+/**
+ * The slides or paragraphs chosen to copy: a press with Shift takes the
+ * run from the one last pressed, with Ctrl or ⌘ one more or less, and
+ * Ctrl+A everything once a field's own text is all selected. A copy then
+ * takes them as text and as rich text. Lines pasted into a paragraph
+ * become paragraphs after it.
+ */
+function PartsSelection({
+  state,
+  dispatch,
+  children,
+}: {
+  state: EditorState;
+  dispatch: (action: EditorAction) => void;
+  children: (chosen: readonly string[]) => ReactNode;
+}) {
+  const [selection, choose] = useReducer(partSelectionReducer, NO_PARTS);
+  const outline = shownOutline(state);
+  const order = shownParts(state).map((part) => part.id);
+  const partAt = (target: EventTarget): string | null =>
+    target instanceof Element
+      ? (target.closest('[data-part]')?.getAttribute('data-part') ?? null)
+      : null;
+  return (
+    <div
+      data-testid="document-editor-parts"
+      onMouseDownCapture={(event) => {
+        const part = partAt(event.target);
+        if (!part || event.button !== 0) return;
+        const how = event.shiftKey ? 'range' : event.metaKey || event.ctrlKey ? 'toggle' : null;
+        if (!how) {
+          choose({ type: 'anchored', part });
+          return;
+        }
+        // The press chooses parts; it does not move the caret or select text.
+        event.preventDefault();
+        choose({ type: 'partPressed', part, how, order });
+      }}
+      onKeyDown={(event) => {
+        const field =
+          event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement
+            ? event.target
+            : null;
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+          // First the field's own text; with all of it selected, every part.
+          const allOfIt =
+            !field || (field.selectionStart === 0 && field.selectionEnd === field.value.length);
+          if (!allOfIt) return;
+          event.preventDefault();
+          choose({ type: 'allChosen', order });
+        } else if (event.key === 'Escape' && selection.ids.length > 0) {
+          // Only the selection goes; the panel's own Escape stands down.
+          event.preventDefault();
+          choose({ type: 'cleared' });
+        }
+      }}
+      onCopy={(event) => {
+        const clip = outline
+          ? partsClip(outline, selection, (part, field) => fieldText(state, part.id, field))
+          : null;
+        if (!clip) return;
+        event.clipboardData.setData('text/plain', clip.text);
+        event.clipboardData.setData('text/html', clip.html);
+        event.preventDefault();
+      }}
+      onPaste={(event) => {
+        const part = partAt(event.target);
+        if (!part || outline?.kind !== 'document' || !supports(state, 'add')) return;
+        const ops = pastedParagraphs(part, event.clipboardData.getData('text/plain'));
+        if (ops.length === 0) return;
+        event.preventDefault();
+        dispatch({ type: 'changed', ops });
+      }}
+    >
+      {children(selection.ids)}
+    </div>
   );
 }
 
@@ -1722,31 +1749,41 @@ function Editor({
           <Workbook state={state} dispatch={dispatch} />
         ) : null}
         {outline?.kind === 'document' ? (
-          <ol className="mx-auto max-w-3xl rounded-sm bg-white px-2 py-6 shadow-md sm:px-6 sm:py-10 dark:bg-gray-950">
-            {parts.map((part, index) => (
-              <Block
-                key={part.id}
-                state={state}
-                dispatch={dispatch}
-                part={part}
-                number={index + 1}
-              />
-            ))}
-          </ol>
+          <PartsSelection state={state} dispatch={dispatch}>
+            {(chosen) => (
+              <ol className="mx-auto max-w-3xl rounded-sm bg-white px-2 py-6 shadow-md sm:px-6 sm:py-10 dark:bg-gray-950">
+                {parts.map((part, index) => (
+                  <Block
+                    key={part.id}
+                    state={state}
+                    dispatch={dispatch}
+                    part={part}
+                    number={index + 1}
+                    chosen={chosen.includes(part.id)}
+                  />
+                ))}
+              </ol>
+            )}
+          </PartsSelection>
         ) : null}
         {outline?.kind === 'slides' ? (
-          <ol className="space-y-1">
-            {parts.map((part, index) => (
-              <PartCard
-                key={part.id}
-                state={state}
-                dispatch={dispatch}
-                part={part}
-                number={index + 1}
-                bytes={bytes}
-              />
-            ))}
-          </ol>
+          <PartsSelection state={state} dispatch={dispatch}>
+            {(chosen) => (
+              <ol className="space-y-1">
+                {parts.map((part, index) => (
+                  <PartCard
+                    key={part.id}
+                    state={state}
+                    dispatch={dispatch}
+                    part={part}
+                    number={index + 1}
+                    bytes={bytes}
+                    chosen={chosen.includes(part.id)}
+                  />
+                ))}
+              </ol>
+            )}
+          </PartsSelection>
         ) : null}
         {outline?.kind === 'slides' && supports(state, 'add') ? (
           <div className="px-3 py-2">

@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-30',
     entries: [
       {
+        kind: 'added',
+        title: 'Rows, columns, selection, copy and paste in the sheet editor',
+        detail:
+          "In a workbook or CSV file, press a row or column header to select it and press it again (or right-click) to insert or delete rows and columns; formulas, merged cells and charts follow. Drag a column's right edge to resize it. Drag or Shift-click to select a block of cells, press the corner or Ctrl+A for the whole sheet, and copy it into Excel or anywhere else; paste cells from a spreadsheet into the grid. In Word and PowerPoint files, Shift- or Ctrl-click selects several paragraphs or slides to copy, and lines pasted into a paragraph become paragraphs.",
+      },
+      {
         kind: 'changed',
         title: 'Undo, floating comments, and a viewer for pictures and PDFs in the file panel',
         detail:

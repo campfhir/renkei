@@ -1,6 +1,7 @@
 import type { DocumentOutline, OutlinePart } from '@renkei/document-edit/pure';
 import {
   FILE_THREAD,
+  columnWidths,
   canRedo,
   canUndo,
   undoRequest,
@@ -1129,6 +1130,95 @@ describe('a file copied from SharePoint', () => {
     it('nothing is undone in a file that is only read, or while a change is on its way', () => {
       expect(canUndo({ ...changed(), canEdit: false })).toBe(false);
       expect(canUndo(fold(changed(), { type: 'removed', part: first() }))).toBe(false);
+    });
+  });
+
+  describe('a sheet’s rows, columns and widths', () => {
+    const grid = (supports: DocumentOutline['supports'], widths?: (number | null)[]) =>
+      fold(initEditor('calls.xlsx'), {
+        type: 'loaded',
+        file: {
+          filename: 'calls.xlsx',
+          canEdit: true,
+          version: 1,
+          outline: {
+            kind: 'workbook',
+            layouts: [],
+            supports,
+            parts: [
+              {
+                id: 's1',
+                label: 'Calls',
+                layout: null,
+                fields: [],
+                notes: null,
+                editable: true,
+                grid: {
+                  columns: ['A', 'B', 'C'],
+                  firstRow: 1,
+                  rows: [['a', 'b', 'c']],
+                  truncated: false,
+                  ...(widths ? { widths } : {}),
+                },
+                charts: [
+                  {
+                    title: 'By day',
+                    kind: 'bar',
+                    type: 'Bar',
+                    categories: [],
+                    series: [],
+                    at: { row: 1, column: 2, rows: 10, columns: 4 },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      });
+
+    it('changes made at once go out as one request', () => {
+      const ops = [
+        { op: 'insertRows' as const, part: 's1', at: 1, count: 2 },
+        { op: 'setText' as const, part: 's1', field: 'A1', text: 'x' },
+      ];
+      const state = fold(grid(['setText', 'insertRows']), { type: 'changed', ops });
+      expect(nextRequest(state)).toEqual({ baseVersion: 1, ops });
+      // One the file does not take stops them all.
+      expect(nextRequest(fold(grid(['setText']), { type: 'changed', ops }))).toBeNull();
+    });
+
+    it('a column dragged wider is drawn so at once and saved in a workbook', () => {
+      const before = grid(['setColumnWidth'], [null, 80, null]);
+      const sheet = before.outline!.parts[0];
+      expect(columnWidths(before, sheet)).toEqual([112, 80, 112]);
+      const sized = fold(before, { type: 'columnSized', part: 's1', column: 0, width: 200.4 });
+      expect(columnWidths(sized, sized.outline!.parts[0])).toEqual([200, 80, 112]);
+      expect(nextRequest(sized)?.ops).toEqual([
+        { op: 'setColumnWidth', part: 's1', column: 1, width: 200 },
+      ]);
+    });
+
+    it('in a file that keeps no widths it is only drawn so, within what reads', () => {
+      const sized = fold(grid(['setText']), {
+        type: 'columnSized',
+        part: 's1',
+        column: 2,
+        width: 5,
+      });
+      expect(columnWidths(sized, sized.outline!.parts[0])).toEqual([112, 112, 32]);
+      expect(nextRequest(sized)).toBeNull();
+    });
+
+    it('a chart starts where its column does, past the widths before it', () => {
+      const state = grid(['setColumnWidth'], [224, null, null]);
+      const sheet = state.outline!.parts[0];
+      expect(chartPlaces(sheet, columnWidths(state, sheet)).placed[0].left).toBe(2.5 + 14 + 7);
+    });
+
+    it('a paste too large to make says so', () => {
+      expect(fold(grid(['setText']), { type: 'refused', why: 'Too many cells.' }).notice).toBe(
+        'Too many cells.'
+      );
     });
   });
 

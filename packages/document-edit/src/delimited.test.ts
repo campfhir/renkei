@@ -41,7 +41,8 @@ describe('a CSV file', () => {
   it('reads as one grid with room to type past the data', async () => {
     const outline = await readOutline('sales.csv', bytes(source));
     expect(outline.kind).toBe('table');
-    expect(outline.supports).toEqual(['setText']);
+    expect(outline.supports).toContain('setText');
+    expect(outline.supports).toContain('insertRows');
     expect(outline.parts).toHaveLength(1);
     const grid = outline.parts[0].grid!;
     expect(grid.rows.slice(0, 3).map((row) => row.slice(0, 2))).toEqual([
@@ -82,5 +83,36 @@ describe('a CSV file', () => {
     await expect(
       readOutline('sales.csv', new Uint8Array([0xff, 0xfe, 0x00]))
     ).rejects.toMatchObject({ code: 'UNREADABLE' });
+  });
+});
+
+describe('rows and columns of a delimited file', () => {
+  const change = async (source: string, ops: EditOp[]) =>
+    text((await applyEdits('calls.csv', bytes(source), ops)).bytes);
+
+  it('are put in and taken out, the rest as written', async () => {
+    const source = 'name,calls\nAda,3\nBob,5\n';
+    expect(await change(source, [{ op: 'insertRows', part: 'table', at: 2, count: 1 }])).toBe(
+      'name,calls\n,\nAda,3\nBob,5\n'
+    );
+    expect(await change(source, [{ op: 'removeRows', part: 'table', at: 2, count: 1 }])).toBe(
+      'name,calls\nBob,5\n'
+    );
+    expect(await change(source, [{ op: 'insertColumns', part: 'table', at: 2, count: 1 }])).toBe(
+      'name,,calls\nAda,,3\nBob,,5\n'
+    );
+    expect(await change(source, [{ op: 'removeColumns', part: 'table', at: 1, count: 1 }])).toBe(
+      'calls\n3\n5\n'
+    );
+  });
+
+  it('past the end of the data they change nothing', async () => {
+    const source = 'a,b\n1,2\n';
+    expect(await change(source, [{ op: 'insertRows', part: 'table', at: 9, count: 2 }])).toBe(
+      source
+    );
+    expect(await change(source, [{ op: 'insertColumns', part: 'table', at: 5, count: 1 }])).toBe(
+      source
+    );
   });
 });

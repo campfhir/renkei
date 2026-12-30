@@ -7,7 +7,7 @@
  * with a line break.
  */
 
-import { columnName, parseCell, summarize } from './pure';
+import { columnName, parseCell, summarize, type Done } from './pure';
 import {
   EditError,
   type AppliedEdit,
@@ -144,7 +144,7 @@ function outlineOf(table: Table): DocumentOutline {
       },
     ],
     layouts: [],
-    supports: ['setText'],
+    supports: ['setText', 'insertRows', 'removeRows', 'insertColumns', 'removeColumns'],
   };
 }
 
@@ -178,11 +178,39 @@ function editorFor(extension: 'csv' | 'tsv'): DocumentEditor {
     async apply(bytes, ops: EditOp[]): Promise<AppliedEdit> {
       const table = read(bytes);
       const before = table.rows.length;
+      const done: Done[] = [];
       for (const op of ops) {
-        if (op.op !== 'setText' || op.part !== TABLE) {
-          throw new EditError('UNSUPPORTED', 'A table takes only changes to its cells.');
+        if (op.op === 'add' || op.part !== TABLE) {
+          throw new EditError('UNSUPPORTED', 'A table does not take that change.');
         }
-        setCell(table, op.field, op.text);
+        if (op.op === 'setText') {
+          setCell(table, op.field, op.text);
+          done.push({ op: op.op, text: 'Edited the table' });
+        } else if (op.op === 'insertRows' || op.op === 'removeRows') {
+          const remove = op.op === 'removeRows';
+          if (remove) table.rows.splice(op.at - 1, op.count);
+          else if (op.at <= table.rows.length) {
+            // A new line is as wide as the first, so every line still has its columns.
+            const width = table.rows[0]?.length ?? 0;
+            table.rows.splice(
+              op.at - 1,
+              0,
+              ...Array.from({ length: op.count }, () => Array.from({ length: width }, () => ''))
+            );
+          }
+          done.push({ op: op.op, text: remove ? 'Removed rows' : 'Added rows' });
+        } else if (op.op === 'insertColumns' || op.op === 'removeColumns') {
+          const remove = op.op === 'removeColumns';
+          for (const row of table.rows) {
+            if (remove) row.splice(op.at - 1, op.count);
+            else if (op.at <= row.length) {
+              row.splice(op.at - 1, 0, ...Array.from({ length: op.count }, () => ''));
+            }
+          }
+          done.push({ op: op.op, text: remove ? 'Removed columns' : 'Added columns' });
+        } else {
+          throw new EditError('UNSUPPORTED', 'A table does not take that change.');
+        }
       }
       // Rows this edit added and left empty are not written: the file grows no blank lines.
       while (
@@ -194,7 +222,7 @@ function editorFor(extension: 'csv' | 'tsv'): DocumentEditor {
       return {
         bytes: new TextEncoder().encode(serializeDelimited(table)),
         outline: outlineOf(table),
-        summary: summarize([{ op: 'setText', text: 'Edited the table' }]),
+        summary: summarize(done),
         moved: {},
       };
     },

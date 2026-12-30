@@ -107,6 +107,11 @@ export interface EditorState {
   done: readonly { from: number; ops: readonly EditOp[] }[];
   /** The changes undone, the next to make again last; a new change empties it. */
   undone: readonly (readonly EditOp[])[];
+  /**
+   * Widths a person gave columns of a file that keeps none (a CSV), by
+   * part and then by the column's place: theirs while the editor is open.
+   */
+  widths: Readonly<Record<string, Readonly<Record<number, number>>>>;
   /** True while the file is on its way back a step. */
   undoing: boolean;
   /** True while the request that is out makes an undone change again. */
@@ -179,6 +184,12 @@ export type EditorAction =
   /** The earlier version asked for has been read. */
   | { type: 'versionOpened'; version: number; outline: DocumentOutline }
   | { type: 'commentsLoaded'; comments: CommentRow[] }
+  /** Changes to a sheet made at once: a paste, cells emptied, rows or columns put in or taken out. */
+  | { type: 'changed'; ops: readonly EditOp[] }
+  /** A column, by its place from 0, was dragged to a width in pixels. */
+  | { type: 'columnSized'; part: string; column: number; width: number }
+  /** Something asked for is not done, and why. */
+  | { type: 'refused'; why: string }
   /** Undo was pressed, and the request to step back went out. */
   | { type: 'undoStarted' }
   | { type: 'undid'; version: number; outline: DocumentOutline }
@@ -226,6 +237,7 @@ export function initEditor(filename: string): EditorState {
     comments: null,
     thread: null,
     commentDrafts: {},
+    widths: {},
     done: [],
     undone: [],
     undoing: false,
@@ -381,6 +393,17 @@ const CATEGORY = 'Category';
  */
 export const GRID = { column: 7, row: 2, header: 2, gutter: 2.5 } as const;
 
+/** A column's width in pixels: what it is when the file gives none, and how far a drag takes it. */
+export const COLUMN_PX = { usual: GRID.column * 16, least: 32, most: 640 } as const;
+
+/** How wide each listed column of a sheet is drawn, in pixels. */
+export function columnWidths(state: EditorState, part: OutlinePart): number[] {
+  const given = state.widths[part.id];
+  return (part.grid?.columns ?? []).map(
+    (_, index) => given?.[index] ?? part.grid?.widths?.[index] ?? COLUMN_PX.usual
+  );
+}
+
 export interface PlacedChart {
   chart: OutlineChart;
   /** Where it sits over the grid and how large, in rem. */
@@ -399,7 +422,10 @@ const clamp = (value: number, least: number, most: number): number =>
  * here. One pinned to no cell, or to cells past the grid's edge, goes
  * under the grid instead.
  */
-export function chartPlaces(part: OutlinePart): {
+export function chartPlaces(
+  part: OutlinePart,
+  widths: readonly number[] = []
+): {
   placed: PlacedChart[];
   below: OutlineChart[];
   /** How far the placed charts reach, in rem: the sheet is at least this large, so none is cut off. */
@@ -407,6 +433,14 @@ export function chartPlaces(part: OutlinePart): {
 } {
   const placed: PlacedChart[] = [];
   const below: OutlineChart[] = [];
+  /** How far in a column starts, in rem, past the columns before it. */
+  const leftOf = (column: number): number => {
+    let rem = GRID.gutter;
+    for (let index = 0; index < column; index += 1) {
+      rem += (widths[index] ?? COLUMN_PX.usual) / 16;
+    }
+    return rem;
+  };
   for (const chart of part.charts ?? []) {
     const at = chart.at;
     const row = at ? at.row - (part.grid?.firstRow ?? 1) : -1;
@@ -415,7 +449,7 @@ export function chartPlaces(part: OutlinePart): {
     else {
       placed.push({
         chart,
-        left: GRID.gutter + at.column * GRID.column,
+        left: leftOf(at.column),
         top: GRID.header + row * GRID.row,
         width: clamp(at.columns * GRID.column, 18, 40),
         // A chart that is only named needs a line, not its whole place.
@@ -776,6 +810,44 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         },
         notice: action.error,
       };
+    case 'changed': {
+      if (action.ops.length === 0 || !action.ops.every((op) => supports(state, op.op))) {
+        return state;
+      }
+      return { ...state, queue: [...state.queue, ...action.ops], notice: null, undone: [] };
+    }
+    case 'columnSized': {
+      const part = partOf(state, action.part);
+      if (!part?.grid || !editable(state)) return state;
+      const width = Math.round(Math.min(Math.max(action.width, COLUMN_PX.least), COLUMN_PX.most));
+      if (!supports(state, 'setColumnWidth')) {
+        return {
+          ...state,
+          widths: {
+            ...state.widths,
+            [part.id]: { ...state.widths[part.id], [action.column]: width },
+          },
+        };
+      }
+      // Shown at once at its new width; the file's answer then says the same.
+      const widths = part.grid.columns.map((_, index) =>
+        index === action.column ? width : (part.grid?.widths?.[index] ?? null)
+      );
+      const outline = state.outline && {
+        ...state.outline,
+        parts: state.outline.parts.map((candidate) =>
+          candidate.id === part.id && candidate.grid
+            ? { ...candidate, grid: { ...candidate.grid, widths } }
+            : candidate
+        ),
+      };
+      return queued(
+        { ...state, outline },
+        { op: 'setColumnWidth', part: part.id, column: action.column + 1, width }
+      );
+    }
+    case 'refused':
+      return { ...state, notice: action.why };
     case 'undoStarted':
       return canUndo(state) ? { ...state, undoing: true, notice: null } : state;
     case 'undid': {
