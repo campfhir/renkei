@@ -184,9 +184,10 @@ const PROVIDER: Record<string, { label: string; tone: SourceTone; option: string
   webex: { label: 'WebEx', tone: 'green', option: 'webex' },
   microsoft: { label: 'Outlook', tone: 'blue', option: 'microsoft' },
   note: { label: 'Note', tone: 'neutral', option: 'notes' },
+  artifact: { label: 'File', tone: 'orange', option: 'files' },
 };
 
-export type SourceTone = 'purple' | 'blue' | 'teal' | 'indigo' | 'green' | 'neutral';
+export type SourceTone = 'purple' | 'blue' | 'teal' | 'indigo' | 'green' | 'orange' | 'neutral';
 
 /** A drive Graph calls personal or business is the person's OneDrive, not a library. */
 function fromOneDrive(hit: Pick<KnowledgeSearchHit, 'provider' | 'metadata'>): boolean {
@@ -238,6 +239,8 @@ function whereOf(hit: KnowledgeSearchHit): string {
         return [str(meta.room)];
       case 'note':
         return ['My notes'];
+      case 'artifact':
+        return ['My files'];
       default:
         return [];
     }
@@ -274,6 +277,13 @@ const RELEVANCE: Record<KnowledgeSearchHit['relevance'], string> = {
 };
 
 // ——— documents ———
+
+/** What Renkei itself holds has no tool to open it in or to check it against. */
+const OPEN_OWN: Record<string, string> = { note: 'Open note', artifact: 'Open file' };
+const OWN_FOOT: Record<string, string> = {
+  note: 'Your own note.',
+  artifact: 'Found by its name and summary.',
+};
 
 /** One document, with every passage of it that matched. */
 export interface DocumentGroup {
@@ -523,16 +533,11 @@ export function openDocument(state: SearchState): DocumentDetail | null {
     tone: provider.tone,
     where: whereOf(hit),
     title,
-    link: href
-      ? { label: hit.provider === 'note' ? 'Open note' : `Open in ${provider.label}`, href }
-      : null,
+    link: href ? { label: OPEN_OWN[hit.provider] ?? `Open in ${provider.label}`, href } : null,
     fields: fieldsOf(hit),
     sections: passages.map((passage) => ({ key: passage.refId, text: passage.content })),
     text: passages.map((passage) => passage.content).join('\n\n'),
-    foot:
-      hit.provider === 'note'
-        ? 'Your own note.'
-        : `Checked against ${provider.label} for your access just now.`,
+    foot: OWN_FOOT[hit.provider] ?? `Checked against ${provider.label} for your access just now.`,
     question: `About “${title}” (${provider.label}${whereOf(hit) ? `, ${whereOf(hit)}` : ''}): `,
   };
 }

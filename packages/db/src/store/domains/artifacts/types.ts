@@ -289,6 +289,14 @@ export interface ArtifactStore {
   }): Promise<ArtifactVersionRecord | null>;
   /** A person's own files, newest first (ties by id). */
   listOwned(ownerSubject: string): Promise<ArtifactRecord[]>;
+  /**
+   * Files whose entry in the knowledge index (provider `artifact`, ref the
+   * file's id) is missing or was written from another name, owner or
+   * digest than the file has now, oldest change first (ties by id).
+   */
+  listIndexPending(limit: number): Promise<ArtifactIndexRecord[]>;
+  /** The ids, ascending, of index entries (provider `artifact`) whose file no longer exists. */
+  listIndexOrphans(limit: number): Promise<string[]>;
   /** Timings of the latest finished OCR runs org-wide (newest finish first, ties by id). */
   ocrSamples(limit: number): Promise<{ sizeBytes: number; millis: number }[]>;
   /** How many rows the filter admits. */
@@ -408,6 +416,23 @@ export interface ArtifactStore {
   listCopiesInArchivedChats(): Promise<ArtifactBlobRecord[]>;
   /** Clears `chat_id` on these rows, leaving everything else; returns how many. */
   detachFromChats(artifactIds: readonly string[]): Promise<number>;
+}
+
+/**
+ * What the knowledge index holds of a file: its name and its digest, never
+ * its text, which stays sealed under the file's own key.
+ */
+export interface ArtifactIndexRecord {
+  id: string;
+  ownerSubject: string;
+  filename: string;
+  contentType: string;
+  origin: string;
+  summary: string | null;
+  keywords: string[];
+  updatedAt: Date;
+  /** Tells one state of the name, owner and digest from another; kept on the entry to compare. */
+  stamp: string;
 }
 
 /** An artifact a chat's delete must not take with it. */

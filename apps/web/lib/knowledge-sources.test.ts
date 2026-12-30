@@ -3,7 +3,10 @@
  * so a provider they have nothing of proposes nothing.
  */
 
-jest.mock('@renkei/knowledge', () => ({ deleteChunksByMetadata: jest.fn() }));
+jest.mock('@renkei/knowledge', () => ({
+  FILE_KNOWLEDGE_PROVIDER: 'artifact',
+  deleteChunksByMetadata: jest.fn(),
+}));
 jest.mock('@renkei/queue', () => ({ embeddingJobsQueue: jest.fn() }));
 
 import { useTestDataStore } from '@renkei/db/testing';
@@ -48,5 +51,13 @@ describe('memberScopesFor', () => {
 
     const [jira] = await memberScopesFor('subject-1');
     expect([...jira.values].sort()).toEqual(['ENG', 'OLD']);
+  });
+
+  it('proposes a person their own files, and nobody any without a subject', async () => {
+    expect(await memberScopesFor('subject-1')).toContainEqual({
+      provider: 'artifact',
+      values: ['subject-1'],
+    });
+    expect(await memberScopesFor('')).toContainEqual({ provider: 'artifact', values: [] });
   });
 });

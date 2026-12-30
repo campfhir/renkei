@@ -265,6 +265,7 @@ describe('the source box', () => {
     expect(notes).toEqual({
       Confluence: '1 result',
       Jira: '1 result',
+      'My files': 'none',
       SharePoint: 'none',
       Zoom: 'none',
       WebEx: 'none',
@@ -376,6 +377,27 @@ describe('the document opened', () => {
     const opened = openDocument(fold([{ type: 'opened', key: first.key }], state));
     expect(opened?.source).toBe('OneDrive');
     expect(opened?.foot).toBe('Checked against OneDrive for your access just now.');
+  });
+
+  it('a file of the person’s own is a File, opened in the app and not checked against any tool', () => {
+    const file = hit({
+      provider: 'artifact',
+      refId: '7b0c1d6e-0000-4000-8000-000000000001',
+      metadata: {
+        kind: 'file',
+        title: 'Plan.docx',
+        url: '/chat/artifacts?artifact=7b0c1d6e-0000-4000-8000-000000000001',
+      },
+    });
+    const state = answered(answer({ hits: [file] }));
+    const [row] = resultRows(state);
+    expect(row).toMatchObject({ source: 'File', title: 'Plan.docx' });
+    const opened = openDocument(fold([{ type: 'opened', key: row.key }], state));
+    expect(opened?.link).toEqual({
+      label: 'Open file',
+      href: '/chat/artifacts?artifact=7b0c1d6e-0000-4000-8000-000000000001',
+    });
+    expect(opened?.foot).toBe('Found by its name and summary.');
   });
 
   it('a new answer closes a document open over the old one', () => {

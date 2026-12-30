@@ -9,12 +9,7 @@
  */
 
 import type { MetadataFilterExpr } from './metadata-filter';
-import {
-  getDataStore,
-  type ChunkCandidate,
-  type ChunkFilters,
-  type MemberScope,
-} from '@renkei/db';
+import { getDataStore, type ChunkCandidate, type ChunkFilters, type MemberScope } from '@renkei/db';
 import { contentEncryptionKey, revealContent } from '@renkei/crypto';
 import { verifyCandidates } from '@renkei/gates';
 import type { AccessVerifier, SourceRef, VerifierLogger } from '@renkei/gates';
@@ -49,6 +44,8 @@ export {
   escapeLike,
   type ChunkTextOptions,
 } from './chunking';
+
+export { FILE_KNOWLEDGE_PROVIDER } from './file';
 
 export {
   ingestChunk,

@@ -16,4 +16,5 @@ export const SOURCE_OPTIONS: { id: string; label: string }[] = [
   { id: 'zoom', label: 'Zoom' },
   { id: 'webex', label: 'WebEx' },
   { id: 'notes', label: 'My notes' },
+  { id: 'files', label: 'My files' },
 ];

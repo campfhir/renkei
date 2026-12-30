@@ -256,6 +256,56 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         .execute();
       return rows.map(artifactFromRow);
     },
+    async listIndexPending(limit) {
+      // The stamp is worked out here, on both sides of the comparison, so
+      // an entry is rewritten only when what it was made from has changed.
+      const stamp = sql<string>`md5(concat_ws(
+        E'\n', a.filename, a.owner_subject, coalesce(a.summary, ''), array_to_string(a.keywords, ',')
+      ))`;
+      const rows = await db()
+        .selectFrom('artifacts as a')
+        .leftJoin('knowledge_chunks as k', (join) =>
+          join.on('k.provider', '=', 'artifact').on(sql`k.ref_id`, '=', sql`a.id::text`)
+        )
+        .select([
+          'a.id',
+          'a.owner_subject',
+          'a.filename',
+          'a.content_type',
+          'a.origin',
+          'a.summary',
+          'a.keywords',
+          'a.updated_at',
+          stamp.as('stamp'),
+        ])
+        .where(sql<boolean>`k.id IS NULL OR k.metadata ->> 'stamp' IS DISTINCT FROM ${stamp}`)
+        .orderBy('a.updated_at')
+        .orderBy('a.id')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        ownerSubject: row.owner_subject,
+        filename: row.filename,
+        contentType: row.content_type,
+        origin: row.origin,
+        summary: row.summary,
+        keywords: row.keywords,
+        updatedAt: new Date(row.updated_at),
+        stamp: row.stamp,
+      }));
+    },
+    async listIndexOrphans(limit) {
+      const rows = await db()
+        .selectFrom('knowledge_chunks as k')
+        .select('k.ref_id')
+        .where('k.provider', '=', 'artifact')
+        .where(sql<boolean>`NOT EXISTS (SELECT 1 FROM artifacts a WHERE a.id::text = k.ref_id)`)
+        .orderBy('k.ref_id')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => row.ref_id);
+    },
     async ocrSamples(limit) {
       const rows = await db()
         .selectFrom('artifacts')

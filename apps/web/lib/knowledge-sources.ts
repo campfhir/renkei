@@ -10,7 +10,7 @@
  */
 
 import { getDataStore, type MemberScope } from '@renkei/db';
-import { deleteChunksByMetadata } from '@renkei/knowledge';
+import { FILE_KNOWLEDGE_PROVIDER, deleteChunksByMetadata } from '@renkei/knowledge';
 import { embeddingJobsQueue } from '@renkei/queue';
 import { QUEUED_SCOPE_PATH } from '@/lib/knowledge-queued-scope';
 import {
@@ -83,10 +83,14 @@ export function memberScopesOf(
  * What this person's search may propose from Jira, Confluence and
  * SharePoint: the sources they have, stopped ones included (stopping only
  * ends the reading). All three providers are always named, so someone
- * with no source of a provider is proposed nothing from it.
+ * with no source of a provider is proposed nothing from it. Files are
+ * proposed by owner: a person's own, and nobody else's.
  */
 export async function memberScopesFor(subject: string): Promise<MemberScope[]> {
-  return memberScopesOf(await getDataStore().contentWatches.listForSubject(subject));
+  return [
+    ...memberScopesOf(await getDataStore().contentWatches.listForSubject(subject)),
+    { provider: FILE_KNOWLEDGE_PROVIDER, values: subject ? [subject] : [] },
+  ];
 }
 
 export type PurgeResult =

@@ -50,6 +50,7 @@ import {
   RELEVANCE_LABELS,
   titleOf,
   NOTE_KNOWLEDGE_PROVIDER,
+  FILE_KNOWLEDGE_PROVIDER,
   createNoteAccessVerifier,
 } from '@renkei/knowledge';
 import type { MCPToolContext } from '../common';
@@ -122,6 +123,11 @@ export async function buildKnowledgeVerifiers(): Promise<ReadonlyMap<string, Acc
     SHAREPOINT_KNOWLEDGE_PROVIDER,
     createSharepointAccessVerifier((userEmail) => microsoftCredentialFor(userEmail))
   );
+
+  // A person's files, by name and digest: asked of the file itself, which
+  // is theirs or shared with them. Imported lazily, as WebEx's resolver is.
+  const { createFileAccessVerifier } = await import('@/lib/chat/artifact-knowledge');
+  verifiers.set(FILE_KNOWLEDGE_PROVIDER, createFileAccessVerifier(subjectOf));
 
   return verifiers;
 }
@@ -224,6 +230,8 @@ const SOURCE_FILTERS: Record<string, { provider: string; kind?: string }> = {
   sharepoint: { provider: 'sharepoint' },
   // Authored notes (knowledge_create_note) — private to their author.
   notes: { provider: 'note' },
+  // What a person uploaded or a chat made, found by name and digest.
+  files: { provider: FILE_KNOWLEDGE_PROVIDER },
 };
 
 export const KNOWLEDGE_SOURCE_NAMES = Object.keys(SOURCE_FILTERS);
@@ -368,7 +376,7 @@ export async function registerKnowledgeTools(
           .optional()
           .describe('Maximum results to return (1-10, default 5)'),
         sources: z
-          .array(z.enum(['zoom', 'webex', 'confluence', 'jira', 'sharepoint', 'notes']))
+          .array(z.enum(['zoom', 'webex', 'confluence', 'jira', 'sharepoint', 'notes', 'files']))
           .optional()
           .describe('Only search these sources (default: everything indexed)'),
         after: z
@@ -415,7 +423,8 @@ export async function registerKnowledgeTools(
       const sourceFilters = sourceFiltersFor(sources);
       const verifiers = await buildKnowledgeVerifiers();
       // Jira, Confluence and SharePoint are found source by source: only
-      // the ones this person added. Nobody on record has none.
+      // the ones this person added, and files only as their own. Nobody on
+      // record has none.
       const memberScopes = await memberScopesFor(context.subject ?? '');
 
       // No query: answer with the newest indexed items rather than an
