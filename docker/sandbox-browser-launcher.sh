@@ -44,6 +44,16 @@ if [ -n "$profile" ] && [ -d "$profile" ]; then
 else
   export HOME=/tmp
 fi
+
+# The certificate authorities this machine was given beyond the public
+# ones (apps/worker-sandbox/src/browser-trust.ts): Chromium reads them
+# from the NSS database under its HOME, so each browser gets a copy.
+trust="${SANDBOX_BROWSER_TRUST_HOME:-}"
+if [ -n "$trust" ] && [ -d "$trust/.pki/nssdb" ] && [ -n "$profile" ] && [ -d "$profile" ]; then
+  mkdir -p "$HOME/.pki"
+  cp -R "$trust/.pki/nssdb" "$HOME/.pki/nssdb"
+  chown -R "$uid:$uid" "$HOME/.pki"
+fi
 # The worker's own variables stay with the worker: the browser gets a
 # minimal environment of its own.
 exec env -i HOME="$HOME" PATH="$PATH" LANG="${LANG:-C.UTF-8}" \

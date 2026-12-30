@@ -55,3 +55,30 @@ describe('planBrowserLaunch', () => {
     expect(plan).toEqual({ chromiumSandbox: true });
   });
 });
+
+describe('planBrowserLaunch with authorities this machine added', () => {
+  const TRUST = '/tmp/sandbox-browser-trust-abc';
+
+  it('tells the launcher where the database is, beside a pinned binary', () => {
+    const plan = planBrowserLaunch({
+      env: { SANDBOX_BROWSER_LAUNCHER: LAUNCHER, SANDBOX_BROWSER_EXECUTABLE: '/opt/chrome' },
+      isRoot: true,
+      userns: true,
+      trustHome: TRUST,
+    });
+    expect(plan.env).toEqual({
+      SANDBOX_BROWSER_BINARY: '/opt/chrome',
+      SANDBOX_BROWSER_TRUST_HOME: TRUST,
+    });
+  });
+
+  it('points a browser started without the launcher at the database itself', () => {
+    const plan = planBrowserLaunch({ env: {}, isRoot: false, userns: true, trustHome: TRUST });
+    expect(plan.env).toEqual({ HOME: TRUST });
+  });
+
+  it('changes nothing where the machine added none', () => {
+    const plan = planBrowserLaunch({ env: {}, isRoot: false, userns: true, trustHome: null });
+    expect(plan).toEqual({ chromiumSandbox: true });
+  });
+});
