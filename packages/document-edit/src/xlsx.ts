@@ -7,12 +7,15 @@
  * drawn from. A sheet's id is the workbook's own (`sheetId`), which a
  * move or a rename does not change.
  *
- * A cell written here keeps its style. A formula cell gets no stored
- * result — the workbook is marked to recalculate when it is opened —
- * and a cell that is one of a shared or array formula is left alone:
+ * A cell written here keeps its style. After an edit every formula's
+ * result is worked out again and kept in the file beside its formula, so
+ * a reader that does not calculate shows what the sheet now comes to;
+ * the workbook is marked to recalculate when Excel opens it all the
+ * same. A cell that is one of a shared or array formula is left alone:
  * changing it would break the others in its range.
  */
 
+import { isError } from './formula';
 import { OfficePackage, REL, mainPart } from './package';
 import { columnName, parseCell, summarize, type Done } from './pure';
 
@@ -23,6 +26,7 @@ import {
   type DocumentEditor,
   type DocumentOutline,
   type EditOp,
+  type OutlineChart,
   type OutlineGrid,
   type OutlinePart,
 } from './types';
@@ -126,7 +130,12 @@ async function cellText(book: Book, cell: XmlElement): Promise<string> {
   return raw;
 }
 
-async function gridOf(book: Book, sheet: Sheet, values: WorkbookValues): Promise<OutlineGrid> {
+async function gridOf(
+  book: Book,
+  sheet: Sheet,
+  values: WorkbookValues,
+  charts: OutlineChart[]
+): Promise<OutlineGrid> {
   const data = child(await book.pack.root(sheet.part), 'sheetData');
   const cells = new Map<string, string>();
   let lastRow = 0;
@@ -146,6 +155,12 @@ async function gridOf(book: Book, sheet: Sheet, values: WorkbookValues): Promise
       lastRow = Math.max(lastRow, at.row);
       lastColumn = Math.max(lastColumn, at.column + 1);
     }
+  }
+  // The grid reaches under the sheet's charts, which sit on its cells.
+  for (const chart of charts) {
+    if (!chart.at) continue;
+    lastRow = Math.max(lastRow, chart.at.row + chart.at.rows - 1);
+    lastColumn = Math.max(lastColumn, chart.at.column + chart.at.columns);
   }
   // Room to type past the data: a few rows and columns more, to the grid's edge.
   const rowCount = Math.min(Math.max(lastRow + 3, 8), MAX_ROWS);
@@ -172,6 +187,48 @@ async function gridOf(book: Book, sheet: Sheet, values: WorkbookValues): Promise
   };
 }
 
+/**
+ * Keeps each formula's result beside it, as the workbook stands now. A
+ * formula this cannot work out (a function it does not know, one that
+ * comes back to itself) is left with no result, never a wrong one.
+ */
+async function storeResults(book: Book): Promise<void> {
+  const values = await readValues(
+    book.pack,
+    book.workbook,
+    book.root,
+    book.sheets,
+    await sharedStrings(book)
+  );
+  for (const sheet of book.sheets) {
+    const data = child(await book.pack.root(sheet.part), 'sheetData');
+    for (const row of elements(data ?? el('none'), 'row')) {
+      for (const cell of elements(row, 'c')) {
+        const formula = child(cell, 'f');
+        const at = parseCell(attr(cell, 'r') ?? '');
+        if (!formula || !at) continue;
+        const { value } = values.value(sheet.name, at.row, at.column + 1);
+        cell.children = cell.children.filter((node) => node === formula);
+        removeAttr(cell, 't');
+        const unknown = isError(value) && ['#NAME?', '#CIRC!'].includes(value.message);
+        if (value === null || unknown) continue;
+        if (typeof value === 'string') setAttr(cell, 't', 'str');
+        else if (typeof value === 'boolean') setAttr(cell, 't', 'b');
+        else if (isError(value)) setAttr(cell, 't', 'e');
+        const kept =
+          typeof value === 'boolean'
+            ? value
+              ? '1'
+              : '0'
+            : isError(value)
+              ? value.message
+              : String(value);
+        cell.children.push(el('v', {}, [textNode(kept)]));
+      }
+    }
+  }
+}
+
 async function outlineOf(book: Book): Promise<DocumentOutline> {
   const parts: OutlinePart[] = [];
   const values = await readValues(
@@ -182,15 +239,16 @@ async function outlineOf(book: Book): Promise<DocumentOutline> {
     await sharedStrings(book)
   );
   for (const sheet of book.sheets) {
+    const charts = await values.charts(sheet.name);
     parts.push({
       id: sheet.id,
       label: sheet.name,
       layout: null,
       fields: [],
       notes: null,
-      grid: await gridOf(book, sheet, values),
+      grid: await gridOf(book, sheet, values, charts),
       editable: true,
-      charts: await values.charts(sheet.name),
+      charts,
     });
   }
   return {
@@ -466,6 +524,7 @@ export const xlsxEditor: DocumentEditor = {
     const before = book.sheets.map((sheet) => sheet.id);
     const done: Done[] = [];
     for (const op of ops) done.push(await applyOp(book, op));
+    await storeResults(book);
     const moved: Record<string, string | null> = {};
     for (const id of before) {
       if (!book.sheets.some((sheet) => sheet.id === id)) moved[id] = null;

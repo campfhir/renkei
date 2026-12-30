@@ -267,7 +267,8 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     await expect(editor).toHaveCount(0);
 
     // A workbook is its sheets. The file the renderer wrote holds no chart, so the one a
-    // script's workbook would carry is put into what the server read of this one.
+    // script's workbook would carry is put into what the server read of this one:
+    // one anchored to cells, one a kind that is not drawn and pinned to none.
     await page.route('**/outline', async (route) => {
       const response = await route.fetch();
       const body = await response.json();
@@ -276,6 +277,7 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
           title: 'Calls logged',
           kind: 'bar',
           type: 'Bar',
+          at: { row: 2, column: 3, rows: 12, columns: 4 },
           categories: ['Week 1', 'Week 2'],
           series: [{ name: 'Logged', values: [12, 9] }],
         },
@@ -291,6 +293,12 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     await expect(charts.nth(0)).toContainText('Calls logged');
     await expect(charts.nth(0).locator('svg').first()).toBeVisible();
     await expect(charts.nth(1)).toHaveText('Spread · Scatter chart, kept in the file');
+    // The chart sits on the sheet where the workbook anchors it: its corner on D2.
+    const corner = await grid.getByRole('textbox', { name: 'D2', exact: true }).boundingBox();
+    const drawn = await charts.nth(0).boundingBox();
+    if (!corner || !drawn) throw new Error('The chart or the cell under it is missing.');
+    expect(Math.abs(drawn.x - corner.x)).toBeLessThan(3);
+    expect(Math.abs(drawn.y - corner.y)).toBeLessThan(3);
     if (SCREENS) await shot(page, testInfo, 'document-editor-desktop-excel-chart.png');
     // A cell shows what its formula comes to, and the formula with the caret in it.
     const total = grid.getByRole('textbox', { name: 'B4' });

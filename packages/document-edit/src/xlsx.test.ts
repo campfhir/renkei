@@ -205,8 +205,14 @@ describe('a workbook a script wrote, never calculated', () => {
     expect(shown(edited.outline, 'Sales', 'D2')).toBe('$50.00');
     expect(shown(edited.outline, 'Sales', 'D5')).toBe('$116.00');
     expect(shown(edited.outline, 'Rates', 'B2')).toBe('116');
-    // The file still holds the formula, not the figure.
-    expect(await xmlOf(edited.bytes, 'xl/worksheets/sheet1.xml')).toContain('<f>B2*C2</f>');
+    // The file holds the formula still, and beside it what it now comes to.
+    const xml = await xmlOf(edited.bytes, 'xl/worksheets/sheet1.xml');
+    expect(xml).toContain('<f>B2*C2</f><v>50</v>');
+    expect(xml).toContain('<f>SUM(D2:D4)</f><v>116</v>');
+    expect(xml).toMatch(/<c r="B8"[^>]*t="str"[^>]*><f>[^<]+<\/f><v>North<\/v>/);
+    // What it cannot work out gets no result, never a wrong one.
+    expect(xml).toMatch(/<c r="B10"[^>]*><f>WEBSERVICE[^<]*<\/f><\/c>/);
+    expect(await xmlOf(edited.bytes, 'xl/worksheets/sheet2.xml')).toContain('<v>116</v>');
   });
 
   it('reads the sheet’s charts as the figures they draw', async () => {
@@ -216,6 +222,7 @@ describe('a workbook a script wrote, never calculated', () => {
       title: 'Revenue by region',
       kind: 'bar',
       type: 'Bar',
+      at: { row: 2, column: 6, rows: 14, columns: 9 },
       categories: ['North', 'South', 'West'],
       series: [{ name: 'Revenue', values: [30, 36, 30] }],
     });
@@ -228,6 +235,10 @@ describe('a workbook a script wrote, never calculated', () => {
     // A kind that is not drawn is still named.
     expect(scatter).toMatchObject({ title: 'Price against units', kind: null, type: 'Scatter' });
     expect(sheet(outline, 'Rates').charts).toEqual([]);
+    // The grid reaches under the charts, so each has cells to sit on.
+    expect(line.at).toMatchObject({ row: 18, column: 6 });
+    expect(sheet(outline, 'Sales').grid.rows.length).toBeGreaterThanOrEqual(64);
+    expect(sheet(outline, 'Sales').grid.columns).toContain('P');
   });
 
   it('a chart follows the cells it is drawn from, and stays in the file', async () => {

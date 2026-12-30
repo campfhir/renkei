@@ -8,7 +8,14 @@
  * Reading only: nothing here changes the file.
  */
 
-import { createCalculator, error, type Calculator, type Scalar, type SourceCell } from './formula';
+import {
+  createCalculator,
+  error,
+  type Calculated,
+  type Calculator,
+  type Scalar,
+  type SourceCell,
+} from './formula';
 import { builtInFormat, formatValue } from './number-format';
 import type { OfficePackage } from './package';
 import { parseCell } from './pure';
@@ -34,6 +41,8 @@ const key = (row: number, column: number): number => row * 16_384 + column;
 export interface WorkbookValues {
   /** What the cell shows: its result under its format. `column` counts from 1. */
   shown(sheet: string, row: number, column: number): string;
+  /** What the cell comes to, before any format; `day` says a formula answered a day. */
+  value(sheet: string, row: number, column: number): Calculated;
   /** The charts drawn on a sheet, in the order the sheet holds them. */
   charts(sheet: string): Promise<OutlineChart[]>;
 }
@@ -88,6 +97,7 @@ export async function readValues(
 
   return {
     shown,
+    value: (sheetName, row, column) => calculator.cell(sheetName, row, column),
     async charts(sheetName) {
       const sheet = loaded.get(sheetName.toLowerCase());
       return sheet ? readCharts(pack, sheet, calculator, loaded, shown) : [];
@@ -235,14 +245,48 @@ async function readCharts(
   for (const drawing of await pack.relationships(sheet.part)) {
     if (drawing.kind !== 'drawing' || drawing.external || !pack.has(drawing.target)) continue;
     const rels = await pack.relationships(drawing.target);
-    for (const frame of under(await pack.root(drawing.target), 'chart')) {
-      const rel = rels.find((candidate) => candidate.id === attr(frame, 'r:id'));
-      if (!rel || rel.kind !== 'chart' || !pack.has(rel.target)) continue;
-      const chart = kid(await pack.root(rel.target), 'chart');
-      if (chart) charts.push(chartOf(chart, sheet.name, calculator, loaded, shown));
+    // Each thing drawn on the sheet is held by an anchor that says where it sits.
+    for (const anchor of elements(await pack.root(drawing.target))) {
+      for (const frame of under(anchor, 'chart')) {
+        const rel = rels.find((candidate) => candidate.id === attr(frame, 'r:id'));
+        if (!rel || rel.kind !== 'chart' || !pack.has(rel.target)) continue;
+        const chart = kid(await pack.root(rel.target), 'chart');
+        if (!chart) continue;
+        const at = placeOf(anchor);
+        charts.push({
+          ...chartOf(chart, sheet.name, calculator, loaded, shown),
+          ...(at ? { at } : {}),
+        });
+      }
     }
   }
   return charts;
+}
+
+/** A default column's width and a default row's height, in the units a drawing is sized in. */
+const COLUMN_EMU = 609_600;
+const ROW_EMU = 190_500;
+
+/** Where an anchor puts what it holds: from a cell to a cell, or from a cell for a size. */
+function placeOf(anchor: XmlElement): OutlineChart['at'] | null {
+  const corner = (element: XmlElement | null) => {
+    if (!element) return null;
+    const row = Number(textOf(kid(element, 'row') ?? element));
+    const column = Number(textOf(kid(element, 'col') ?? element));
+    return Number.isInteger(row) && Number.isInteger(column) ? { row, column } : null;
+  };
+  const from = corner(kid(anchor, 'from'));
+  if (!from) return null;
+  const to = corner(kid(anchor, 'to'));
+  const size = kid(anchor, 'ext');
+  const rows = to ? to.row - from.row : Math.round(Number(attr(size, 'cy')) / ROW_EMU);
+  const columns = to ? to.column - from.column : Math.round(Number(attr(size, 'cx')) / COLUMN_EMU);
+  return {
+    row: from.row + 1,
+    column: from.column,
+    rows: Math.max(1, rows || 1),
+    columns: Math.max(1, columns || 1),
+  };
 }
 
 function chartOf(

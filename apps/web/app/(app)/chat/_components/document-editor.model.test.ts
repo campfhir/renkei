@@ -11,6 +11,7 @@ import {
   canRemove,
   canRestore,
   cellText,
+  chartPlaces,
   chartSpecOf,
   editable,
   editorReducer,
@@ -897,6 +898,38 @@ describe('a sheet’s chart', () => {
       x: 'Category',
       series: ['Units', 'Units (2)'],
     });
+  });
+
+  it('sits over the cells it is anchored to; one pinned to none goes under the grid', () => {
+    const grid = {
+      columns: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+      firstRow: 1,
+      rows: Array.from({ length: 30 }, () => Array.from({ length: 8 }, () => '')),
+      truncated: false,
+    };
+    const sheet: OutlinePart = {
+      id: '1',
+      label: 'Sales',
+      layout: null,
+      fields: [],
+      notes: null,
+      grid,
+      editable: true,
+      charts: [
+        { ...chart, at: { row: 2, column: 3, rows: 12, columns: 4 } },
+        chart,
+        { ...chart, at: { row: 400, column: 3, rows: 12, columns: 4 } },
+        { ...chart, kind: null, type: 'Scatter', at: { row: 20, column: 0, rows: 12, columns: 4 } },
+      ],
+    };
+    const { placed, below } = chartPlaces(sheet);
+    // Past the row numbers' gutter and three columns; under the header and one row.
+    expect(placed[0]).toMatchObject({ left: 2.5 + 3 * 7, top: 2 + 2, width: 28, height: 24 });
+    // A chart that is only named takes one row.
+    expect(placed[1]).toMatchObject({ left: 2.5, top: 2 + 19 * 2, height: 2 });
+    const { reach } = chartPlaces(sheet);
+    expect(reach).toEqual({ width: 2.5 + 3 * 7 + 28, height: 2 + 19 * 2 + 2 });
+    expect(below).toHaveLength(2);
   });
 
   it('a pie is its first series; a kind that is not drawn has no request', () => {

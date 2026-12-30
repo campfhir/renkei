@@ -33,7 +33,12 @@ import {
   menuClass,
   useMenu,
 } from '@renkei/ui';
-import { columnName, type OutlineField, type OutlinePart } from '@renkei/document-edit/pure';
+import {
+  columnName,
+  type OutlineChart,
+  type OutlineField,
+  type OutlinePart,
+} from '@renkei/document-edit/pure';
 import DownloadLink from '@/components/download-link';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
@@ -52,7 +57,9 @@ import {
   canRemove,
   canRestore,
   cellText,
+  chartPlaces,
   chartSpecOf,
+  GRID,
   editable,
   editorReducer,
   fieldText,
@@ -512,6 +519,24 @@ function PartCard({
   );
 }
 
+/** One of a sheet's charts, drawn; a kind that is not drawn is named. */
+function SheetChart({ chart, height }: { chart: OutlineChart; height?: number }) {
+  const spec = chartSpecOf(chart);
+  return spec ? (
+    <div data-testid="document-editor-chart">
+      <ChartView spec={spec} height={height} />
+    </div>
+  ) : (
+    <p
+      data-testid="document-editor-chart"
+      className="rounded-md border border-dashed border-gray-300 bg-white px-3 py-1 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-400"
+    >
+      {chart.title ? `${chart.title} · ` : ''}
+      {chart.type} chart, kept in the file
+    </p>
+  );
+}
+
 /** A value set as a figure: a number, with its sign, symbol, separators or percent. */
 const NUMERIC = /^[-(]?[$€£¥]?[\d.,]+%?\)?$/;
 
@@ -521,7 +546,8 @@ const NUMERIC = /^[-(]?[$€£¥]?[\d.,]+%?\)?$/;
  * as tabs. The open tab pressed again, or its pencil, edits its name in
  * place. A CSV file is one grid and has no tabs. A cell shows what its
  * formula comes to and, with the caret in it, the formula; the sheet's
- * charts are drawn under the grid from the same results.
+ * charts are drawn from the same results over the cells they are
+ * anchored to, which is why every cell is one size.
  */
 function Workbook({
   state,
@@ -538,106 +564,117 @@ function Workbook({
   const grid = sheet.grid;
   const tabbed = shownOutline(state)?.kind === 'workbook';
   const canEdit = editable(state);
+  const places = chartPlaces(sheet);
   const chosenClass =
     'bg-white font-semibold text-gray-900 shadow-sm ring-1 ring-gray-200 dark:bg-gray-900 dark:text-gray-100 dark:ring-gray-700';
   return (
     <div className="flex min-h-full flex-col gap-2 px-1 sm:px-0">
       <div className="overflow-auto rounded-md border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
-        <table
-          aria-label={sheet.label}
-          data-testid="document-editor-grid"
-          className="border-collapse text-sm"
+        <div
+          className="relative w-max"
+          style={{
+            minWidth: `${places.reach.width + 1}rem`,
+            minHeight: `${places.reach.height + 1}rem`,
+          }}
         >
-          <thead>
-            <tr>
-              <th className="sticky left-0 w-10 border-r border-b border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900" />
-              {grid.columns.map((column) => (
-                <th
-                  key={column}
-                  scope="col"
-                  className="min-w-28 border-r border-b border-gray-200 bg-gray-50 px-2 py-1 text-xs font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-900"
-                >
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {grid.rows.map((_, rowIndex) => {
-              const row = grid.firstRow + rowIndex;
-              return (
-                <tr key={row}>
+          <table
+            aria-label={sheet.label}
+            data-testid="document-editor-grid"
+            className="table-fixed border-collapse text-sm"
+            style={{ width: `${GRID.gutter + grid.columns.length * GRID.column}rem` }}
+          >
+            <thead>
+              <tr>
+                <th className="sticky left-0 h-8 w-10 border-r border-b border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900" />
+                {grid.columns.map((column) => (
                   <th
-                    scope="row"
-                    className="sticky left-0 border-r border-b border-gray-200 bg-gray-50 px-2 text-xs font-medium text-gray-500 tabular-nums dark:border-gray-800 dark:bg-gray-900"
+                    key={column}
+                    scope="col"
+                    className="w-28 border-r border-b border-gray-200 bg-gray-50 px-2 py-1 text-xs font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-900"
                   >
-                    {row}
+                    {column}
                   </th>
-                  {grid.columns.map((_column, columnIndex) => {
-                    const reference = `${columnName(columnIndex)}${row}`;
-                    const value = cellText(state, sheet.id, reference);
-                    return (
-                      <td
-                        key={reference}
-                        className="border-r border-b border-gray-200 p-0 dark:border-gray-800"
-                      >
-                        <input
-                          aria-label={reference}
-                          value={value}
-                          data-result={isResult(state, sheet.id, reference) ? '' : undefined}
-                          onFocus={() =>
-                            dispatch({ type: 'cellEntered', part: sheet.id, field: reference })
-                          }
-                          readOnly={!supports(state, 'setText')}
-                          onChange={(event) =>
-                            dispatch({
-                              type: 'typed',
-                              part: sheet.id,
-                              field: reference,
-                              text: event.target.value,
-                            })
-                          }
-                          onBlur={() =>
-                            dispatch({ type: 'committed', part: sheet.id, field: reference })
-                          }
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter') event.currentTarget.blur();
-                          }}
-                          className={`block w-full min-w-28 bg-transparent px-2 py-1 text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 focus:ring-inset dark:text-gray-100 ${
-                            NUMERIC.test(value) ? 'text-right tabular-nums' : ''
-                          }`}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {grid.rows.map((_, rowIndex) => {
+                const row = grid.firstRow + rowIndex;
+                return (
+                  <tr key={row} className="h-8">
+                    <th
+                      scope="row"
+                      className="sticky left-0 border-r border-b border-gray-200 bg-gray-50 px-2 text-xs font-medium text-gray-500 tabular-nums dark:border-gray-800 dark:bg-gray-900"
+                    >
+                      {row}
+                    </th>
+                    {grid.columns.map((_column, columnIndex) => {
+                      const reference = `${columnName(columnIndex)}${row}`;
+                      const value = cellText(state, sheet.id, reference);
+                      return (
+                        <td
+                          key={reference}
+                          className="border-r border-b border-gray-200 p-0 dark:border-gray-800"
+                        >
+                          <input
+                            aria-label={reference}
+                            value={value}
+                            data-result={isResult(state, sheet.id, reference) ? '' : undefined}
+                            onFocus={() =>
+                              dispatch({ type: 'cellEntered', part: sheet.id, field: reference })
+                            }
+                            readOnly={!supports(state, 'setText')}
+                            onChange={(event) =>
+                              dispatch({
+                                type: 'typed',
+                                part: sheet.id,
+                                field: reference,
+                                text: event.target.value,
+                              })
+                            }
+                            onBlur={() =>
+                              dispatch({ type: 'committed', part: sheet.id, field: reference })
+                            }
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') event.currentTarget.blur();
+                            }}
+                            className={`block w-full bg-transparent px-2 py-1 text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 focus:ring-inset dark:text-gray-100 ${
+                              NUMERIC.test(value) ? 'text-right tabular-nums' : ''
+                            }`}
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {places.placed.map((place, index) => (
+            <div
+              key={index}
+              className="absolute z-10"
+              style={{
+                left: `${place.left}rem`,
+                top: `${place.top}rem`,
+                width: `${place.width}rem`,
+                minHeight: `${place.height}rem`,
+              }}
+            >
+              {/* The plot fills its place, less the card's own title and edges. */}
+              <SheetChart chart={place.chart} height={place.height * 16 - 96} />
+            </div>
+          ))}
+        </div>
       </div>
       {grid.truncated ? (
         <p className="text-xs text-gray-500">
           The first {grid.rows.length} rows and {grid.columns.length} columns.
         </p>
       ) : null}
-      {(sheet.charts ?? []).map((chart, index) => {
-        const spec = chartSpecOf(chart);
-        return spec ? (
-          <div key={index} data-testid="document-editor-chart">
-            <ChartView spec={spec} />
-          </div>
-        ) : (
-          <p
-            key={index}
-            data-testid="document-editor-chart"
-            className="rounded-md border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-400"
-          >
-            {chart.title ? `${chart.title} · ` : ''}
-            {chart.type} chart, kept in the file
-          </p>
-        );
-      })}
+      {places.below.map((chart, index) => (
+        <SheetChart key={index} chart={chart} />
+      ))}
       {tabbed ? (
         <div className="sticky -bottom-3 z-10 -mb-3 mt-auto flex items-center gap-1 border-t border-gray-200 bg-gray-50 py-2 dark:border-gray-800 dark:bg-black">
           <div

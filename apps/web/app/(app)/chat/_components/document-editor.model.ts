@@ -302,6 +302,62 @@ export function chartSpecOf(chart: OutlineChart): ChartSpec | null {
 
 const CATEGORY = 'Category';
 
+/**
+ * The grid's measures, in rem: every column is as wide and every row as
+ * tall as the next, so where a cell sits is its number times these, and
+ * a chart is set on its cells without measuring the page.
+ */
+export const GRID = { column: 7, row: 2, header: 2, gutter: 2.5 } as const;
+
+export interface PlacedChart {
+  chart: OutlineChart;
+  /** Where it sits over the grid and how large, in rem. */
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+const clamp = (value: number, least: number, most: number): number =>
+  Math.min(Math.max(value, least), most);
+
+/**
+ * A sheet's charts where the sheet has them: each over the cells it is
+ * anchored to, as large as the cells it covers within what reads well
+ * here. One pinned to no cell, or to cells past the grid's edge, goes
+ * under the grid instead.
+ */
+export function chartPlaces(part: OutlinePart): {
+  placed: PlacedChart[];
+  below: OutlineChart[];
+  /** How far the placed charts reach, in rem: the sheet is at least this large, so none is cut off. */
+  reach: { width: number; height: number };
+} {
+  const placed: PlacedChart[] = [];
+  const below: OutlineChart[] = [];
+  for (const chart of part.charts ?? []) {
+    const at = chart.at;
+    const row = at ? at.row - (part.grid?.firstRow ?? 1) : -1;
+    if (!at || !part.grid || row < 0 || row >= part.grid.rows.length) below.push(chart);
+    else if (at.column < 0 || at.column >= part.grid.columns.length) below.push(chart);
+    else {
+      placed.push({
+        chart,
+        left: GRID.gutter + at.column * GRID.column,
+        top: GRID.header + row * GRID.row,
+        width: clamp(at.columns * GRID.column, 18, 40),
+        // A chart that is only named needs a line, not its whole place.
+        height: chart.kind === null ? GRID.row : clamp(at.rows * GRID.row, 14, 28),
+      });
+    }
+  }
+  const reach = {
+    width: Math.max(0, ...placed.map((place) => place.left + place.width)),
+    height: Math.max(0, ...placed.map((place) => place.top + place.height)),
+  };
+  return { placed, below, reach };
+}
+
 /** A part can be removed while it is not the only one. */
 export function canRemove(state: EditorState): boolean {
   return supports(state, 'remove') && shownParts(state).length > 1;

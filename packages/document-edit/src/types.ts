@@ -47,6 +47,12 @@ export interface OutlineChart {
   kind: 'bar' | 'stacked-bar' | 'horizontal-bar' | 'line' | 'area' | 'donut' | null;
   /** What Excel calls the kind: Bar, Line, Scatter… */
   type: string;
+  /**
+   * Where it sits on the sheet: the cell under its top left corner (the
+   * row counted from 1, the column from 0, as a grid's are) and how many
+   * rows and columns it covers. Absent for a chart pinned to no cell.
+   */
+  at?: { row: number; column: number; rows: number; columns: number };
   categories: string[];
   /** One value for each category; null where a cell holds no number. */
   series: { name: string; values: (number | null)[] }[];
