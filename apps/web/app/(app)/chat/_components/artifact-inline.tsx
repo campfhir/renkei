@@ -24,7 +24,7 @@
 
 import { officeScheme } from '@/lib/chat/office-app';
 import { openInApp } from '@/lib/chat/open-in-app';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
 import { isMarkdown, previewKind, type PreviewKind } from '@/lib/chat/preview-kind';
@@ -193,24 +193,38 @@ export function Scaled({
 
 type Load = 'loading' | 'done' | 'failed' | 'gone';
 
+/** Told by a picture that found its file gone, so the card can shrink to a line saying so. */
+const WhenGone = createContext<() => void>(() => {});
+
+/** In a picture's place when its file's bytes are not to be had. */
+function NotAvailable() {
+  return (
+    <div
+      className="flex items-center gap-2 px-3 py-2 text-sm text-gray-500"
+      data-testid="artifact-inline-gone"
+    >
+      <Icon path={ICONS.file} className="h-4 w-4" />
+      File not available
+    </div>
+  );
+}
+
 function Blank({ width, height, state }: { width: number; height: number; state: Load }) {
+  const whenGone = useContext(WhenGone);
+  useEffect(() => {
+    if (state === 'gone') whenGone();
+  }, [state, whenGone]);
   return (
     <div
       className={`absolute inset-0 flex items-center justify-center text-gray-300 ${
         state === 'loading' ? 'motion-safe:animate-pulse' : ''
       }`}
       style={{ width, height }}
-      data-testid={
-        state === 'failed'
-          ? 'artifact-inline-error'
-          : state === 'gone'
-            ? 'artifact-inline-gone'
-            : undefined
-      }
+      data-testid={state === 'failed' ? 'artifact-inline-error' : undefined}
     >
-      {state === 'failed' || state === 'gone' ? (
+      {state === 'failed' ? (
         <span className="px-8 text-center text-2xl text-gray-500">
-          {state === 'gone' ? 'File not available' : 'No preview — download to open it.'}
+          No preview — download to open it.
         </span>
       ) : (
         <Icon path={ICONS.file} className="h-24 w-24" />
@@ -219,24 +233,14 @@ function Blank({ width, height, state }: { width: number; height: number; state:
   );
 }
 
-/** A picture as itself; one whose bytes will not load says so in a small box. */
+/** A picture as itself; one whose bytes will not load tells the card. */
 function Picture({ url, alt }: { url: string; alt: string }) {
-  const [gone, setGone] = useState(false);
-  if (gone) {
-    return (
-      <div
-        className="flex h-24 w-64 items-center justify-center text-sm text-gray-500"
-        data-testid="artifact-inline-gone"
-      >
-        File not available
-      </div>
-    );
-  }
+  const whenGone = useContext(WhenGone);
   return (
     <img
       src={url}
       alt={alt}
-      onError={() => setGone(true)}
+      onError={whenGone}
       className="block h-auto max-h-96 max-w-full"
       data-testid="artifact-inline-image"
     />
@@ -603,6 +607,9 @@ export default function ArtifactInline({
   const again = revision === 0 ? '' : `?r=${revision}`;
   const url = `${chatClient.attachmentUrl(artifact.id)}${again}`;
   const previewUrl = `${chatClient.attachmentUrl(artifact.id)}/preview${again}`;
+  // The url whose bytes were found gone: asked again once the editor has closed on the file.
+  const [goneAt, setGoneAt] = useState<string | null>(null);
+  const gone = goneAt === url;
 
   let picture: ReactNode = null;
   if (kind !== null && near) {
@@ -661,8 +668,17 @@ export default function ArtifactInline({
   return (
     <figure ref={ref} data-testid="artifact-inline" data-kind={kind ?? 'none'} className="my-3">
       {kind !== null ? (
-        <div className={frameClass}>
-          {picture ?? (
+        <div
+          className={
+            gone ? 'w-fit rounded-md border border-gray-200 dark:border-gray-700' : frameClass
+          }
+        >
+          {gone ? (
+            <NotAvailable />
+          ) : (
+            <WhenGone.Provider value={() => setGoneAt(url)}>{picture}</WhenGone.Provider>
+          )}
+          {gone || picture ? null : (
             <div
               className="w-full bg-white"
               style={{
