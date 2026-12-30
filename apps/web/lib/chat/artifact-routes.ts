@@ -8,6 +8,9 @@
  * can see but may not change.
  */
 
+import { loadKeyring } from '@renkei/crypto';
+import { officeScheme, openLinkPath } from './office-app';
+import { OPEN_LINK_TTL_MS, openLinkKey, sealOpenLink } from './open-link';
 import type { NextRequest } from 'next/server';
 import { NextResponse, after } from 'next/server';
 import { getOrgSettings } from '@renkei/settings';
@@ -297,6 +300,28 @@ export async function editRoute(request: NextRequest, artifactId: string): Promi
     summary: edited.val.summary,
     moved: edited.val.moved,
   });
+}
+
+/**
+ * POST: a link a desktop app opens the file from (open-link.ts), for
+ * anyone who may read it and a kind of file such an app opens.
+ */
+export async function openLinkRoute(request: NextRequest, artifactId: string): Promise<Response> {
+  const ready = await chatRequestContext(request);
+  if (!ready.ok) return ready.response;
+  const { session } = ready.context;
+  const access = await resolveArtifactAccess(session.subject, artifactId);
+  if (!access) return jsonError(404, 'not-found', 'No such file');
+  const keyring = loadKeyring('TOKEN_ENCRYPTION_KEY');
+  if (!officeScheme(access.row.filename) || !keyring.ok) {
+    return jsonError(409, 'no-app', 'This file is opened by downloading it.');
+  }
+  const token = sealOpenLink(openLinkKey(keyring.val), {
+    subject: session.subject,
+    artifactId: access.row.id,
+    expiresAt: Date.now() + OPEN_LINK_TTL_MS,
+  });
+  return NextResponse.json({ path: openLinkPath(token, access.row.filename) });
 }
 
 /** GET: the file's versions, newest first, to anyone who may read it. */

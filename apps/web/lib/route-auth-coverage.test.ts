@@ -110,6 +110,10 @@ const NON_SESSION_AUTH: Record<string, string> = {
     'never the app’s own; a share link by its opaque token, a member’s preview by the preview ' +
     'host’s own HMAC-signed cookie (set from a one-minute ticket the app mints for a signed-in ' +
     'person) with space access checked against that subject on every request',
+  'api/open/[filename]/route.ts':
+    'the address a desktop app fetches a file from (lib/chat/open-link.ts): a token signed with ' +
+    'a key derived from the deployment’s encryption key, naming one person and one file and ' +
+    'good for five minutes; that person’s access to the file is resolved again on every request',
   'api/webhooks/microsoft/[accountId]/route.ts':
     'per-subscription clientState secret matched against webhook_subscriptions',
   'api/webhooks/webex/user/[accountId]/route.ts':

@@ -22,6 +22,8 @@
  *   extract the start of the text extracted at upload, on a page
  */
 
+import { officeScheme } from '@/lib/chat/office-app';
+import { openInApp } from '@/lib/chat/open-in-app';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
@@ -652,7 +654,8 @@ export default function ArtifactInline({
         filename={artifact.filename}
         sizeBytes={artifact.sizeBytes}
         icon={iconFor(kind)}
-        onOpen={editableKind(artifact.filename) ? () => setEditing(true) : undefined}
+        onEdit={editableKind(artifact.filename) ? () => setEditing(true) : undefined}
+        onOpen={officeScheme(artifact.filename) ? () => void openInApp(artifact) : undefined}
       />
       {editing ? (
         <DocumentEditor

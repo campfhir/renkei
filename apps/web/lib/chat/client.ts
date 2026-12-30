@@ -572,6 +572,9 @@ export const chatClient = {
     getJson<{ version: number; outline: DocumentOutline; filename: string; canEdit: boolean }>(
       `${base()}/artifacts/${artifactId}/outline${version === null ? '' : `?version=${version}`}`
     ),
+  /** A link a desktop app opens the file from (lib/chat/open-link.ts); a path on this origin. */
+  artifactOpenLink: (artifactId: string) =>
+    sendJsonFull<{ path?: string }>(`${base()}/artifacts/${artifactId}/open-link`, 'POST', {}),
   editArtifact: (artifactId: string, baseVersion: number, ops: EditOp[]) =>
     sendJsonFull<{
       version: number;

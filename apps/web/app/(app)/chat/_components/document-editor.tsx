@@ -1158,7 +1158,10 @@ export default function DocumentEditor({
   artifact,
   onClose,
   onAsk,
+  fullPage = false,
 }: {
+  /** The whole page, where there is no chat to keep beside it (the Library); otherwise the side of it. */
+  fullPage?: boolean;
   artifact: AttachmentView;
   onClose: () => void;
   /** Puts a question in the chat's message box; left out, the comments stay the editor's. */
@@ -1215,12 +1218,13 @@ export default function DocumentEditor({
 
   // The page makes room for the panel on a wide screen.
   useEffect(() => {
+    if (fullPage) return;
     const root = document.documentElement;
     root.style.setProperty('--doc-panel', 'min(50vw, 48rem)');
     return () => {
       root.style.removeProperty('--doc-panel');
     };
-  }, []);
+  }, [fullPage]);
 
   // One request at a time: the waiting changes go when none is out.
   const sendingRef = useRef(false);
@@ -1327,7 +1331,7 @@ export default function DocumentEditor({
     <aside
       aria-label={`Editing ${state.filename}`}
       data-testid="document-editor"
-      className="fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-gray-200 bg-gray-50 shadow-xl lg:w-(--doc-panel) dark:border-gray-800 dark:bg-black"
+      className={`fixed inset-y-0 right-0 z-40 flex w-full flex-col bg-gray-50 dark:bg-black ${fullPage ? '' : 'border-l border-gray-200 shadow-xl lg:w-(--doc-panel) dark:border-gray-800'}`}
     >
       <header className="flex items-center gap-2 border-b border-gray-200 bg-white px-3 py-2 dark:border-gray-800 dark:bg-gray-950">
         {outline ? <Badge tone={KIND_TONE[outline.kind]}>{KIND_LABEL[outline.kind]}</Badge> : null}

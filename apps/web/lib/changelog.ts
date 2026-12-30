@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-30',
+    entries: [
+      {
+        kind: 'added',
+        title: 'Edit Library files, and open Office files in their desktop app',
+        detail:
+          'A Word, PowerPoint, Excel or CSV file in the Library has Edit, which shows it in the same editor a chat does. Open, there and under a file in a chat, starts Word, Excel or PowerPoint on the file. What is saved from the desktop app is not a new version here.',
+      },
+    ],
+  },
+  {
     date: '2026-12-29',
     entries: [
       {

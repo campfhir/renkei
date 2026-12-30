@@ -17,7 +17,7 @@
 
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import type { Page, TestInfo } from '@playwright/test';
+import { request as playwrightRequest, type Page, type TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, removeModel, scripted, type StubStep } from './support/stub-model';
 import { createChat, send } from './support/chat';
@@ -135,12 +135,12 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     await expect(page.getByRole('heading', { level: 1, name: 'Webex update' })).toBeVisible();
     await hydrated(page);
 
-    // Open, under the file's picture, opens the editor on every slide.
+    // Edit, under the file's picture, opens the editor on every slide.
     const open = (filename: string) =>
       page
         .getByTestId('artifact-inline')
         .filter({ hasText: filename })
-        .getByTestId('artifact-open')
+        .getByTestId('artifact-edit')
         .click();
     await open('update.pptx');
     const editor = page.getByTestId('document-editor');
@@ -374,6 +374,47 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
 
     await editor.getByRole('button', { name: 'Close' }).click();
     await expect(editor).toHaveCount(0);
+
+    // The same editor opens from the Library, on the file as the chat left it.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/chat/artifacts');
+    await hydrated(page);
+    const list = page.getByRole('region', { name: 'Artifacts' });
+    await list.getByRole('button', { name: /calls\.csv/ }).click();
+    const details = page.getByRole('complementary', { name: 'Selected artifact' });
+    await expect(details.getByRole('button', { name: 'Open' })).toBeVisible();
+    await details.getByRole('button', { name: 'Edit' }).click();
+    await expect(editor.getByRole('textbox', { name: 'B3', exact: true })).toHaveValue('11');
+    // With no chat to keep beside it, the editor is the whole page.
+    expect((await editor.boundingBox())?.width).toBe(1280);
+    await shot(page, testInfo, 'document-editor-library.png');
+    await editor.getByRole('button', { name: 'Close' }).click();
+    await expect(editor).toHaveCount(0);
+
+    await page.goto(`/chat/${chatId}`);
+    await hydrated(page);
+    // Last, as the press sends the page to an address only a desktop app answers.
+    // Open hands the file to the desktop app: the app is given an address
+    // it can read the file from with no sign-in of its own, for a while.
+    const linked = page.waitForResponse((response) => response.url().endsWith('/open-link'));
+    await page
+      .getByTestId('artifact-inline')
+      .filter({ hasText: 'calls.xlsx' })
+      .getByTestId('artifact-open')
+      .filter({ visible: true })
+      .click();
+    const link: { path: string } = await (await linked).json();
+    expect(link.path).toMatch(/^\/api\/open\/calls\.xlsx\?token=/);
+    const app = await playwrightRequest.newContext({ baseURL: new URL(page.url()).origin });
+    try {
+      const fetched = await app.get(link.path);
+      expect(fetched.status()).toBe(200);
+      expect(fetched.headers()['content-type']).toContain('spreadsheetml');
+      expect((await fetched.body()).subarray(0, 2).toString()).toBe('PK');
+      expect((await app.get(`${link.path}x`)).status()).toBe(404);
+    } finally {
+      await app.dispose();
+    }
   } finally {
     await removeModel(page.request, modelId);
   }
