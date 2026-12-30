@@ -41,10 +41,7 @@ export function connectStateCookieName(): string {
 export const CONNECT_STATE_TTL_SECONDS = 10 * 60;
 
 /** Set on the authorize route's redirect to the provider. */
-export function bindConnectFlow<T extends NextResponse>(
-  response: T,
-  state: string
-): T {
+export function bindConnectFlow<T extends NextResponse>(response: T, state: string): T {
   response.cookies.set(connectStateCookieName(), state, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',

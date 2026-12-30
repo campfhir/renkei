@@ -24,7 +24,9 @@ export function batchJobsOpenTo(person: {
 }
 
 /** The same for a signed-in person; an unreadable setting or identity is "no". */
-export async function canSeeBatchJobs(session: Pick<Session, 'subject' | 'roles'>): Promise<boolean> {
+export async function canSeeBatchJobs(
+  session: Pick<Session, 'subject' | 'roles'>
+): Promise<boolean> {
   if (session.roles.includes(ROLE_OPERATOR)) return true;
   const settings = await getOrgSettings();
   if (!settings.ok) return false;

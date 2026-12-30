@@ -225,9 +225,11 @@ const SOURCE_FILTERS: Record<string, { provider: string; kind?: string }> = {
   jira: { provider: 'jira' },
   // Drive documents live under their own provider key rather than
   // 'microsoft', because the provider column is what selects the ACL
-  // verifier and these need the live one, not mail's ownership check. No
-  // `kind` pin: 'doc' is the only kind stored there.
-  sharepoint: { provider: 'sharepoint' },
+  // verifier and these need the live one, not mail's ownership check. A
+  // person's own OneDrive is read by the same watch and told apart by
+  // kind: 'onedrive' there, 'doc' in a library.
+  onedrive: { provider: 'sharepoint', kind: 'onedrive' },
+  sharepoint: { provider: 'sharepoint', kind: 'doc' },
   // Authored notes (knowledge_create_note) — private to their author.
   notes: { provider: 'note' },
   // What a person uploaded or a chat made, found by name and digest.
@@ -376,7 +378,18 @@ export async function registerKnowledgeTools(
           .optional()
           .describe('Maximum results to return (1-10, default 5)'),
         sources: z
-          .array(z.enum(['zoom', 'webex', 'confluence', 'jira', 'sharepoint', 'notes', 'files']))
+          .array(
+            z.enum([
+              'zoom',
+              'webex',
+              'confluence',
+              'jira',
+              'sharepoint',
+              'onedrive',
+              'notes',
+              'files',
+            ])
+          )
           .optional()
           .describe('Only search these sources (default: everything indexed)'),
         after: z

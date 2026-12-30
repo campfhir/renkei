@@ -130,12 +130,8 @@ describe('jiraIssueApprovalPreview', () => {
   it('returns null for a tool a needsApproval gate never proposes directly', async () => {
     expect(await jiraIssueApprovalPreview('jira_add_comment', {}, 'alice')).toBeNull();
     // The chat-only twins — a step's `tool` never references these.
-    expect(
-      await jiraIssueApprovalPreview('jira_create_issue_preview', {}, 'alice')
-    ).toBeNull();
-    expect(
-      await jiraIssueApprovalPreview('jira_create_issue_confirm', {}, 'alice')
-    ).toBeNull();
+    expect(await jiraIssueApprovalPreview('jira_create_issue_preview', {}, 'alice')).toBeNull();
+    expect(await jiraIssueApprovalPreview('jira_create_issue_confirm', {}, 'alice')).toBeNull();
   });
 
   it('builds the same issue-preview widget shape for a create call', async () => {

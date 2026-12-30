@@ -50,7 +50,10 @@ function send(
   attrs: Attrs = {}
 ): void {
   const described = describe(error);
-  const consoleArgs: unknown[] = [`[${component}] ${message}`, ...(error === undefined ? [] : [error])];
+  const consoleArgs: unknown[] = [
+    `[${component}] ${message}`,
+    ...(error === undefined ? [] : [error]),
+  ];
   if (level === 'error') console.error(...consoleArgs);
   else if (level === 'warn') console.warn(...consoleArgs);
   else console.info(...consoleArgs);

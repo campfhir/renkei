@@ -56,9 +56,7 @@ export function setStoredThemeMode(mode: ThemeMode): void {
  * tab (setStoredThemeMode above) or a pick or save in another tab of the
  * same browser (the `storage` event). Returns the unsubscribe.
  */
-export function subscribeStoredThemeMode(
-  onChange: (mode: ThemeMode) => void
-): () => void {
+export function subscribeStoredThemeMode(onChange: (mode: ThemeMode) => void): () => void {
   const key = themeStorageKey();
   const onLocal = (mode: ThemeMode) => onChange(mode);
   const onStorage = (event: StorageEvent) => {

@@ -9,7 +9,7 @@ export const DESCRIPTION_MAX_CHARS = 300;
 /** Raw HTML tags, stripped until none are left (removing one can join the pieces around it into another). */
 function withoutTags(text: string): string {
   let current = text;
-  for (let previous = ''; previous !== current; ) {
+  for (let previous = ''; previous !== current;) {
     previous = current;
     current = current.replace(/<[^<>]*>/g, '');
   }

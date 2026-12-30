@@ -55,9 +55,9 @@ describe('parseInstancePayload', () => {
   it('refuses a missing name or an unusable baseUrl', () => {
     expect(parseInstancePayload({ baseUrl: 'https://admp.example' })).toHaveProperty('error');
     expect(parseInstancePayload({ name: 'Prod', baseUrl: 'not a url' })).toHaveProperty('error');
-    expect(
-      parseInstancePayload({ name: 'Prod', baseUrl: 'http://admp.example' })
-    ).toHaveProperty('error');
+    expect(parseInstancePayload({ name: 'Prod', baseUrl: 'http://admp.example' })).toHaveProperty(
+      'error'
+    );
   });
 
   it('allows http only with allowInsecureHttp', () => {

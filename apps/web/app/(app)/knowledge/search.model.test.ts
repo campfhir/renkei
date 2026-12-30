@@ -266,6 +266,7 @@ describe('the source box', () => {
       Confluence: '1 result',
       Jira: '1 result',
       'My files': 'none',
+      OneDrive: 'none',
       SharePoint: 'none',
       Zoom: 'none',
       WebEx: 'none',
@@ -363,7 +364,7 @@ describe('the document opened', () => {
       });
     const mine = file({
       name: 'Rota.xlsx',
-      driveType: 'business',
+      kind: 'onedrive',
       path: '/Documents/Plans/Rota.xlsx',
       scopeLabel: 'OneDrive',
       site: 'OneDrive',
@@ -377,6 +378,10 @@ describe('the document opened', () => {
     const opened = openDocument(fold([{ type: 'opened', key: first.key }], state));
     expect(opened?.source).toBe('OneDrive');
     expect(opened?.foot).toBe('Checked against OneDrive for your access just now.');
+    const counts = Object.fromEntries(
+      sourceOptions(state).map((option) => [option.label, option.note])
+    );
+    expect(counts).toMatchObject({ OneDrive: '1 result', SharePoint: '1 result' });
   });
 
   it('a file of the person’s own is a File, opened in the app and not checked against any tool', () => {

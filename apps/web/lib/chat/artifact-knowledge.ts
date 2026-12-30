@@ -2,11 +2,12 @@
  * Who is shown a file the knowledge index proposed (provider `artifact`).
  *
  * The index holds a file's name and digest under its owner
- * (apps/worker/src/health/file-index.ts), and proposes a person only the
- * files it has under them. Whether they are shown one is asked of the
- * file itself, as it is now: it is theirs, or it is shared with them. An
- * entry whose file is gone, or was handed to someone else since, is
- * denied here until the sweep catches up.
+ * (apps/worker/src/health/file-index.ts), and a search proposes a person
+ * the files it has under them and the ones shared with them
+ * (memberScopesFor). Whether they are shown one is asked of the file
+ * itself, as it is now: it is theirs, or it is shared with them. An entry
+ * whose file is gone, or was handed to someone else since, is denied here
+ * until the sweep catches up.
  *
  * A member of a space or a reader of a chat that holds a file reads it
  * there; the index does not propose it to them.

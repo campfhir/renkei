@@ -191,14 +191,13 @@ export type SourceTone = 'purple' | 'blue' | 'teal' | 'indigo' | 'green' | 'oran
 
 /** A drive Graph calls personal or business is the person's OneDrive, not a library. */
 function fromOneDrive(hit: Pick<KnowledgeSearchHit, 'provider' | 'metadata'>): boolean {
-  const driveType = str(hit.metadata.driveType);
-  return hit.provider === 'sharepoint' && (driveType === 'personal' || driveType === 'business');
+  return hit.provider === 'sharepoint' && str(hit.metadata.kind) === 'onedrive';
 }
 
 /** What a hit's source is called: its provider's name, and OneDrive for a file from one. */
 function sourceOf(hit: Pick<KnowledgeSearchHit, 'provider' | 'metadata'>) {
   const provider = providerOf(hit.provider);
-  return fromOneDrive(hit) ? { ...provider, label: 'OneDrive' } : provider;
+  return fromOneDrive(hit) ? { ...provider, label: 'OneDrive', option: 'onedrive' } : provider;
 }
 
 function providerOf(provider: string) {
@@ -475,7 +474,7 @@ export function sourceOptions(state: SearchState): { id: string; label: string; 
   const counted = state.result !== null && !state.result.error;
   return SOURCE_OPTIONS.map((option) => {
     if (!counted || (state.sources.length > 0 && !state.sources.includes(option.id))) return option;
-    const count = groups.filter((group) => providerOf(group.best.provider).option === option.id);
+    const count = groups.filter((group) => sourceOf(group.best).option === option.id);
     return { ...option, note: count.length === 0 ? 'none' : plural(count.length, 'result') };
   });
 }

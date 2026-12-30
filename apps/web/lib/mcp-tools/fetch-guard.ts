@@ -32,8 +32,7 @@ export function isTimeoutError(error: unknown): boolean {
 }
 
 export type DecodedAttachment =
-  | { ok: true; buffer: Buffer<ArrayBuffer> }
-  | { ok: false; error: string };
+  { ok: true; buffer: Buffer<ArrayBuffer> } | { ok: false; error: string };
 
 /**
  * Base64 attachment payload → Buffer, strictly. Buffer.from(x, 'base64')

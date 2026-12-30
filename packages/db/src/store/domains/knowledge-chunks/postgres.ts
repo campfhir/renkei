@@ -124,18 +124,25 @@ function ownerScopeFragment(filters: ChunkFilters) {
 /**
  * A provider with member scopes proposes only the rows of the sources
  * named: its rows pass when their `scope_key` (migration 267) is one of
- * the values, and every other provider's rows pass untouched.
+ * the values or their ref is one named, and every other provider's rows
+ * pass untouched.
  */
 function memberScopeFragment(filters: ChunkFilters) {
   if (filters.memberScopes.length === 0) return sql`TRUE`;
-  const clauses = filters.memberScopes.map((scope) =>
-    scope.values.length === 0
+  const list = (values: readonly string[]) =>
+    sql.join(
+      values.map((value) => sql`${value}`),
+      sql`, `
+    );
+  const clauses = filters.memberScopes.map((scope) => {
+    const admitted = [
+      ...(scope.values.length > 0 ? [sql`scope_key IN (${list(scope.values)})`] : []),
+      ...(scope.refIds?.length ? [sql`ref_id IN (${list(scope.refIds)})`] : []),
+    ];
+    return admitted.length === 0
       ? sql`provider <> ${scope.provider}`
-      : sql`(provider <> ${scope.provider} OR scope_key IN (${sql.join(
-          scope.values.map((value) => sql`${value}`),
-          sql`, `
-        )}))`
-  );
+      : sql`(provider <> ${scope.provider} OR ${sql.join(admitted, sql` OR `)})`;
+  });
   return sql`(${sql.join(clauses, sql` AND `)})`;
 }
 

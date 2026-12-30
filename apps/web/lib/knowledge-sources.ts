@@ -69,6 +69,9 @@ export function isWatchProvider(value: unknown): value is WatchProvider {
   return value === 'jira' || value === 'confluence' || value === 'sharepoint';
 }
 
+/** How many files shared with a person their search proposes, newest shares first. */
+const MAX_SHARED_FILES = 1000;
+
 /** Pure: the sources each provider's search is kept to, from the keys a person has. */
 export function memberScopesOf(
   watches: readonly { provider: string; scopeKey: string }[]
@@ -84,12 +87,24 @@ export function memberScopesOf(
  * SharePoint: the sources they have, stopped ones included (stopping only
  * ends the reading). All three providers are always named, so someone
  * with no source of a provider is proposed nothing from it. Files are
- * proposed by owner: a person's own, and nobody else's.
+ * proposed by owner, a person's own, and one by one where somebody shared
+ * a file with them.
  */
 export async function memberScopesFor(subject: string): Promise<MemberScope[]> {
+  if (!subject) return [...memberScopesOf([]), { provider: FILE_KNOWLEDGE_PROVIDER, values: [] }];
+  const store = getDataStore();
+  const [watches, shared] = await Promise.all([
+    store.contentWatches.listForSubject(subject),
+    store.resourceGrants.listForGrantee(subject, 'artifact'),
+  ]);
   return [
-    ...memberScopesOf(await getDataStore().contentWatches.listForSubject(subject)),
-    { provider: FILE_KNOWLEDGE_PROVIDER, values: subject ? [subject] : [] },
+    ...memberScopesOf(watches),
+    {
+      provider: FILE_KNOWLEDGE_PROVIDER,
+      values: [subject],
+      // The newest shares when there are more than a query should carry.
+      refIds: shared.slice(-MAX_SHARED_FILES).map((grant) => grant.resourceId),
+    },
   ];
 }
 

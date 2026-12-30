@@ -13,6 +13,7 @@ export const SOURCE_OPTIONS: { id: string; label: string }[] = [
   { id: 'confluence', label: 'Confluence' },
   { id: 'jira', label: 'Jira' },
   { id: 'sharepoint', label: 'SharePoint' },
+  { id: 'onedrive', label: 'OneDrive' },
   { id: 'zoom', label: 'Zoom' },
   { id: 'webex', label: 'WebEx' },
   { id: 'notes', label: 'My notes' },

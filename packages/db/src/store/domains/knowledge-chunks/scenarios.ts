@@ -160,6 +160,16 @@ export const knowledgeChunkScenarios: Scenario<DataStore>[] = [
         ),
         refs(await recent({ sources: [{ provider: 'nobody' }] })),
         refs(await recent(members)),
+        // One issue of a project that is not theirs, shared with them by ref.
+        refs(
+          await recent({
+            memberScopes: [
+              { provider: 'jira', values: [], refIds: ['ENG-2'] },
+              { provider: 'confluence', values: [] },
+            ],
+            sources: [{ provider: 'jira' }, { provider: 'confluence' }],
+          })
+        ),
         refs(
           await recent({ ...members, sources: [{ provider: 'jira' }, { provider: 'confluence' }] })
         ),

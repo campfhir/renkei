@@ -39,22 +39,16 @@ describe('notificationInAppPath', () => {
   it('follows the same precedence as a card on the notifications page', () => {
     expect(notificationInAppPath(row({ refUrl: '/chat/c1' }))).toBe('/chat/c1');
     expect(
-      notificationInAppPath(
-        row({ kind: 'batch_finished', meta: { batchId: 'b1', kind: 'ocr' } })
-      )
+      notificationInAppPath(row({ kind: 'batch_finished', meta: { batchId: 'b1', kind: 'ocr' } }))
     ).toBe('/batch-jobs/b1');
-    expect(notificationInAppPath(row({ kind: 'agent_edited', agentId: 'a' }))).toBe(
-      '/agents/a'
+    expect(notificationInAppPath(row({ kind: 'agent_edited', agentId: 'a' }))).toBe('/agents/a');
+    expect(notificationInAppPath(row({ kind: 'run_failed', agentId: 'a', runId: 'r' }))).toBe(
+      '/agents/a/runs/r'
     );
-    expect(
-      notificationInAppPath(row({ kind: 'run_failed', agentId: 'a', runId: 'r' }))
-    ).toBe('/agents/a/runs/r');
     expect(notificationInAppPath(row())).toBe('/notifications');
   });
 
   it('never follows a scheme-relative path', () => {
-    expect(notificationInAppPath(row({ refUrl: '//evil.example/x' }))).toBe(
-      '/notifications'
-    );
+    expect(notificationInAppPath(row({ refUrl: '//evil.example/x' }))).toBe('/notifications');
   });
 });

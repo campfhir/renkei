@@ -26,9 +26,7 @@ export function slotLimit(kind: string, limits: { direct: number; largest: numbe
 }
 
 export type SlotRoute =
-  | { how: 'one-request' }
-  | { how: 'parts' }
-  | { how: 'refused'; why: 'empty' | 'too-large' };
+  { how: 'one-request' } | { how: 'parts' } | { how: 'refused'; why: 'empty' | 'too-large' };
 
 /** What the slot's page does with a file of this size. */
 export function slotRoute(

@@ -30,8 +30,8 @@ export interface ChunkFilters {
    * Providers whose rows belong to sources a person takes up one by one (a
    * Jira project, a Confluence space, a SharePoint library, a OneDrive): a
    * provider named here has its rows proposed only when their `scope_key`
-   * is one of `values`. With no values none of its rows are; a provider
-   * not named is left whole.
+   * is one of `values`, or their ref one of `refIds`. With neither none of
+   * its rows are; a provider not named is left whole.
    */
   memberScopes: readonly MemberScope[];
 }
@@ -40,6 +40,11 @@ export interface ChunkFilters {
 export interface MemberScope {
   provider: string;
   values: readonly string[];
+  /**
+   * Rows of the provider proposed one by one as well, by ref: what was
+   * shared with the reader out of a source that is somebody else's.
+   */
+  refIds?: readonly string[];
 }
 
 /** A proposed chunk, still ciphertext and still unverified — the gate decides what is shown. */

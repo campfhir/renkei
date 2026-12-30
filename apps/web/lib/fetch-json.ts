@@ -27,8 +27,10 @@ export function reportFetchFailure(
   if (status === 401) return;
   const path = url.split('?')[0];
   const attrs = { method, path, status, detail: error };
-  if (status === 0) clientLogger.error('fetch', `${method} ${path} could not reach the server`, cause, attrs);
-  else if (status >= 500) clientLogger.error('fetch', `${method} ${path} failed (${status})`, undefined, attrs);
+  if (status === 0)
+    clientLogger.error('fetch', `${method} ${path} could not reach the server`, cause, attrs);
+  else if (status >= 500)
+    clientLogger.error('fetch', `${method} ${path} failed (${status})`, undefined, attrs);
   else clientLogger.warn('fetch', `${method} ${path} refused (${status})`, undefined, attrs);
 }
 

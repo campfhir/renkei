@@ -18,10 +18,7 @@ function callbackWith(cookies: Record<string, string>): NextRequest {
 
 describe('connect-flow browser binding', () => {
   it('sets an httpOnly, lax, path-wide cookie carrying the state', () => {
-    const response = bindConnectFlow(
-      NextResponse.redirect('https://idp.example/auth'),
-      STATE
-    );
+    const response = bindConnectFlow(NextResponse.redirect('https://idp.example/auth'), STATE);
     const cookie = response.cookies.get(connectStateCookieName());
     expect(cookie?.value).toBe(STATE);
     expect(cookie?.httpOnly).toBe(true);

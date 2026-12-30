@@ -44,10 +44,7 @@ export const WEBHOOK_LIMITS = {
   global: { limit: 6_000, windowMs: 60_000 },
 };
 
-export function checkWebhookLimit(
-  provider: string,
-  request: Request
-): RateLimitVerdict {
+export function checkWebhookLimit(provider: string, request: Request): RateLimitVerdict {
   return checkInboundLimit(`webhooks/${provider}`, request, WEBHOOK_LIMITS);
 }
 

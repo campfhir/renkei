@@ -31,7 +31,9 @@ describe('verifyIdTokenClaims', () => {
 
   it('rejects a missing or mismatched nonce', () => {
     expect(verifyIdTokenClaims(claims({ nonce: undefined }), EXPECTED, NOW)).toMatch(/no nonce/);
-    expect(verifyIdTokenClaims(claims({ nonce: 'other' }), EXPECTED, NOW)).toMatch(/nonce mismatch/);
+    expect(verifyIdTokenClaims(claims({ nonce: 'other' }), EXPECTED, NOW)).toMatch(
+      /nonce mismatch/
+    );
   });
 
   it('rejects a mismatched issuer', () => {
