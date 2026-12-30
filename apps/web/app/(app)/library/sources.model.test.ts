@@ -3,7 +3,10 @@ import {
   canAdd,
   filterOptions,
   indexableSources,
-  initialSources,
+  addLabel,
+  addableNow,
+  initSources,
+  keepsReading,
   keyToAdd,
   removalOf,
   sourceRows,
@@ -26,6 +29,9 @@ describe('the sources a person can add to knowledge', () => {
     expect(
       titles({ jira: true, confluence: true, microsoft: { scopes: ['Sites.Read.All'] } })
     ).toEqual(['Jira', 'Confluence', 'SharePoint']);
+    expect(
+      titles({ jira: true, confluence: false, microsoft: { scopes: ['Files.Read.All'] } })
+    ).toEqual(['Jira', 'OneDrive']);
     expect(titles({ jira: false, confluence: true })).toEqual(['Confluence']);
   });
 
@@ -35,7 +41,26 @@ describe('the sources a person can add to knowledge', () => {
     ).toEqual([]);
     expect(titles({ jira: false, confluence: false, microsoft: { scopes: null } })).toEqual([
       'SharePoint',
+      'OneDrive',
     ]);
+  });
+
+  it('offers OneDrive on any Files scope, with nothing of SharePoint’s', () => {
+    const offered = (scopes: string[]) =>
+      titles({ jira: false, confluence: false, microsoft: { scopes } });
+    expect(offered(['Files.Read'])).toEqual(['OneDrive']);
+    expect(offered(['Files.Read', 'Files.ReadWrite'])).toEqual(['OneDrive']);
+    expect(offered(['Sites.Read.All', 'Files.Read.All'])).toEqual(['SharePoint', 'OneDrive']);
+    expect(offered(['Sites.Read.All'])).toEqual(['SharePoint']);
+  });
+
+  it('the button names a project, a space or a library, and OneDrive by itself', () => {
+    const labels = indexableSources({
+      jira: true,
+      confluence: true,
+      microsoft: { scopes: ['Sites.Read.All', 'Files.Read'] },
+    }).map(addLabel);
+    expect(labels).toEqual(['Jira project', 'Confluence space', 'SharePoint library', 'OneDrive']);
   });
 });
 
@@ -56,7 +81,7 @@ function source(over: Partial<Source> = {}): Source {
   };
 }
 
-const fold = (actions: SourcesAction[], from: SourcesState = initialSources) =>
+const fold = (actions: SourcesAction[], from: SourcesState = initSources(null)) =>
   actions.reduce(sourcesReducer, from);
 const loaded = (...sources: Source[]) => fold([{ type: 'loaded', sources }]);
 const only = (over: Partial<Source> = {}) => sourceRows(loaded(source(over)), NOW)[0];
@@ -65,7 +90,7 @@ describe('what a source says of itself', () => {
   it('an indexed source is up to date, with its items and when it was checked', () => {
     expect(only()).toMatchObject({
       name: 'Engineering',
-      kind: 'Jira project ENG',
+      kindLabel: 'Jira project ENG',
       statusLabel: 'Up to date',
       tone: 'green',
       searchable: '1,342 issues',
@@ -110,16 +135,16 @@ describe('what a source says of itself', () => {
     expect(
       only({ provider: 'confluence', scopeKey: '98311', scopeLabel: 'Handbook' })
     ).toMatchObject({
-      kind: 'Confluence space',
+      kindLabel: 'Confluence space',
       searchable: '1,342 pages',
     });
     expect(
       only({ provider: 'sharepoint', scopeKey: 'b!x', scopeLabel: 'Ops / Policies' })
-    ).toMatchObject({ kind: 'SharePoint library', searchable: '1,342 files' });
+    ).toMatchObject({ kindLabel: 'SharePoint library', searchable: '1,342 files' });
   });
 
   it('a source with no name goes by its key, said once', () => {
-    expect(only({ scopeLabel: null })).toMatchObject({ name: 'ENG', kind: 'Jira project' });
+    expect(only({ scopeLabel: null })).toMatchObject({ name: 'ENG', kindLabel: 'Jira project' });
   });
 
   it('says how long ago in whole minutes, hours and days', () => {
@@ -182,13 +207,13 @@ describe('the list', () => {
   });
 
   it('narrows to the kinds pressed, and the figures above stay whole', () => {
-    const narrowed = fold([{ type: 'filterToggled', provider: 'confluence' }], state);
+    const narrowed = fold([{ type: 'filterToggled', kind: 'confluence' }], state);
     expect(sourceRows(narrowed, NOW).map((row) => row.name)).toEqual(['Handbook']);
     expect(sourceTotals(narrowed).upToDate).toBe(4);
-    const two = fold([{ type: 'filterToggled', provider: 'sharepoint' }], narrowed);
+    const two = fold([{ type: 'filterToggled', kind: 'sharepoint' }], narrowed);
     expect(sourceRows(two, NOW)).toHaveLength(2);
     expect(
-      sourceRows(fold([{ type: 'filterToggled', provider: 'confluence' }], two), NOW)
+      sourceRows(fold([{ type: 'filterToggled', kind: 'confluence' }], two), NOW)
     ).toHaveLength(1);
     expect(sourceRows(fold([{ type: 'filterCleared' }], two), NOW)).toHaveLength(5);
   });
@@ -196,6 +221,147 @@ describe('the list', () => {
   it('a failed first load reads as no sources; a later one keeps what is on screen', () => {
     expect(fold([{ type: 'loadFailed' }]).sources).toEqual([]);
     expect(fold([{ type: 'loadFailed' }], state).sources).toHaveLength(5);
+  });
+});
+
+describe('a OneDrive', () => {
+  const onedrive = (over: Partial<Source> = {}) =>
+    source({
+      provider: 'sharepoint',
+      scopeKey: 'b!drive-ada',
+      scopeLabel: 'OneDrive',
+      driveType: 'business',
+      ...over,
+    });
+  const library = source({
+    provider: 'sharepoint',
+    scopeKey: 'b!drive-plans',
+    scopeLabel: 'Engineering / Plans',
+  });
+
+  it('is a kind of its own, though it is watched the way a library is', () => {
+    expect(sourceRows(loaded(onedrive()), NOW)[0]).toMatchObject({
+      provider: 'sharepoint',
+      kind: 'onedrive',
+      name: 'OneDrive',
+      kindLabel: 'Your files',
+      searchable: '1,342 files',
+    });
+    expect(sourceRows(loaded(onedrive({ driveType: 'personal' })), NOW)[0]?.kind).toBe('onedrive');
+  });
+
+  it('a drive that says nothing of its kind, or says library, is a SharePoint library', () => {
+    expect(sourceRows(loaded(library), NOW)[0]).toMatchObject({
+      kind: 'sharepoint',
+      kindLabel: 'SharePoint library',
+    });
+    expect(sourceRows(loaded({ ...library, driveType: 'documentLibrary' }), NOW)[0]?.kind).toBe(
+      'sharepoint'
+    );
+  });
+
+  it('comes after the libraries and has a filter of its own', () => {
+    const state = loaded(onedrive(), library, source());
+    expect(sourceRows(state, NOW).map((row) => row.kind)).toEqual([
+      'jira',
+      'sharepoint',
+      'onedrive',
+    ]);
+    expect(filterOptions(state).map((option) => [option.label, option.count])).toEqual([
+      ['Jira', 1],
+      ['SharePoint', 1],
+      ['OneDrive', 1],
+    ]);
+    const narrowed = fold([{ type: 'filterToggled', kind: 'onedrive' }], state);
+    expect(sourceRows(narrowed, NOW).map((row) => row.name)).toEqual(['OneDrive']);
+  });
+
+  it('is offered until the person has it: there is only one', () => {
+    const addable = indexableSources({
+      jira: true,
+      confluence: false,
+      microsoft: { scopes: ['Sites.Read.All', 'Files.Read'] },
+    });
+    const kinds = (state: SourcesState) => addableNow(addable, state).map((each) => each.kind);
+    expect(kinds(loaded(library))).toEqual(['jira', 'sharepoint', 'onedrive']);
+    expect(kinds(loaded(library, onedrive()))).toEqual(['jira', 'sharepoint']);
+  });
+
+  it('says what happened in its own words', () => {
+    expect(fold([{ type: 'added', kind: 'onedrive', created: false }]).notice).toBe(
+      'Your OneDrive was already being indexed.'
+    );
+    expect(fold([{ type: 'rebuilt', kind: 'onedrive', purged: 4, discarded: 0 }]).notice).toBe(
+      'Cleared 4 indexed item(s). Re-reading your OneDrive from scratch; nothing was changed in OneDrive.'
+    );
+    expect(fold([{ type: 'removed', kind: 'onedrive' }]).notice).toBe(
+      'Removed from your knowledge. Nothing changed in OneDrive.'
+    );
+    expect(
+      removalOf(
+        fold([{ type: 'removeAsked', id: 'sharepoint:b!drive-ada' }], loaded(onedrive())),
+        NOW
+      )?.tool
+    ).toBe('OneDrive');
+  });
+
+  it('a failing one points at the Microsoft connection', () => {
+    expect(sourceRows(loaded(onedrive({ syncStatus: 'error' })), NOW)[0]?.detail).toMatch(
+      /^Renkei could not read it\. Check Microsoft is still connected on Connectors/
+    );
+  });
+});
+
+describe('the list as the page arrives', () => {
+  it('shows the sources the server read, with nothing narrowed, open or in flight', () => {
+    const state = initSources([source(), source({ provider: 'confluence', scopeKey: '98311' })]);
+    expect(sourceRows(state, NOW).map((row) => row.id)).toEqual(['jira:ENG', 'confluence:98311']);
+    expect(sourceTotals(state)).toMatchObject({ upToDate: 2, searchable: 2684 });
+    expect(state).toMatchObject({ filter: [], picker: null, removing: null, busy: false });
+    expect(state.notice).toBeNull();
+  });
+
+  it('someone with no sources is told so at once', () => {
+    expect(initSources([]).sources).toEqual([]);
+  });
+});
+
+describe('reading the list again', () => {
+  const reads = (...sources: Source[]) => keepsReading(initSources(sources));
+
+  it('a list at rest is not read again: nothing indexed, or every source up to date', () => {
+    expect(reads()).toBe(false);
+    expect(reads(source(), source({ scopeKey: 'OPS' }))).toBe(false);
+  });
+
+  it('is read while a source has items waiting to be indexed', () => {
+    expect(reads(source(), source({ scopeKey: 'OPS', queuedObjects: 12 }))).toBe(true);
+  });
+
+  it('is read while a source is in the middle of a pass, or has never been read', () => {
+    expect(reads(source({ syncStatus: 'syncing' }))).toBe(true);
+    expect(reads(source({ lastSyncedAt: null }))).toBe(true);
+  });
+
+  it('a failing source is not watched: it says what to check', () => {
+    expect(reads(source({ syncStatus: 'error' }))).toBe(false);
+  });
+
+  it('a stopped source is left alone, unless its queue is still draining', () => {
+    expect(reads(source({ enabled: false, lastSyncedAt: null }))).toBe(false);
+    expect(reads(source({ enabled: false, syncStatus: 'syncing' }))).toBe(false);
+    expect(reads(source({ enabled: false, queuedObjects: 3 }))).toBe(true);
+  });
+
+  it('stops once the last source has settled', () => {
+    const busy = initSources([source({ queuedObjects: 3 })]);
+    expect(keepsReading(busy)).toBe(true);
+    expect(keepsReading(fold([{ type: 'loaded', sources: [source()] }], busy))).toBe(false);
+  });
+
+  it('a list the server could not read is read until it answers, or fails', () => {
+    expect(keepsReading(initSources(null))).toBe(true);
+    expect(keepsReading(fold([{ type: 'loadFailed' }]))).toBe(false);
   });
 });
 
@@ -229,16 +395,13 @@ describe('indexing a source', () => {
   });
 
   it('a started source closes the picker and says the first pass is coming', () => {
-    const added = fold(
-      [{ type: 'sent' }, { type: 'added', provider: 'jira', created: true }],
-      open
-    );
+    const added = fold([{ type: 'sent' }, { type: 'added', kind: 'jira', created: true }], open);
     expect(added).toMatchObject({ picker: null, busy: false });
     expect(added.notice).toMatch(/Indexing started/);
   });
 
   it('one already indexed says so', () => {
-    const added = fold([{ type: 'added', provider: 'confluence', created: false }], open);
+    const added = fold([{ type: 'added', kind: 'confluence', created: false }], open);
     expect(added.notice).toBe('That space was already being indexed.');
   });
 
@@ -258,12 +421,12 @@ describe('what a change says when it is done', () => {
   });
 
   it('a rebuild says what was cleared, and that the tool was not touched', () => {
-    expect(fold([{ type: 'rebuilt', provider: 'jira', purged: 1342, discarded: 0 }]).notice).toBe(
+    expect(fold([{ type: 'rebuilt', kind: 'jira', purged: 1342, discarded: 0 }]).notice).toBe(
       'Cleared 1,342 indexed item(s). Re-reading this project from scratch; nothing was changed in Jira.'
     );
-    expect(
-      fold([{ type: 'rebuilt', provider: 'sharepoint', purged: 2, discarded: 3 }]).notice
-    ).toMatch(/discarded 3 queued update\(s\).*this library.*in SharePoint/);
+    expect(fold([{ type: 'rebuilt', kind: 'sharepoint', purged: 2, discarded: 3 }]).notice).toMatch(
+      /discarded 3 queued update\(s\).*this library.*in SharePoint/
+    );
   });
 
   it('sending a change clears the last notice', () => {
@@ -298,7 +461,7 @@ describe('removing a source', () => {
       [
         { type: 'removeAsked', id: 'jira:OPS' },
         { type: 'sent' },
-        { type: 'removed', provider: 'jira' },
+        { type: 'removed', kind: 'jira' },
       ],
       state
     );

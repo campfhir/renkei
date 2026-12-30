@@ -115,6 +115,16 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
         { subject: 'cy', accountId: 'acct-c' },
         { ...space('NEW'), scopeLabel: 'New' }
       );
+      // A drive says what kind it is; watching it again without one keeps it.
+      const drive = { provider: 'sharepoint', scopeType: 'drive', scopeKey: 'drive-cy' };
+      await store.contentWatches.watch(
+        { subject: 'cy', accountId: 'acct-c' },
+        { ...drive, scopeLabel: 'OneDrive', driveType: 'business' }
+      );
+      await store.contentWatches.watch(
+        { subject: 'cy', accountId: 'acct-c' },
+        { ...drive, scopeLabel: 'OneDrive' }
+      );
       return {
         reEnabled,
         again,
@@ -125,6 +135,9 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
         cy: await rows(store, 'cy'),
         cyJira: (await store.contentWatches.list('cy', 'jira')).map(
           ({ id: _id, ...watch }) => watch
+        ),
+        cyDrives: (await store.contentWatches.list('cy', 'sharepoint')).map(
+          ({ scopeKey, scopeLabel, driveType }) => ({ scopeKey, scopeLabel, driveType })
         ),
       };
     },
@@ -161,39 +174,47 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'contentWatches.objectCounts',
-    name: 'distinct objects per scope and pending jobs per scope, one provider',
+    name: 'distinct objects and pending jobs of the named sources, one provider; the queued scope where each provider puts it',
     fixture: {
       knowledge_chunks: [
-        ['page-1#0001', { spaceId: 'ENG' }],
-        ['page-1#0002', { spaceId: 'ENG' }],
-        ['page-2', { spaceId: 'ENG' }],
-        ['page-3', { spaceId: 'OPS' }],
-        ['page-4', {}],
-      ].map(([refId, metadata], n) => ({
+        { provider: 'confluence', refId: 'page-1#0001', metadata: { spaceId: 'ENG' } },
+        { provider: 'confluence', refId: 'page-1#0002', metadata: { spaceId: 'ENG' } },
+        { provider: 'confluence', refId: 'page-2', metadata: { spaceId: 'ENG' } },
+        { provider: 'confluence', refId: 'page-3', metadata: { spaceId: 'OPS' } },
+        { provider: 'confluence', refId: 'page-4', metadata: {} },
+        { provider: 'sharepoint', refId: 'drive-1/item-1', metadata: { scopeKey: 'drive-1' } },
+      ].map((chunk, n) => ({
         id: id(n + 1),
-        provider: 'confluence',
-        ref_id: String(refId),
+        provider: chunk.provider,
+        ref_id: chunk.refId,
         content: 'enc',
         embedding: '[1,0,0]',
-        metadata: metadata,
+        metadata: chunk.metadata,
       })),
       embedding_jobs: [
-        ['confluence', 'pending', { spaceId: 'OPS' }],
-        ['confluence', 'pending', { spaceId: 'OPS' }],
-        ['confluence', 'done', { spaceId: 'ENG' }],
-        ['jira', 'pending', { spaceId: 'ENG' }],
-        ['confluence', 'pending', null],
-      ].map(([provider, status, metadata], n) => ({
+        { provider: 'confluence', status: 'pending', metadata: { spaceId: 'OPS' } },
+        { provider: 'confluence', status: 'pending', metadata: { spaceId: 'OPS' } },
+        { provider: 'confluence', status: 'done', metadata: { spaceId: 'ENG' } },
+        { provider: 'jira', status: 'pending', metadata: { spaceId: 'ENG' } },
+        { provider: 'jira', status: 'pending', metadata: { projectKey: 'ENG' } },
+        { provider: 'confluence', status: 'pending' },
+        // A drive's job names its source at the top of the payload.
+        { provider: 'sharepoint', status: 'pending', scopeKey: 'drive-1' },
+      ].map(({ status, ...payload }, n) => ({
         id: id(20 + n),
         source: 'knowledge',
         type: 'embed',
-        status: String(status),
-        payload: metadata ? { provider, metadata } : { provider },
+        status,
+        payload,
       })),
     },
     run: async (store) => [
-      await store.contentWatches.objectCounts('confluence', 'spaceId'),
-      await store.contentWatches.objectCounts('jira', 'project'),
+      await store.contentWatches.objectCounts('confluence', ['ENG', 'OPS', 'NONE']),
+      // Only the sources asked about are counted.
+      await store.contentWatches.objectCounts('confluence', ['OPS']),
+      await store.contentWatches.objectCounts('sharepoint', ['drive-1']),
+      await store.contentWatches.objectCounts('jira', ['ENG', 'ENG']),
+      await store.contentWatches.objectCounts('jira', []),
     ],
   },
   {

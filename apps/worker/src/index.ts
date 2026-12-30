@@ -26,6 +26,7 @@ import { sweepExpiredGrants, EXPIRED_GRANTS_SWEEP_INTERVAL_MS } from './health/e
 import { createUploadSlotsSweep, UPLOAD_SLOTS_SWEEP_INTERVAL_MS } from './health/upload-slots';
 import { createAgentFiringsSweep, AGENT_FIRINGS_SWEEP_INTERVAL_MS } from './health/agent-firings';
 import { createWebexSentSweep, WEBEX_SENT_SWEEP_INTERVAL_MS } from './health/webex-sent';
+import { sweepFileIndex, FILE_INDEX_SWEEP_INTERVAL_MS } from './health/file-index';
 import { withSweepLock } from './health/sweep-lock';
 import {
   createFabricOperationsSweep,
@@ -134,6 +135,13 @@ async function main(): Promise<void> {
           component: 'queue/retention-sweep',
         })
       )
+    ),
+    // One runner per pass: two replicas would embed the same files twice.
+    schedulePeriodicSweep(
+      'file index',
+      'files/index-sweep',
+      FILE_INDEX_SWEEP_INTERVAL_MS,
+      withSweepLock('file-index', sweepFileIndex)
     ),
     // Deletes are idempotent, but one runner per pass keeps the log line
     // per deleted grant single, so the advisory lock rides along.

@@ -31,7 +31,7 @@ const NAMED: Record<Named, readonly string[]> = {
     'issue-cards',
     'jira-admin',
     'jsm-create-request-card',
-    'knowledge-sources',
+    'library-sources',
     'microsoft-teams-onenote',
     'outlook-indexing',
     'powerbi',

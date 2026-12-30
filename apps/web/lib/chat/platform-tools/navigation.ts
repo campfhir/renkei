@@ -44,10 +44,11 @@ export const APP_PAGES: readonly AppPage[] = [
     keywords: 'automation runs schedule',
   },
   {
-    title: 'Knowledge',
-    href: '/knowledge',
-    about: 'What the organization has indexed, and its sources.',
-    keywords: 'search index sources documents',
+    title: 'Library',
+    href: '/library',
+    about:
+      'One search over what is indexed for this person and their connected tools, and its sources.',
+    keywords: 'knowledge search index sources documents tickets pages',
   },
   {
     title: 'Artifacts',

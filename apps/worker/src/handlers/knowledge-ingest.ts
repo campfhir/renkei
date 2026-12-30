@@ -38,6 +38,11 @@ import { isRecord } from '@renkei/guards';
 
 const COMPONENT = 'knowledge/ingest';
 
+/** Graph's drive types for a person's own drive; a library's is `documentLibrary`. */
+function isOneDrive(driveType: string): boolean {
+  return driveType === 'personal' || driveType === 'business';
+}
+
 function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
@@ -405,7 +410,9 @@ export function createKnowledgeIngestDocumentHandler(): EventHandler {
       // this is the only way its name reaches the vector at all.
       content: name ? `# ${name}\n\n${extracted.val.text}` : extracted.val.text,
       metadata: {
-        kind: 'doc',
+        // A person's own drive is a source of its own in search ('onedrive');
+        // a library's file is a 'doc'.
+        kind: isOneDrive(str(payload.driveType)) ? 'onedrive' : 'doc',
         driveId,
         itemId,
         name,
@@ -425,6 +432,8 @@ export function createKnowledgeIngestDocumentHandler(): EventHandler {
         cTag,
         scopeKey: str(payload.scopeKey),
         scopeLabel: str(payload.scopeLabel),
+        // What search calls the file's source: a OneDrive, or a library.
+        driveType: str(payload.driveType) || undefined,
         syncEpoch: str(payload.syncEpoch),
         truncated: extracted.val.truncated || undefined,
       },

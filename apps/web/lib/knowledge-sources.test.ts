@@ -3,9 +3,13 @@
  * so a provider they have nothing of proposes nothing.
  */
 
-jest.mock('@renkei/knowledge', () => ({ deleteChunksByMetadata: jest.fn() }));
+jest.mock('@renkei/knowledge', () => ({
+  FILE_KNOWLEDGE_PROVIDER: 'artifact',
+  deleteChunksByMetadata: jest.fn(),
+}));
 jest.mock('@renkei/queue', () => ({ embeddingJobsQueue: jest.fn() }));
 
+import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { disableWatch, upsertWatch } from '@/lib/mcp-tools/content-watches';
 import { memberScopesFor, memberScopesOf } from './knowledge-sources';
@@ -21,9 +25,9 @@ describe('memberScopesOf', () => {
         { provider: 'sharepoint', scopeKey: 'drive-1' },
       ])
     ).toEqual([
-      { provider: 'jira', key: 'projectKey', values: ['ENG', 'OPS'] },
-      { provider: 'confluence', key: 'spaceId', values: [] },
-      { provider: 'sharepoint', key: 'scopeKey', values: ['drive-1'] },
+      { provider: 'jira', values: ['ENG', 'OPS'] },
+      { provider: 'confluence', values: [] },
+      { provider: 'sharepoint', values: ['drive-1'] },
     ]);
   });
 
@@ -48,5 +52,28 @@ describe('memberScopesFor', () => {
 
     const [jira] = await memberScopesFor('subject-1');
     expect([...jira.values].sort()).toEqual(['ENG', 'OLD']);
+  });
+
+  it('proposes a person their own files and the ones shared with them, and nobody any without a subject', async () => {
+    const sharedFile = '7b0c1d6e-0000-4000-8000-000000000001';
+    await getDataStore().resourceGrants.upsert({
+      resourceKind: 'artifact',
+      resourceId: sharedFile,
+      ownerSubject: 'someone-else',
+      granteeSubject: 'subject-1',
+      role: 'viewer',
+      expiresAt: null,
+    });
+    expect(await memberScopesFor('subject-1')).toContainEqual({
+      provider: 'artifact',
+      values: ['subject-1'],
+      refIds: [sharedFile],
+    });
+    expect(await memberScopesFor('someone-else')).toContainEqual({
+      provider: 'artifact',
+      values: ['someone-else'],
+      refIds: [],
+    });
+    expect(await memberScopesFor('')).toContainEqual({ provider: 'artifact', values: [] });
   });
 });

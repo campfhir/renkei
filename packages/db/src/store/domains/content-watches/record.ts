@@ -9,6 +9,7 @@ export function contentWatchFromRow(row: Selectable<ContentWatches>): ContentWat
     scopeType: row.scope_type,
     scopeKey: row.scope_key,
     scopeLabel: row.scope_label,
+    driveType: row.drive_type,
     accountId: row.account_id,
     enabled: row.enabled,
     lastSyncedAt: row.last_synced_at ? new Date(row.last_synced_at) : null,

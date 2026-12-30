@@ -15,19 +15,23 @@ import {
 } from '@renkei/ui';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import {
+  addLabel,
+  addableNow,
   canAdd,
   filterOptions,
   removalOf,
-  initialSources,
+  initSources,
+  keepsReading,
   keyToAdd,
   sourceRows,
   sourceTotals,
   sourceWords,
   sourcesReducer,
   type IndexableSource,
+  type Source,
   type SourceRow,
   type WatchProvider,
-} from '../sources.model';
+} from './sources.model';
 import Modal from '@/components/modal';
 import SitePicker from './site-picker';
 
@@ -69,10 +73,20 @@ async function send(
   }
 }
 
-export default function SourcesList({ addable }: { addable: IndexableSource[] }) {
-  const [state, dispatch] = useReducer(sourcesReducer, initialSources);
+export default function SourcesList({
+  addable,
+  initial,
+  readAt,
+}: {
+  addable: IndexableSource[];
+  /** The person's sources as the page read them on the server; null where it could not. */
+  initial: Source[] | null;
+  /** When the server read them. */
+  readAt: number;
+}) {
+  const [state, dispatch] = useReducer(sourcesReducer, initial, initSources);
   // When the list was last read: "Checked 4 minutes ago" is counted from it.
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(readAt);
 
   const load = useCallback(async () => {
     try {
@@ -82,26 +96,42 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
       setNow(Date.now());
       dispatch({ type: 'loaded', sources: Array.isArray(data.watches) ? data.watches : [] });
     } catch {
-      // What is on screen stays; the next read is seconds away.
+      // What is on screen stays.
       dispatch({ type: 'loadFailed' });
     }
   }, []);
 
+  // The list arrives with the page. It is read again on a timer only while
+  // something on it is still moving (keepsReading), and at once where the
+  // server could not read it.
+  const reading = keepsReading(state);
+  const unread = state.sources === null;
   useEffect(() => {
+    if (!reading) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const tick = async () => {
-      if (cancelled) return;
-      await load();
-      if (!cancelled) {
-        timer = setTimeout(tick, document.visibilityState === 'visible' ? POLL_MS : POLL_MS * 4);
-      }
+    const wait = () => {
+      timer = setTimeout(tick, document.visibilityState === 'visible' ? POLL_MS : POLL_MS * 4);
     };
-    void tick();
+    const tick = async () => {
+      await load();
+      if (!cancelled) wait();
+    };
+    if (unread) void tick();
+    else wait();
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
+  }, [reading, unread, load]);
+
+  // A list at rest is read once more when the person comes back to the page.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [load]);
 
   async function openPicker(provider: WatchProvider) {
@@ -134,7 +164,19 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
       ...(site ? { site } : {}),
     });
     if (!answer.ok) return dispatch({ type: 'failed', error: answer.error });
-    dispatch({ type: 'added', provider, created: answer.data.created === true });
+    dispatch({ type: 'added', kind: provider, created: answer.data.created === true });
+    await load();
+  }
+
+  /** The person's own OneDrive, whole: there is nothing to choose, so no picker opens. */
+  async function addOneDrive() {
+    dispatch({ type: 'sent' });
+    const answer = await send('POST', '/api/watches', 'Could not start indexing.', {
+      provider: 'sharepoint',
+      onedrive: true,
+    });
+    if (!answer.ok) return dispatch({ type: 'failed', error: answer.error });
+    dispatch({ type: 'added', kind: 'onedrive', created: answer.data.created === true });
     await load();
   }
 
@@ -172,7 +214,7 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
     if (!answer.ok) return dispatch({ type: 'failed', error: answer.error });
     dispatch({
       type: 'rebuilt',
-      provider: row.provider,
+      kind: row.kind,
       purged: Number(answer.data.purged ?? 0),
       discarded: Number(answer.data.discarded ?? 0),
     });
@@ -188,7 +230,7 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
       'Could not remove the source.'
     );
     if (!answer.ok) return dispatch({ type: 'failed', error: answer.error });
-    dispatch({ type: 'removed', provider: row.provider });
+    dispatch({ type: 'removed', kind: row.kind });
     await load();
   }
 
@@ -196,6 +238,7 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
   const removal = removalOf(state, now);
   const rows = sourceRows(state, now);
   const filters = filterOptions(state);
+  const offered = addableNow(addable, state);
   const picker = state.picker;
 
   return (
@@ -220,10 +263,10 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
           <div role="group" aria-label="Show sources from" className="flex flex-wrap gap-2">
             {filters.map((option) => (
               <button
-                key={option.provider}
+                key={option.kind}
                 type="button"
                 aria-pressed={option.on}
-                onClick={() => dispatch({ type: 'filterToggled', provider: option.provider })}
+                onClick={() => dispatch({ type: 'filterToggled', kind: option.kind })}
                 className={cx(
                   chipClass(),
                   option.on &&
@@ -235,17 +278,20 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
             ))}
           </div>
         )}
-        {addable.length > 0 && !picker && (
+        {offered.length > 0 && !picker && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-500 dark:text-gray-400">Index a</span>
-            {addable.map((source) => (
+            {offered.map((source) => (
               <Button
-                key={source.provider}
+                key={source.kind}
                 variant="secondary"
                 size="sm"
-                onClick={() => void openPicker(source.provider)}
+                disabled={state.busy}
+                onClick={() =>
+                  void (source.kind === 'onedrive' ? addOneDrive() : openPicker(source.kind))
+                }
               >
-                {source.title} {sourceWords(source.provider).one}
+                {addLabel(source)}
               </Button>
             ))}
           </div>
@@ -358,7 +404,9 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
               >
                 <div className="min-w-0 flex-1 basis-48">
                   <p className="truncate text-sm font-medium">{row.name}</p>
-                  <p className="truncate text-xs text-gray-500 dark:text-gray-400">{row.kind}</p>
+                  <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                    {row.kindLabel}
+                  </p>
                 </div>
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="flex flex-wrap items-center gap-2 text-sm">

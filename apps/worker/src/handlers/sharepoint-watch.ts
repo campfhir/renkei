@@ -219,6 +219,9 @@ export async function runDriveWatchSync(
         path: `${str(parent.path)}/${name}`.replace(/^\/?root:/, ''),
         scopeKey: driveId,
         scopeLabel: row.scope_label,
+        // Graph says on every item what kind of drive holds it: `personal`
+        // or `business` for a OneDrive, `documentLibrary` for a library.
+        driveType: str(parent.driveType) || null,
         sourceAt: str(entry.lastModifiedDateTime) || null,
         syncEpoch,
       },

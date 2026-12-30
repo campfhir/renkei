@@ -15,9 +15,11 @@ export const generalPages: CrawlPage[] = [
   },
   // The old address redirects to the feed, query string and all.
   { path: '/home?archived=1', expectText: 'The full history, archived cards included.' },
-  { path: '/knowledge', expectText: 'Semantic search over what Renkei has indexed' },
-  // Nobody in the crawl holds a Jira, Confluence or Microsoft grant.
-  { path: '/knowledge/sources', expectText: 'Nothing can be added yet.' },
+  { path: '/library', expectText: 'Library' },
+  // Knowledge's old addresses lead to the Library (the second with its
+  // Sources sheet open, which library-sources.spec.ts looks into).
+  { path: '/knowledge', expectText: 'Library' },
+  { path: '/knowledge/sources', expectText: 'Library' },
   { path: '/logs', expectText: 'Every account in this tenant' },
   // Preferences' sections no spec opens on its own.
   { path: '/preferences/appearance', expectText: 'Show line numbers in code blocks' },

@@ -3997,6 +3997,7 @@ exports[`scenarios: c-other contentWatches.disable: the subject’s enabled watc
   [
     {
       "accountId": "acct-ann",
+      "driveType": null,
       "enabled": false,
       "lastError": "gone",
       "lastRunItems": 0,
@@ -4017,6 +4018,7 @@ exports[`scenarios: c-other contentWatches.findForSubject: own watch by provider
 [
   {
     "accountId": "acct-ann",
+    "driveType": null,
     "enabled": true,
     "id": "00000000-0000-4000-8000-160000000001",
     "lastError": null,
@@ -4065,6 +4067,7 @@ exports[`scenarios: c-other contentWatches.list: own watches on one provider, by
   [
     {
       "accountId": "acct-ann",
+      "driveType": null,
       "enabled": false,
       "lastError": "gone",
       "lastRunItems": 0,
@@ -4081,6 +4084,7 @@ exports[`scenarios: c-other contentWatches.list: own watches on one provider, by
   [
     {
       "accountId": "acct-ann",
+      "driveType": null,
       "enabled": true,
       "id": "00000000-0000-4000-8000-160000000003",
       "lastError": null,
@@ -4095,6 +4099,7 @@ exports[`scenarios: c-other contentWatches.list: own watches on one provider, by
     },
     {
       "accountId": "acct-ann",
+      "driveType": null,
       "enabled": true,
       "id": "00000000-0000-4000-8000-160000000004",
       "lastError": null,
@@ -4109,6 +4114,7 @@ exports[`scenarios: c-other contentWatches.list: own watches on one provider, by
     },
     {
       "accountId": "acct-ann",
+      "driveType": null,
       "enabled": true,
       "id": "00000000-0000-4000-8000-160000000001",
       "lastError": null,
@@ -4290,6 +4296,7 @@ exports[`scenarios: c-other contentWatches.listForSubject: own watches by scope 
   [
     {
       "accountId": "acct-ann",
+      "driveType": null,
       "enabled": false,
       "id": "00000000-0000-4000-8000-160000000002",
       "lastError": "gone",
@@ -4304,6 +4311,7 @@ exports[`scenarios: c-other contentWatches.listForSubject: own watches by scope 
     },
     {
       "accountId": "acct-ann",
+      "driveType": null,
       "enabled": true,
       "id": "00000000-0000-4000-8000-160000000003",
       "lastError": null,
@@ -4318,6 +4326,7 @@ exports[`scenarios: c-other contentWatches.listForSubject: own watches by scope 
     },
     {
       "accountId": "acct-ann",
+      "driveType": null,
       "enabled": true,
       "id": "00000000-0000-4000-8000-160000000004",
       "lastError": null,
@@ -4332,6 +4341,7 @@ exports[`scenarios: c-other contentWatches.listForSubject: own watches by scope 
     },
     {
       "accountId": "acct-ann",
+      "driveType": null,
       "enabled": true,
       "id": "00000000-0000-4000-8000-160000000001",
       "lastError": null,
@@ -4351,7 +4361,7 @@ exports[`scenarios: c-other contentWatches.listForSubject: own watches by scope 
 ]
 `;
 
-exports[`scenarios: c-other contentWatches.objectCounts: distinct objects per scope and pending jobs per scope, one provider 1`] = `
+exports[`scenarios: c-other contentWatches.objectCounts: distinct objects and pending jobs of the named sources, one provider; the queued scope where each provider puts it 1`] = `
 [
   {
     "indexed": [
@@ -4363,9 +4373,19 @@ exports[`scenarios: c-other contentWatches.objectCounts: distinct objects per sc
         "objects": 1,
         "scope": "OPS",
       },
+    ],
+    "queued": [
+      {
+        "objects": 2,
+        "scope": "OPS",
+      },
+    ],
+  },
+  {
+    "indexed": [
       {
         "objects": 1,
-        "scope": null,
+        "scope": "OPS",
       },
     ],
     "queued": [
@@ -4373,9 +4393,19 @@ exports[`scenarios: c-other contentWatches.objectCounts: distinct objects per sc
         "objects": 2,
         "scope": "OPS",
       },
+    ],
+  },
+  {
+    "indexed": [
       {
         "objects": 1,
-        "scope": null,
+        "scope": "drive-1",
+      },
+    ],
+    "queued": [
+      {
+        "objects": 1,
+        "scope": "drive-1",
       },
     ],
   },
@@ -4384,9 +4414,13 @@ exports[`scenarios: c-other contentWatches.objectCounts: distinct objects per sc
     "queued": [
       {
         "objects": 1,
-        "scope": null,
+        "scope": "ENG",
       },
     ],
+  },
+  {
+    "indexed": [],
+    "queued": [],
   },
 ]
 `;
@@ -4522,6 +4556,7 @@ exports[`scenarios: c-other contentWatches.resetForRebuild: cursor and tallies c
   0,
   {
     "accountId": "acct-ann",
+    "driveType": null,
     "enabled": true,
     "id": "00000000-0000-4000-8000-160000000001",
     "lastError": null,
@@ -4536,6 +4571,7 @@ exports[`scenarios: c-other contentWatches.resetForRebuild: cursor and tallies c
   },
   {
     "accountId": "acct-bob",
+    "driveType": null,
     "enabled": true,
     "id": "00000000-0000-4000-8000-160000000005",
     "lastError": null,
@@ -4550,6 +4586,7 @@ exports[`scenarios: c-other contentWatches.resetForRebuild: cursor and tallies c
   },
   {
     "accountId": "acct-ann",
+    "driveType": null,
     "enabled": true,
     "id": "00000000-0000-4000-8000-160000000003",
     "lastError": null,
@@ -4604,6 +4641,7 @@ exports[`scenarios: c-other contentWatches.watch: re-enables an existing watch; 
   "ann": [
     {
       "accountId": "acct-ann",
+      "driveType": null,
       "enabled": false,
       "lastError": "gone",
       "lastRunItems": 0,
@@ -4617,6 +4655,7 @@ exports[`scenarios: c-other contentWatches.watch: re-enables an existing watch; 
     },
     {
       "accountId": "acct-2",
+      "driveType": null,
       "enabled": true,
       "lastError": null,
       "lastRunItems": 0,
@@ -4635,6 +4674,7 @@ exports[`scenarios: c-other contentWatches.watch: re-enables an existing watch; 
   "cy": [
     {
       "accountId": "acct-c",
+      "driveType": null,
       "enabled": true,
       "lastError": "gone",
       "lastRunItems": 0,
@@ -4648,6 +4688,7 @@ exports[`scenarios: c-other contentWatches.watch: re-enables an existing watch; 
     },
     {
       "accountId": "acct-c",
+      "driveType": null,
       "enabled": true,
       "lastError": null,
       "lastRunItems": 0,
@@ -4660,9 +4701,17 @@ exports[`scenarios: c-other contentWatches.watch: re-enables an existing watch; 
       "totalItems": 0,
     },
   ],
+  "cyDrives": [
+    {
+      "driveType": "business",
+      "scopeKey": "drive-cy",
+      "scopeLabel": "OneDrive",
+    },
+  ],
   "cyJira": [
     {
       "accountId": "acct-c",
+      "driveType": null,
       "enabled": true,
       "lastError": null,
       "lastRunItems": 0,

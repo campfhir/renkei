@@ -210,7 +210,8 @@ describe('latestPrInTranscript', () => {
         {
           type: 'tool_result',
           toolUseId: 'pr2',
-          content: 'Merged pull request #7.\n\n[Open in Bitbucket](https://bitbucket.org/acme/billing-service/pull-requests/7)',
+          content:
+            'Merged pull request #7.\n\n[Open in Bitbucket](https://bitbucket.org/acme/billing-service/pull-requests/7)',
         },
       ]),
     ];

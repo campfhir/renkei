@@ -1,9 +1,9 @@
 import { PageSkeleton, Skeleton, SkeletonText } from '@/components/skeleton';
 
-/** Knowledge search: the search box and its help. */
-export default function KnowledgeLoading() {
+/** The Library: the search box and the first results. */
+export default function LibraryLoading() {
   return (
-    <PageSkeleton label="Loading knowledge search…">
+    <PageSkeleton label="Loading your library…">
       <Skeleton className="h-10 w-full rounded-md" />
       <SkeletonText lines={3} className="mt-4" />
     </PageSkeleton>

@@ -336,11 +336,10 @@ describe('entra_check_access', () => {
     const server = {
       registerTool: (name: string, _c: unknown, h: ToolHandler) => handlers.set(name, h),
     } as unknown as McpServer;
-    await registerEntraDeveloperTools(
-      server,
-      { subject: 'subject-1' } as MCPToolContext,
-      { kind: 'oauth', resolve: async () => 'Entra Developer is not connected.' }
-    );
+    await registerEntraDeveloperTools(server, { subject: 'subject-1' } as MCPToolContext, {
+      kind: 'oauth',
+      resolve: async () => 'Entra Developer is not connected.',
+    });
     const result = await handlers.get('entra_list_applications')!({});
     expect(result.isError).toBe(true);
     expect(text(result)).toBe('Entra Developer is not connected.');

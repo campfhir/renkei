@@ -57,7 +57,7 @@ jest.mock('@renkei/knowledge', () => ({
   deleteObjectChunks: jest.fn(),
 }));
 // The sources this person has: search is kept to them.
-const MEMBER_SCOPES = [{ provider: 'jira', key: 'projectKey', values: ['ENG'] }];
+const MEMBER_SCOPES = [{ provider: 'jira', values: ['ENG'] }];
 jest.mock('@/lib/knowledge-sources', () => ({
   memberScopesFor: jest.fn(async () => MEMBER_SCOPES),
 }));

@@ -12,7 +12,7 @@
  *                    metadata, sourceAt, override? }
  *   ingest.document{ provider, refId, accountId, driveId, itemId, name,
  *                    mimeType, size, cTag, webUrl, path, scopeKey,
- *                    scopeLabel, sourceAt, syncEpoch }
+ *                    scopeLabel, driveType, sourceAt, syncEpoch }
  *   delete.object  { provider, refId }
  *   purge.prefix   { provider, refIdPrefix }
  *   reconcile.drive{ provider, driveId, syncEpoch }

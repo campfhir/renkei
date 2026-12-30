@@ -10,9 +10,15 @@
  */
 
 import { getDataStore, type MemberScope } from '@renkei/db';
-import { deleteChunksByMetadata } from '@renkei/knowledge';
+import { FILE_KNOWLEDGE_PROVIDER, deleteChunksByMetadata } from '@renkei/knowledge';
 import { embeddingJobsQueue } from '@renkei/queue';
-import type { WatchProvider, WatchScopeType } from '@/lib/mcp-tools/content-watches';
+import { QUEUED_SCOPE_PATH } from '@/lib/knowledge-queued-scope';
+import {
+  listWatches,
+  type WatchProvider,
+  type WatchRecord,
+  type WatchScopeType,
+} from '@/lib/mcp-tools/content-watches';
 
 const PROVIDERS: readonly WatchProvider[] = ['jira', 'confluence', 'sharepoint'];
 
@@ -31,24 +37,40 @@ export const SCOPE_METADATA_KEY: Record<WatchProvider, string> = {
   sharepoint: 'scopeKey',
 };
 
+export type SourceRecord = WatchRecord & { provider: WatchProvider };
+
 /**
- * The work still queued for a source, per provider. Jira and Confluence
- * enqueue `ingest.object` messages carrying the extracted content, with
- * the scope under `metadata`. SharePoint enqueues `ingest.document`, an
- * identifier (the bytes are downloaded later), with its scope key at the
- * top level of the payload. Matching SharePoint on ['metadata','scopeKey']
- * finds nothing, reports zero discarded, and lets the backlog write back
- * everything that was just cleared.
+ * Every source a person has, each naming its provider, with what is
+ * indexed and queued of it: the Sources tab's one read, made by its page
+ * on the server and by GET /api/watches when the list is read again.
  */
-const QUEUED_WORK: Record<WatchProvider, { type: string; scopePath: string[] }> = {
-  jira: { type: 'ingest.object', scopePath: ['metadata', 'projectKey'] },
-  confluence: { type: 'ingest.object', scopePath: ['metadata', 'spaceId'] },
-  sharepoint: { type: 'ingest.document', scopePath: ['scopeKey'] },
+export async function listSources(
+  subject: string
+): Promise<{ ok: true; sources: SourceRecord[] } | { ok: false; error: string }> {
+  const lists = await Promise.all(
+    PROVIDERS.map((provider) => listWatches({ subject, accountId: '' }, provider))
+  );
+  const sources: SourceRecord[] = [];
+  for (const [index, list] of lists.entries()) {
+    if (!list.ok) return { ok: false, error: list.error };
+    sources.push(...list.watches.map((watch) => ({ ...watch, provider: PROVIDERS[index] })));
+  }
+  return { ok: true, sources };
+}
+
+/** The kind of job each provider's poller queues for a source's items. */
+const QUEUED_TYPE: Record<WatchProvider, string> = {
+  jira: 'ingest.object',
+  confluence: 'ingest.object',
+  sharepoint: 'ingest.document',
 };
 
 export function isWatchProvider(value: unknown): value is WatchProvider {
   return value === 'jira' || value === 'confluence' || value === 'sharepoint';
 }
+
+/** How many files shared with a person their search proposes, newest shares first. */
+const MAX_SHARED_FILES = 1000;
 
 /** Pure: the sources each provider's search is kept to, from the keys a person has. */
 export function memberScopesOf(
@@ -56,7 +78,6 @@ export function memberScopesOf(
 ): MemberScope[] {
   return PROVIDERS.map((provider) => ({
     provider,
-    key: SCOPE_METADATA_KEY[provider],
     values: watches.filter((watch) => watch.provider === provider).map((watch) => watch.scopeKey),
   }));
 }
@@ -65,10 +86,26 @@ export function memberScopesOf(
  * What this person's search may propose from Jira, Confluence and
  * SharePoint: the sources they have, stopped ones included (stopping only
  * ends the reading). All three providers are always named, so someone
- * with no source of a provider is proposed nothing from it.
+ * with no source of a provider is proposed nothing from it. Files are
+ * proposed by owner, a person's own, and one by one where somebody shared
+ * a file with them.
  */
 export async function memberScopesFor(subject: string): Promise<MemberScope[]> {
-  return memberScopesOf(await getDataStore().contentWatches.listForSubject(subject));
+  if (!subject) return [...memberScopesOf([]), { provider: FILE_KNOWLEDGE_PROVIDER, values: [] }];
+  const store = getDataStore();
+  const [watches, shared] = await Promise.all([
+    store.contentWatches.listForSubject(subject),
+    store.resourceGrants.listForGrantee(subject, 'artifact'),
+  ]);
+  return [
+    ...memberScopesOf(watches),
+    {
+      provider: FILE_KNOWLEDGE_PROVIDER,
+      values: [subject],
+      // The newest shares when there are more than a query should carry.
+      refIds: shared.slice(-MAX_SHARED_FILES).map((grant) => grant.resourceId),
+    },
+  ];
 }
 
 export type PurgeResult =
@@ -91,10 +128,9 @@ export async function purgeSource(provider: WatchProvider, scopeKey: string): Pr
       error: purged.err.message ?? purged.err.type,
     };
   }
-  const queued = QUEUED_WORK[provider];
-  const discarded = await embeddingJobsQueue().purger.discardPending(queued.type, [
+  const discarded = await embeddingJobsQueue().purger.discardPending(QUEUED_TYPE[provider], [
     { path: ['provider'], value: provider },
-    { path: queued.scopePath, value: scopeKey },
+    { path: [...QUEUED_SCOPE_PATH[provider]], value: scopeKey },
   ]);
   if (!discarded.ok) {
     return {

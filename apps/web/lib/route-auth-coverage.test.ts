@@ -164,7 +164,8 @@ const PUBLIC: Record<string, string> = {
  */
 const REDIRECT_ONLY: Record<string, string> = {
   '(app)/home/page.tsx': 'redirects to /',
-  '(app)/library/page.tsx': 'redirects to /knowledge, the first of the Library’s pages',
+  '(app)/knowledge/page.tsx': 'redirects to /library, which checks the session',
+  '(app)/knowledge/sources/page.tsx': 'redirects to /library, which checks the session',
   '(app)/admin/grants/page.tsx': 'redirects to /admin/access',
   '(app)/agents/[agentId]/edit/page.tsx':
     'redirects to /agents/[agentId], which checks the session',

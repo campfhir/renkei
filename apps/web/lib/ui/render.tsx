@@ -28,6 +28,6 @@ export function errorPage(heading: string, detail: string): string {
   return renderPage(
     <Page title="Renkei — problem" heading={heading} tone="problem">
       <p>{detail}</p>
-    </Page>,
+    </Page>
   );
 }

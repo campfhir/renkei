@@ -52,14 +52,14 @@ export default async function TutorialsPage(): Promise<React.ReactNode> {
   const tours = toursFor(COACH_MARK_TOURS, isOperator)
     .filter((tour) => tour.id !== 'batch-jobs' || seesBatchJobs)
     .map((tour) => ({
-    id: tour.id,
-    area: tour.area,
-    version: tour.version,
-    title: tour.title,
-    description: tour.description,
-    steps: tour.steps.length,
-    audience: tour.audience,
-  }));
+      id: tour.id,
+      area: tour.area,
+      version: tour.version,
+      title: tour.title,
+      description: tour.description,
+      steps: tour.steps.length,
+      audience: tour.audience,
+    }));
 
   return (
     <div className="mx-auto max-w-3xl">

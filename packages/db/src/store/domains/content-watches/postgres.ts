@@ -7,6 +7,20 @@ import type { ContentSourceDue, ContentWatchStore } from './types';
 const onSourceOf = (id: string) =>
   sql<boolean>`(provider, scope_type, scope_key) = (SELECT provider, scope_type, scope_key FROM content_watches WHERE id = ${id})`;
 
+/**
+ * The source a queued job belongs to, spelled as migration 267's
+ * idx_embedding_jobs_pending_scope spells it: Postgres uses the index only
+ * for the same expression. A drive's job names its source at the top of
+ * the payload, Jira's and Confluence's under `metadata`.
+ */
+const QUEUED_SCOPE = sql<string | null>`COALESCE(
+  payload ->> 'scopeKey',
+  CASE payload ->> 'provider'
+    WHEN 'jira' THEN payload #>> '{metadata,projectKey}'
+    WHEN 'confluence' THEN payload #>> '{metadata,spaceId}'
+  END
+)`;
+
 export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore {
   return {
     async listForSubject(subject) {
@@ -40,7 +54,7 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
         .executeTakeFirst();
       return Number(result.numUpdatedRows ?? 0);
     },
-    async watch(owner, { provider, scopeType, scopeKey, scopeLabel }) {
+    async watch(owner, { provider, scopeType, scopeKey, scopeLabel, driveType }) {
       const existing = await db()
         .selectFrom('content_watches')
         .select(['id', 'enabled'])
@@ -56,6 +70,7 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
           .set({
             enabled: true,
             scope_label: scopeLabel,
+            ...(driveType === undefined ? {} : { drive_type: driveType }),
             account_id: owner.accountId,
             reader_failed_at: null,
             updated_at: sql<Date>`NOW()`,
@@ -93,6 +108,7 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
           scope_type: scopeType,
           scope_key: scopeKey,
           scope_label: scopeLabel,
+          drive_type: driveType ?? null,
           // The source's state, as its other rows have it.
           ...(sibling ?? {}),
         })
@@ -155,35 +171,42 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
         .execute();
       return rows.map(contentWatchFromRow);
     },
-    async objectCounts(provider, metadataKey) {
-      // GROUP BY the output ALIAS, never a repeat of the expression: each
-      // `${metadataKey}` becomes its own bound parameter, so Postgres sees
-      // `->> $2` against `->> $3`, calls them different expressions, and
-      // rejects the query. Naming it once removes the possibility.
+    async objectCounts(provider, scopeKeys) {
+      if (scopeKeys.length === 0) return { indexed: [], queued: [] };
+      const keys = [...new Set(scopeKeys)];
+      // Kept to the sources asked about, and answered from the index
+      // alone (idx_knowledge_chunks_scope holds ref_id): the list of one
+      // person's sources never reads the rest of the organization's.
       const indexed = await db()
         .selectFrom('knowledge_chunks')
         .select([
-          sql<string | null>`metadata ->> ${metadataKey}`.as('scope'),
+          'scope_key as scope',
           sql<string>`count(DISTINCT split_part(ref_id, '#', 1))`.as('objects'),
         ])
         .where('provider', '=', provider)
-        .groupBy(sql`scope`)
-        .orderBy(sql`scope`)
+        .where('scope_key', 'in', keys)
+        .groupBy('scope_key')
+        .orderBy('scope_key')
         .execute();
-      const queued = await db()
-        .selectFrom('embedding_jobs')
-        .select([
-          sql<string | null>`payload -> 'metadata' ->> ${metadataKey}`.as('scope'),
-          sql<string>`count(*)`.as('objects'),
-        ])
-        .where('status', '=', 'pending')
-        .where(sql<boolean>`payload ->> 'provider' = ${provider}`)
-        .groupBy(sql`scope`)
-        .orderBy(sql`scope`)
-        .execute();
+      // One count per source, each from idx_embedding_jobs_pending_scope.
+      // Grouping pending jobs by their scope instead would read every
+      // matching job's payload, content and all, to find it.
+      const queued = await sql<{ scope: string; objects: string }>`
+        SELECT asked.scope, pending.objects
+        FROM unnest(${keys}::text[]) AS asked(scope)
+        CROSS JOIN LATERAL (
+          SELECT count(*) AS objects
+          FROM embedding_jobs
+          WHERE status = 'pending'
+            AND payload ->> 'provider' = ${provider}
+            AND ${QUEUED_SCOPE} = asked.scope
+        ) AS pending
+        WHERE pending.objects > 0
+        ORDER BY asked.scope
+      `.execute(db());
       const counts = (rows: { scope: string | null; objects: string }[]) =>
         rows.map((row) => ({ scope: row.scope, objects: Number(row.objects) }));
-      return { indexed: counts(indexed), queued: counts(queued) };
+      return { indexed: counts(indexed), queued: counts(queued.rows) };
     },
     async getSyncState(id) {
       const row = await db()

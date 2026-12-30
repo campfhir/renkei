@@ -1,12 +1,82 @@
+import React from 'react';
 import { redirect } from 'next/navigation';
-import { LIBRARY_PAGES } from '../nav.model';
+import { ATLASSIAN, ATLASSIAN_CONFLUENCE, MICROSOFT } from '@renkei/provider-grants';
+import { getSessionFromCookies } from '@/lib/session';
+import { signInUrl } from '@/lib/sign-in-url';
+import { grantsFor } from '@/lib/connectors/user-catalog';
+import { listSources } from '@/lib/knowledge-sources';
+import { logger } from '@/lib/logger';
+import { who } from '@/lib/log-actor';
+import { indexableSources, type Source } from './sources.model';
+import LibrarySearch from './search';
+import LibrarySources from './library-sources';
 
 /**
- * The Library's own address, where the menu's row leads: for now the
- * first of its three pages, which carry the strip that moves between them
- * (components/library-tabs.tsx). Each page guards itself, so a visitor
- * who is not signed in is sent to sign in from there.
+ * The Library: one search over everything Renkei has indexed for this
+ * person (their tools' documents, tickets, pages and conversations, and
+ * their own files and notes) and, live, over what their connected tools
+ * find themselves. The searching identity is the session's, so the
+ * results are always the person's own view (actions.ts).
+ *
+ * What the index is built from is the Sources sheet, a press away: the
+ * list and its figures are read here and arrive with the page
+ * (`?sources` opens it, which is where the old Sources address leads).
+ * Managing files and browsing network shares keep their own pages,
+ * linked from under a search of files (search.tsx).
  */
-export default function LibraryPage(): never {
-  redirect(LIBRARY_PAGES[0].href);
+export default async function LibraryPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<React.ReactNode> {
+  const session = await getSessionFromCookies();
+  if (!session) {
+    redirect(signInUrl(`/library`));
+  }
+
+  const [params, grants, listed] = await Promise.all([
+    searchParams,
+    grantsFor(session.subject),
+    listSources(session.subject),
+  ]);
+  if (!listed.ok) {
+    logger.error(
+      '{actor} opened their Library, but their sources could not be listed; the Sources sheet reads them again from the browser: {error}',
+      { component: 'library', ...who(session), error: listed.error }
+    );
+  }
+  const initial: Source[] | null = listed.ok
+    ? listed.sources.map((source) => ({
+        provider: source.provider,
+        scopeKey: source.scopeKey,
+        scopeLabel: source.scopeLabel,
+        driveType: source.driveType,
+        enabled: source.enabled,
+        lastSyncedAt: source.lastSyncedAt ? new Date(source.lastSyncedAt).toISOString() : null,
+        indexedObjects: source.indexedObjects,
+        queuedObjects: source.queuedObjects,
+        syncStatus: source.syncStatus,
+      }))
+    : null;
+  const microsoft = grants.get(MICROSOFT);
+  const addable = indexableSources({
+    jira: grants.has(ATLASSIAN),
+    confluence: grants.has(ATLASSIAN_CONFLUENCE),
+    microsoft: microsoft ? { scopes: microsoft.requestedScopes } : undefined,
+  });
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h1 className="text-xl font-bold">Library</h1>
+        <LibrarySources
+          addable={addable}
+          initial={initial}
+          readAt={Date.now()}
+          openAtStart={params.sources !== undefined}
+        />
+      </div>
+      <LibrarySearch />
+    </div>
+  );
 }

@@ -15,6 +15,8 @@ export interface ContentWatchRecord {
   scopeType: string;
   scopeKey: string;
   scopeLabel: string | null;
+  /** Graph's kind of drive (`personal` or `business` for a OneDrive); null where none was recorded. */
+  driveType: string | null;
   accountId: string;
   enabled: boolean;
   lastSyncedAt: Date | null;
@@ -45,11 +47,18 @@ export interface ContentWatchStore {
    * connection counted as working again; `created` is whether it had been
    * off. A new one takes the source's state (cursor, tallies, status) from
    * the most recently updated watch on the scope, anyone's, so the source
-   * is not read again; `created` is true.
+   * is not read again; `created` is true. A `driveType` is recorded when
+   * given; without one an existing watch keeps its own.
    */
   watch(
     owner: ContentWatchOwner,
-    scope: { provider: string; scopeType: string; scopeKey: string; scopeLabel: string | null }
+    scope: {
+      provider: string;
+      scopeType: string;
+      scopeKey: string;
+      scopeLabel: string | null;
+      driveType?: string | null;
+    }
   ): Promise<{ created: boolean }>;
   /** Pause the subject's enabled watch on a scope; returns how many rows changed (0 or 1). */
   disable(
@@ -69,14 +78,16 @@ export interface ContentWatchStore {
   /** The subject's watches on one provider, by scope key then scope type. */
   list(subject: string, provider: string): Promise<ContentWatchRecord[]>;
   /**
-   * For one provider, by scope (`metadata ->> metadataKey`), ascending,
-   * nulls last: distinct objects in the index (`ref_id` up to its `#`
-   * chunk suffix), and pending embedding jobs (by the job payload's
-   * `provider` and `metadata`).
+   * For the named sources of one provider, by scope key ascending:
+   * distinct objects in the index (`ref_id` up to its `#` chunk suffix),
+   * and pending embedding jobs: a drive's job names its source as
+   * `scopeKey` at the top of its payload, Jira's and Confluence's as
+   * `metadata.projectKey` and `metadata.spaceId`. A source with nothing
+   * has no row; with no scope keys there is nothing to ask.
    */
   objectCounts(
     provider: string,
-    metadataKey: string
+    scopeKeys: readonly string[]
   ): Promise<{ indexed: ContentWatchScopeCount[]; queued: ContentWatchScopeCount[] }>;
   /** One watch's poller state — its cursor and tallies — by id, or null. */
   getSyncState(id: string): Promise<ContentWatchSyncState | null>;

@@ -15,7 +15,9 @@ describe('setupSecretProblem', () => {
   });
 
   it('refuses a short value as a secret', () => {
-    expect(setupSecretProblem({ SETUP_SECRET: 'a'.repeat(SETUP_SECRET_MIN_CHARS - 1) })).toBe('short');
+    expect(setupSecretProblem({ SETUP_SECRET: 'a'.repeat(SETUP_SECRET_MIN_CHARS - 1) })).toBe(
+      'short'
+    );
     expect(setupSecretProblem({ SETUP_SECRET: 'a'.repeat(SETUP_SECRET_MIN_CHARS) })).toBeNull();
   });
 });

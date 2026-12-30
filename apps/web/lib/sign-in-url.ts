@@ -8,7 +8,7 @@
  * provider.
  */
 export function signInUrl(redirectTo?: string): string {
-  const params = new URLSearchParams({ });
+  const params = new URLSearchParams({});
   if (redirectTo) params.set('redirect', redirectTo);
   return `/api/auth/oidc/login?${params.toString()}`;
 }

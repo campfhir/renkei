@@ -92,7 +92,6 @@ import {
   type IndexAction,
 } from './artifacts-index.model';
 import { badgeClass, buttonClass, chipClass, fieldClass, iconButtonClass } from '@renkei/ui';
-import LibraryTabs from '@/components/library-tabs';
 
 /** How often the page is read again while an OCR run is in flight, to move its progress. */
 const OCR_POLL_MS = 3000;
@@ -736,7 +735,6 @@ export default function ArtifactsIndex({
       </header>
 
       <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-3 p-4">
-        <LibraryTabs current="/chat/artifacts" className="" />
         <p className="hidden shrink-0 text-sm text-gray-600 md:block dark:text-gray-400">
           Files you upload and files chats generate: manuals, design docs, style guides, reports.
           Stored once, under you, outside every repository; a space holds one by reference, so the
