@@ -15,13 +15,15 @@ import { useRouter } from 'next/navigation';
 import {
   Badge,
   Button,
+  MenuItem,
   Notice,
   badgeClass,
   buttonClass,
   cardClass,
-  chipClass,
   cx,
   fieldClass,
+  menuClass,
+  useMenu,
 } from '@renkei/ui';
 import StructuredContent from './structured-content';
 import { searchMyKnowledge } from './actions';
@@ -34,7 +36,9 @@ import {
   highlightTerms,
   indexAsked,
   initialSearch,
-  kindChips,
+  kindTabs,
+  moreTab,
+  type KindTab,
   liveAnswersOf,
   liveRequestOf,
   liveSections,
@@ -307,6 +311,126 @@ function DocumentDialog({
   );
 }
 
+/** A select that reads as text on the summary line: no box, the page's own grey. */
+const QUIET_SELECT =
+  'shrink-0 cursor-pointer rounded-sm bg-transparent py-0.5 text-sm text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100';
+
+const TAB = '-mb-px shrink-0 border-b-2 pb-2 text-sm whitespace-nowrap';
+const TAB_ON =
+  'border-blue-600 font-semibold text-blue-700 dark:border-blue-400 dark:text-blue-300';
+const TAB_OFF =
+  'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100';
+
+function TabCount({ count }: { count: number | null }) {
+  // A count is said only when there is something to count.
+  if (!count) return null;
+  return <span className="ml-1.5 font-normal text-gray-500 dark:text-gray-400">{count}</span>;
+}
+
+/**
+ * The kinds as one line of tabs that never wraps: All and the kinds
+ * searched most in the row, the rest under More. On a phone the `wide`
+ * tabs go under More too, each drawn in both places and shown in one.
+ */
+function KindTabs({
+  tabs,
+  onChoose,
+  anchor,
+}: {
+  tabs: KindTab[];
+  onChoose: (kind: string | null) => void;
+  anchor: ReturnType<typeof useCoachAnchor>;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement | null>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useMenu(open, root, close);
+  const more = moreTab(tabs);
+
+  return (
+    <div
+      role="group"
+      aria-label="Kinds"
+      className="flex gap-4 border-b border-gray-200 sm:gap-5 dark:border-gray-800"
+      {...anchor}
+    >
+      {tabs
+        .filter((tab) => tab.place !== 'more')
+        .map((tab) => (
+          <button
+            key={tab.id ?? 'all'}
+            type="button"
+            aria-pressed={tab.chosen}
+            onClick={() => onChoose(tab.id)}
+            className={cx(
+              TAB,
+              tab.chosen ? TAB_ON : TAB_OFF,
+              tab.place === 'wide' && 'hidden sm:block'
+            )}
+          >
+            {tab.label}
+            <TabCount count={tab.count} />
+          </button>
+        ))}
+      <div ref={root} className="relative flex shrink-0">
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((was) => !was)}
+          className={cx(
+            TAB,
+            'inline-flex items-center gap-1',
+            more.chosen ? TAB_ON : TAB_OFF,
+            more.phoneChosen && !more.chosen && PHONE_TAB_ON
+          )}
+        >
+          {more.label === more.phoneLabel ? (
+            more.label
+          ) : (
+            <>
+              <span className="sm:hidden">{more.phoneLabel}</span>
+              <span className="hidden sm:inline">{more.label}</span>
+            </>
+          )}
+          <Icon path={ICONS.chevronDown} className="h-3.5 w-3.5" />
+        </button>
+        {open && (
+          <div
+            role="menu"
+            aria-label="More kinds"
+            className={`${menuClass()} absolute top-full right-0 z-20 mt-1 flex w-max min-w-40 flex-col p-1`}
+          >
+            {tabs
+              .filter((tab) => tab.place !== 'row')
+              .map((tab) => (
+                <MenuItem
+                  key={tab.id}
+                  onClick={() => {
+                    close();
+                    onChoose(tab.id);
+                  }}
+                  className={cx(
+                    'justify-between text-sm whitespace-nowrap',
+                    tab.chosen && 'font-semibold text-blue-700 dark:text-blue-300',
+                    tab.place === 'wide' && 'sm:hidden'
+                  )}
+                >
+                  {tab.label}
+                  <TabCount count={tab.count} />
+                </MenuItem>
+              ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** More reads as chosen on a phone only: the chosen kind has a tab of its own where there is room. */
+const PHONE_TAB_ON =
+  'max-sm:border-blue-600 max-sm:font-semibold max-sm:text-blue-700 dark:max-sm:border-blue-400 dark:max-sm:text-blue-300';
+
 export default function LibrarySearch() {
   const [state, dispatch] = useReducer(searchReducer, initialSearch);
   const [asking, setAsking] = useState(false);
@@ -409,64 +533,45 @@ export default function LibrarySearch() {
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Kinds"
-            className="flex min-w-0 flex-1 basis-full flex-wrap gap-2 md:basis-0"
-            {...sourcesAnchor}
-          >
-            {kindChips(state).map((chip) => (
-              <button
-                key={chip.id}
-                type="button"
-                aria-pressed={chip.pressed}
-                onClick={() => dispatch({ type: 'kindToggled', kind: chip.id })}
-                className={
-                  chip.pressed
-                    ? `${chipClass()} border-blue-600 bg-blue-50 font-medium text-blue-700 dark:border-blue-400 dark:bg-blue-900/30 dark:text-blue-300`
-                    : chipClass()
-                }
-              >
-                {chip.label}
-                {chip.count !== null && (
-                  <span className="ml-1.5 text-gray-500 dark:text-gray-400">{chip.count}</span>
-                )}
-              </button>
-            ))}
-          </div>
-          <select
-            aria-label="Date"
-            value={date}
-            onChange={(event) => dispatch({ type: 'dateChanged', date: event.target.value })}
-            className={fieldClass('md', true)}
-          >
-            {DATE_PRESETS.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="How many results"
-            value={k}
-            onChange={(event) => dispatch({ type: 'kChanged', k: Number(event.target.value) })}
-            className={fieldClass('md', true)}
-          >
-            {K_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                Show {option}
-              </option>
-            ))}
-          </select>
-        </div>
+        <KindTabs
+          tabs={kindTabs(state)}
+          onChoose={(kind) => dispatch({ type: 'kindChosen', kind })}
+          anchor={sourcesAnchor}
+        />
       </form>
 
       {state.result === null && state.busy && <LoadingLine label="Searching…" />}
 
       {state.result?.error && <Notice tone="error">{state.result.error}</Notice>}
 
-      {summary && <p className="mb-2 text-sm text-gray-600 dark:text-gray-400">{summary}</p>}
+      {/* What the list is, and the two quiet knobs on it, on one line. */}
+      <div className="mb-2 flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
+        <p className="min-w-0 flex-1 truncate">{summary}</p>
+        <select
+          aria-label="Date"
+          value={date}
+          onChange={(event) => dispatch({ type: 'dateChanged', date: event.target.value })}
+          className={QUIET_SELECT}
+        >
+          {DATE_PRESETS.map((preset) => (
+            <option key={preset.id} value={preset.id}>
+              {preset.label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="How many results"
+          value={k}
+          onChange={(event) => dispatch({ type: 'kChanged', k: Number(event.target.value) })}
+          className={`${QUIET_SELECT} hidden sm:block`}
+        >
+          {K_OPTIONS.map((option) => (
+            <option key={option} value={option}>
+              Show {option}
+            </option>
+          ))}
+        </select>
+      </div>
       {empty && <p className="text-sm text-gray-600 dark:text-gray-400">{empty}</p>}
       {rows.length > 0 && (
         <ul

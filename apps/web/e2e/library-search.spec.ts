@@ -91,12 +91,12 @@ test('a search lists documents, opens one in a dialog, and narrows by kind', asy
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
 
-    // The Tickets chip narrows to Jira, which has nothing of this person's; a second press gives the note back.
+    // The Tickets tab narrows to Jira, which has nothing of this person's; All gives the note back.
     const tickets = main.getByRole('button', { name: /^Tickets/ });
     await tickets.click();
     await expect(tickets).toHaveAttribute('aria-pressed', 'true');
     await expect(main.getByText('No accessible results for those filters.')).toBeVisible();
-    await tickets.click();
+    await main.getByRole('button', { name: 'All', exact: true }).click();
     await expect(results).toHaveCount(1);
 
     // A phone keeps the box, the filters and the row on the page.
@@ -144,7 +144,13 @@ test('what a connected Jira finds for the words is listed live, under the indexâ
   await expect(live.getByRole('link')).toHaveAttribute('href', /\/browse\/OPS-7$/);
 
   // Narrowed to a kind no tool is asked for, the live results go.
-  await main.getByRole('button', { name: /^Notes/ }).click();
+  await main.getByRole('button', { name: 'More' }).click();
+  await main.getByRole('menuitem', { name: /^Notes/ }).click();
+  // More now says what narrows the list.
+  await expect(main.getByRole('button', { name: 'Notes' })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  );
   await expect(main.getByText('No accessible results for those filters.')).toBeVisible();
   await expect(main.getByRole('region', { name: 'Live results' })).toHaveCount(0);
 });

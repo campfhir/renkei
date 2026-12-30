@@ -173,7 +173,7 @@ export const WORKSPACE_TOURS: CoachMarkTour[] = [
       },
       {
         id: 'sources',
-        title: 'Or pick the kinds',
+        title: 'Or pick a kind',
         target: 'knowledge-sources',
         placement: 'bottom',
         body: 'Limit a search to files, mail, events, tickets, pages, conversations or notes. Every result is checked against the source system for your own access before it is shown, so you only ever see what you could open there.',

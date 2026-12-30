@@ -16,7 +16,8 @@ import {
   requestOf,
   resultRows,
   searchReducer,
-  kindChips,
+  kindTabs,
+  moreTab,
   liveAnswersOf,
   liveRequestOf,
   liveSections,
@@ -107,19 +108,20 @@ describe('what is sent', () => {
     });
   });
 
-  it('sends the sources of the kinds chosen and the date preset as a time counted back from now', () => {
+  it('sends the sources of the kind chosen and the date preset as a time counted back from now', () => {
     const state = fold([
-      { type: 'kindToggled', kind: 'tickets' },
-      { type: 'kindToggled', kind: 'notes' },
-      { type: 'kindToggled', kind: 'pages' },
-      { type: 'kindToggled', kind: 'pages' },
+      { type: 'kindChosen', kind: 'pages' },
+      { type: 'kindChosen', kind: 'files' },
       { type: 'dateChanged', date: '30' },
       { type: 'kChanged', k: 20 },
     ]);
     expect(requestOf(state, 'vpn', NOW)).toEqual({
       query: 'vpn',
       k: 20,
-      filters: { sources: ['jira', 'notes'], after: '2026-10-21T12:00:00.000Z' },
+      filters: {
+        sources: ['sharepoint', 'onedrive', 'files'],
+        after: '2026-10-21T12:00:00.000Z',
+      },
     });
   });
 
@@ -239,7 +241,7 @@ describe('nothing to list', () => {
     expect(emptyText(answered(none()))).toBe('No accessible results.');
     const narrowed = fold(
       [{ type: 'answered', query: 'vpn', result: none() }],
-      fold([{ type: 'kindToggled', kind: 'tickets' }])
+      fold([{ type: 'kindChosen', kind: 'tickets' }])
     );
     expect(emptyText(narrowed)).toBe('No accessible results for those filters.');
   });
@@ -268,18 +270,29 @@ describe('weaker matches', () => {
   });
 });
 
-describe('the kind chips', () => {
+describe('the kind tabs', () => {
   const counts = (state: SearchState) =>
-    Object.fromEntries(kindChips(state).map((chip) => [chip.label, chip.count]));
+    Object.fromEntries(kindTabs(state).map((tab) => [tab.label, tab.count]));
 
-  it('have no counts before an answer, and none is pressed', () => {
-    expect(kindChips(initialSearch).every((chip) => chip.count === null && !chip.pressed)).toBe(
-      true
-    );
+  it('open on All, with nothing counted before an answer', () => {
+    const tabs = kindTabs(initialSearch);
+    expect(tabs.map((tab) => tab.label)).toEqual([
+      'All',
+      'Files',
+      'Mail',
+      'Events',
+      'Tickets',
+      'Pages',
+      'Conversations',
+      'Notes',
+    ]);
+    expect(tabs.filter((tab) => tab.chosen).map((tab) => tab.label)).toEqual(['All']);
+    expect(tabs.every((tab) => tab.count === null)).toBe(true);
   });
 
-  it('count each kind’s results', () => {
+  it('under All each kind counts its own results, and All counts nothing', () => {
     expect(counts(answered())).toEqual({
+      All: null,
       Files: 0,
       Mail: 0,
       Events: 0,
@@ -290,14 +303,42 @@ describe('the kind chips', () => {
     });
   });
 
-  it('a press narrows to the kind and a second press lets go; a kind left out says nothing', () => {
+  it('one kind is chosen at a time: another takes its place, and All lets go', () => {
+    const tickets = fold([{ type: 'kindChosen', kind: 'tickets' }]);
+    expect(tickets.kinds).toEqual(['tickets']);
+    expect(fold([{ type: 'kindChosen', kind: 'tickets' }], tickets).kinds).toEqual(['tickets']);
+    expect(fold([{ type: 'kindChosen', kind: 'pages' }], tickets).kinds).toEqual(['pages']);
+    expect(fold([{ type: 'kindChosen', kind: null }], tickets).kinds).toEqual([]);
+  });
+
+  it('a chosen kind counts its own results; the others, not searched, say nothing', () => {
     const narrowed = fold(
       [{ type: 'answered', query: 'vpn', result: answer({ hits: [hit()] }) }],
-      fold([{ type: 'kindToggled', kind: 'tickets' }])
+      fold([{ type: 'kindChosen', kind: 'tickets' }])
     );
-    expect(kindChips(narrowed).find((chip) => chip.id === 'tickets')?.pressed).toBe(true);
+    expect(kindTabs(narrowed).find((tab) => tab.chosen)?.id).toBe('tickets');
     expect(counts(narrowed)).toMatchObject({ Tickets: 1, Pages: null });
-    expect(fold([{ type: 'kindToggled', kind: 'tickets' }], narrowed).kinds).toEqual([]);
+  });
+
+  it('More says the chosen kind when it is under it, on a phone for the kinds that only fit a wide row', () => {
+    expect(moreTab(kindTabs(initialSearch))).toEqual({
+      label: 'More',
+      chosen: false,
+      phoneLabel: 'More',
+      phoneChosen: false,
+    });
+    expect(moreTab(kindTabs(fold([{ type: 'kindChosen', kind: 'notes' }])))).toEqual({
+      label: 'Notes',
+      chosen: true,
+      phoneLabel: 'Notes',
+      phoneChosen: true,
+    });
+    expect(moreTab(kindTabs(fold([{ type: 'kindChosen', kind: 'events' }])))).toEqual({
+      label: 'More',
+      chosen: false,
+      phoneLabel: 'Events',
+      phoneChosen: true,
+    });
   });
 });
 
@@ -307,8 +348,8 @@ describe('the files a search cannot reach', () => {
       '/chat/artifacts',
       '/files',
     ]);
-    expect(filesLinks(fold([{ type: 'kindToggled', kind: 'files' }]))).toHaveLength(2);
-    expect(filesLinks(fold([{ type: 'kindToggled', kind: 'tickets' }]))).toEqual([]);
+    expect(filesLinks(fold([{ type: 'kindChosen', kind: 'files' }]))).toHaveLength(2);
+    expect(filesLinks(fold([{ type: 'kindChosen', kind: 'tickets' }]))).toEqual([]);
   });
 });
 
@@ -339,9 +380,9 @@ describe('what the person’s tools add', () => {
       'jira',
       'confluence',
     ]);
-    const tickets = fold([{ type: 'kindToggled', kind: 'tickets' }]);
+    const tickets = fold([{ type: 'kindChosen', kind: 'tickets' }]);
     expect(liveRequestOf(tickets, 'vpn')).toEqual(['jira']);
-    expect(liveRequestOf(fold([{ type: 'kindToggled', kind: 'notes' }]), 'vpn')).toEqual([]);
+    expect(liveRequestOf(fold([{ type: 'kindChosen', kind: 'notes' }]), 'vpn')).toEqual([]);
     expect(liveRequestOf(initialSearch, '  ')).toEqual([]);
     expect(liveRequestOf(initialSearch, 'reporter:Evan && space:Eng')).toEqual([]);
     expect(liveRequestOf(initialSearch, 'printers ticket:ENG-787')).toHaveLength(5);
@@ -409,7 +450,7 @@ describe('what the person’s tools add', () => {
     expect(section.rows[0].source).toBe('OneDrive');
   });
 
-  it('mail and events are Outlook’s, found live and counted on their own chips', () => {
+  it('mail and events are Outlook’s, found live and counted on their own tabs', () => {
     const state = searched([
       {
         id: 'mail',
@@ -421,14 +462,14 @@ describe('what the person’s tools add', () => {
     const [mail, events] = liveSections(state);
     expect(mail.rows[0]).toMatchObject({ source: 'Mail', where: 'Evan Jeing' });
     expect(events.problem).toBe('Outlook calendar did not answer in time.');
-    const chips = Object.fromEntries(kindChips(state).map((chip) => [chip.label, chip.count]));
+    const chips = Object.fromEntries(kindTabs(state).map((tab) => [tab.label, tab.count]));
     expect(chips).toMatchObject({ Mail: 1, Events: 0 });
   });
 
   it('with only mail or events pressed the index is not asked, and browsing says to search', () => {
-    const mailOnly = fold([{ type: 'kindToggled', kind: 'mail' }]);
+    const mailOnly = fold([{ type: 'kindChosen', kind: 'mail' }]);
     expect(indexAsked(mailOnly)).toBe(false);
-    expect(indexAsked(fold([{ type: 'kindToggled', kind: 'tickets' }], mailOnly))).toBe(true);
+    expect(indexAsked(fold([{ type: 'kindChosen', kind: 'tickets' }], mailOnly))).toBe(true);
     const browsing = fold([{ type: 'answered', query: '', result: unindexedAnswer('') }], mailOnly);
     expect(emptyText(browsing)).toBe('Search to find mail and events.');
     expect(unindexedAnswer('vpn')).toEqual({ hits: [], elided: 0, error: null, browsing: false });
@@ -558,7 +599,7 @@ describe('the document opened', () => {
     const opened = openDocument(fold([{ type: 'opened', key: first.key }], state));
     expect(opened?.source).toBe('OneDrive');
     expect(opened?.foot).toBe('Checked against OneDrive for your access just now.');
-    expect(kindChips(state).find((chip) => chip.id === 'files')?.count).toBe(2);
+    expect(kindTabs(state).find((tab) => tab.id === 'files')?.count).toBe(2);
   });
 
   it('a file of the person’s own is a File, opened in the app and not checked against any tool', () => {

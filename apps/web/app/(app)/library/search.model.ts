@@ -81,7 +81,7 @@ export const DATE_PRESETS: { id: string; label: string; days: number | null }[] 
 
 export interface SearchState {
   query: string;
-  /** Kind ids (kinds.ts), in the order chosen; none is every kind. */
+  /** The kind chosen (kinds.ts), as a list of one; none is every kind. */
   kinds: string[];
   date: string;
   k: number;
@@ -105,7 +105,8 @@ export interface SearchState {
 
 export type SearchAction =
   | { type: 'queryChanged'; query: string }
-  | { type: 'kindToggled'; kind: string }
+  /** A tab pressed: one kind, or null for All. */
+  | { type: 'kindChosen'; kind: string | null }
   | { type: 'dateChanged'; date: string }
   | { type: 'kChanged'; k: number }
   | { type: 'weakAsked' }
@@ -137,13 +138,8 @@ export function searchReducer(state: SearchState, action: SearchAction): SearchS
     case 'queryChanged':
       // Other words are another search: the weaker matches were asked for of this one.
       return { ...state, query: action.query, weak: false };
-    case 'kindToggled':
-      return {
-        ...state,
-        kinds: state.kinds.includes(action.kind)
-          ? state.kinds.filter((kind) => kind !== action.kind)
-          : [...state.kinds, action.kind],
-      };
+    case 'kindChosen':
+      return { ...state, kinds: action.kind === null ? [] : [action.kind] };
     case 'dateChanged':
       return { ...state, date: action.date };
     case 'kChanged':
@@ -528,40 +524,67 @@ export function weakHidden(state: SearchState): string | null {
   return `${plural(weak, 'weaker match', 'weaker matches')} hidden.`;
 }
 
-/** A kind chip: whether it is on, and how many of the results are its own. */
-export interface KindChip {
-  id: string;
+/** A kind's tab: whether it is the one chosen, and how many of the results are its own. */
+export interface KindTab {
+  /** Null is All. */
+  id: string | null;
   label: string;
-  pressed: boolean;
-  /** Shown beside the label once there is an answer to count. */
+  chosen: boolean;
+  /** Said beside the label when there is something to count. */
   count: number | null;
+  /** In the row at every width, only where there is room, or under More. */
+  place: 'row' | 'wide' | 'more';
 }
 
 /**
- * The kind chips. With none pressed every kind is searched, and each chip
- * counts its own results, the index's and what the tools added; while
- * some narrow the search, the ones left out have nothing to count and say
- * nothing.
+ * The kind tabs: All, then each kind, one chosen at a time. Under All each
+ * kind counts its own results, the index's and what the tools added; a
+ * chosen kind counts its own, and the others, not searched, say nothing.
  */
-export function kindChips(state: SearchState): KindChip[] {
+export function kindTabs(state: SearchState): KindTab[] {
   const groups = groupByDocument(state.result?.hits ?? []);
   const counted = state.result !== null && !state.result.error;
   const live = liveSections(state);
-  return LIBRARY_KINDS.map((kind) => {
-    const pressed = state.kinds.includes(kind.id);
-    const counts = counted && (state.kinds.length === 0 || pressed);
+  const all = state.kinds.length === 0;
+  const kinds = LIBRARY_KINDS.map((kind): KindTab => {
+    const chosen = state.kinds.includes(kind.id);
     return {
       id: kind.id,
       label: kind.label,
-      pressed,
-      count: counts
-        ? groups.filter((group) => kindOfSource(sourceOf(group.best).option) === kind.id).length +
-          live
-            .filter((section) => kindOfLive(section.id) === kind.id)
-            .reduce((sum, section) => sum + section.rows.length, 0)
-        : null,
+      chosen,
+      count:
+        counted && (all || chosen)
+          ? groups.filter((group) => kindOfSource(sourceOf(group.best).option) === kind.id).length +
+            live
+              .filter((section) => kindOfLive(section.id) === kind.id)
+              .reduce((sum, section) => sum + section.rows.length, 0)
+          : null,
+      place: kind.place,
     };
   });
+  return [{ id: null, label: 'All', chosen: all, count: null, place: 'row' }, ...kinds];
+}
+
+/**
+ * What the More button says: the chosen kind when that kind is under it,
+ * so what narrows the list is never out of sight. `phone` is the label
+ * where the row is short and the `wide` kinds are under More too.
+ */
+export function moreTab(tabs: readonly KindTab[]): {
+  label: string;
+  chosen: boolean;
+  phoneLabel: string;
+  phoneChosen: boolean;
+} {
+  const chosen = tabs.find((tab) => tab.chosen);
+  const under = chosen?.place === 'more';
+  const phoneUnder = under || chosen?.place === 'wide';
+  return {
+    label: under && chosen ? chosen.label : 'More',
+    chosen: under,
+    phoneLabel: phoneUnder && chosen ? chosen.label : 'More',
+    phoneChosen: phoneUnder,
+  };
 }
 
 /**

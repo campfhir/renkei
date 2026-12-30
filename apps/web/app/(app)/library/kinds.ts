@@ -17,6 +17,11 @@ export interface LibraryKind {
   sources: readonly string[];
   /** The tools asked live when this kind is in the search. */
   live: readonly LiveSourceId[];
+  /**
+   * Where its tab sits: in the row at every width, in the row only where
+   * there is room (under More on a phone), or always under More.
+   */
+  place: 'row' | 'wide' | 'more';
 }
 
 export const LIBRARY_KINDS: readonly LibraryKind[] = [
@@ -30,14 +35,27 @@ export const LIBRARY_KINDS: readonly LibraryKind[] = [
     label: 'Files',
     sources: ['sharepoint', 'onedrive', 'files'],
     live: ['microsoft'],
+    place: 'row',
   },
   // Mail and calendar are never indexed: Outlook is asked live, or not at all.
-  { id: 'mail', label: 'Mail', sources: [], live: ['mail'] },
-  { id: 'events', label: 'Events', sources: [], live: ['events'] },
-  { id: 'tickets', label: 'Tickets', sources: ['jira'], live: ['jira'] },
-  { id: 'pages', label: 'Pages', sources: ['confluence'], live: ['confluence'] },
-  { id: 'conversations', label: 'Conversations', sources: ['zoom', 'webex'], live: [] },
-  { id: 'notes', label: 'Notes', sources: ['notes'], live: [] },
+  { id: 'mail', label: 'Mail', sources: [], live: ['mail'], place: 'row' },
+  { id: 'events', label: 'Events', sources: [], live: ['events'], place: 'wide' },
+  { id: 'tickets', label: 'Tickets', sources: ['jira'], live: ['jira'], place: 'row' },
+  {
+    id: 'pages',
+    label: 'Pages',
+    sources: ['confluence'],
+    live: ['confluence'],
+    place: 'wide',
+  },
+  {
+    id: 'conversations',
+    label: 'Conversations',
+    sources: ['zoom', 'webex'],
+    live: [],
+    place: 'more',
+  },
+  { id: 'notes', label: 'Notes', sources: ['notes'], live: [], place: 'more' },
 ];
 
 /** The kinds chosen, or every kind when none is. */
