@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-31',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'The sandbox browser opens pages behind a proxy that re-signs https',
+        detail:
+          "Where a sandbox's traffic leaves through a proxy that re-signs https, as on Azure, every page the assistant's browser opened failed with a certificate error. The browser now trusts the certificate authorities its machine was given, as the sandbox's other tools already did.",
+      },
+    ],
+  },
+  {
     date: '2026-12-30',
     entries: [
       {
