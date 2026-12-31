@@ -59,12 +59,16 @@ test('chat suggestions: a press puts the suggested prompt in the box, unsent', a
     await expect(row).toHaveCount(0);
     await expect(page.getByRole('main').getByText(prompts[1])).toHaveCount(1);
 
-    // Emptying the box brings them back; on a phone they do not wait for the box.
-    await box.fill('');
-    await expect(row.getByRole('button')).toHaveText(prompts);
+    await reviewShot(page, { path: 'test-results/chat-suggestions-picked.png' });
+
+    // On a phone too they stay away while the box holds something, and are
+    // back once it is emptied, without waiting for the person to be in the box.
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(row).toHaveCount(0);
+    await reviewShot(page, { path: 'test-results/chat-suggestions-picked-phone.png' });
+    await box.fill('');
     await page.getByRole('heading', { level: 1 }).first().click();
-    await expect(row).toBeVisible();
+    await expect(row.getByRole('button')).toHaveText(prompts);
     await reviewShot(page, { path: 'test-results/chat-suggestions-phone.png' });
   } finally {
     await removeModel(page.request, modelId);
