@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: 'Suggested prompts float over the chat',
+        detail:
+          'In a chat the suggested prompts now sit over the foot of the thread, above the message box, and no longer take a row of it.',
+      },
+      {
+        kind: 'changed',
         title: 'Connectors, Prompt libraries and Memory are in Preferences',
         detail:
           'The three are sections of Preferences now, so the account menu is shorter. Code spaces shows in Preferences only once Bitbucket or GitHub is connected; without one, code themes are picked under Appearance. Old links still work.',
