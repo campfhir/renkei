@@ -27,6 +27,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Page, TestInfo } from '@playwright/test';
 import {
+  POWERBI_RESOURCE,
   addConnectors,
   connectThrough,
   fakeConsentRequest,
@@ -43,23 +44,6 @@ const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const DIRECTORY_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const ANSWER = 'Revenue is filtered to the North region: 1,250,000.';
-
-const RESOURCE = 'https://analysis.windows.net/powerbi/api/';
-/** The ceiling this spec registers: everything, a model's data included. */
-const SCOPES = [
-  ...[
-    'Workspace.Read.All',
-    'Report.Read.All',
-    'Report.ReadWrite.All',
-    'Dashboard.Read.All',
-    'App.Read.All',
-    'Dataset.Read.All',
-  ].map((name) => `${RESOURCE}${name}`),
-  'openid',
-  'profile',
-  'email',
-  'offline_access',
-].join(' ');
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
@@ -117,7 +101,9 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
     form.getByRole('button', { name: 'Save', exact: true }).click(),
   ]);
   expect(save.status()).toBe(200);
-  expect(save.request().postDataJSON().scopes.split(' ')).toContain(`${RESOURCE}Dataset.Read.All`);
+  expect(save.request().postDataJSON().scopes.split(' ')).toContain(
+    `${POWERBI_RESOURCE}Dataset.Read.All`
+  );
   expect(tools.status()).toBe(200);
   expect(tools.request().postDataJSON()).toEqual({ disabledTools: [] });
   await expect(form.getByText('Saved', { exact: true })).toBeVisible();
@@ -129,7 +115,6 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
       clientId: 'e2e-powerbi-client',
       clientSecret: 'e2e-powerbi-secret',
       directoryTenantId: DIRECTORY_ID,
-      scopes: SCOPES,
     },
     ['directoryTenantId']
   );
@@ -143,7 +128,7 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
     `https://login.microsoftonline.com/${DIRECTORY_ID}/oauth2/v2.0/authorize`
   );
   const scopes = consent.searchParams.get('scope')?.split(' ') ?? [];
-  expect(scopes).toContain(`${RESOURCE}Report.Read.All`);
+  expect(scopes).toContain(`${POWERBI_RESOURCE}Report.Read.All`);
   expect(scopes).not.toContain('User.Read');
 
   // --- Connected from its card. ---

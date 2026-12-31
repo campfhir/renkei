@@ -44,6 +44,7 @@ import {
   type CodeHost,
 } from './support/code-host';
 import {
+  E2E_DIRECTORY_ID,
   addConnectors,
   connectJira,
   connectThrough,
@@ -148,13 +149,32 @@ async function microsoft(page: Page): Promise<void> {
     {
       clientId: 'e2e-microsoft-client',
       clientSecret: 'e2e-microsoft-secret',
-      directoryTenantId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      directoryTenantId: E2E_DIRECTORY_ID,
     },
     ['directoryTenantId']
   );
   await addConnectors(page.request, ['microsoft']);
   await connectThrough(page, '/api/microsoft/authorize');
 }
+/**
+ * Fabric and Power BI each sign in through an app of their own in the
+ * organization's directory: registered as their specs register them, added
+ * to the person's page and connected, so the card is there to light up.
+ */
+const microsoftProduct = (connector: 'fabric' | 'powerbi') => async (page: Page) => {
+  await registerConnector(
+    page.request,
+    connector,
+    {
+      clientId: `e2e-${connector}-client`,
+      clientSecret: `e2e-${connector}-secret`,
+      directoryTenantId: E2E_DIRECTORY_ID,
+    },
+    ['directoryTenantId']
+  );
+  await addConnectors(page.request, [connector]);
+  await connectThrough(page, `/api/${connector}/authorize`);
+};
 /** A project the person runs, with a dated milestone so its timeline draws. */
 async function stageProject(page: Page): Promise<string> {
   return created(
@@ -285,6 +305,8 @@ const WALKS: Record<string, Walk> = {
   'connect-bitbucket': { path: onConnectors(codeHost('bitbucket')), spotlight: true },
   'connect-github': { path: onConnectors(codeHost('github')), spotlight: true },
   'connect-microsoft': { path: onConnectors(microsoft), spotlight: true },
+  'connect-fabric': { path: onConnectors(microsoftProduct('fabric')), spotlight: true },
+  'connect-powerbi': { path: onConnectors(microsoftProduct('powerbi')), spotlight: true },
   // The rest are walked on a page without their card, every step centred.
   'connect-salesforce-admin': { path: `/preferences/connectors`, spotlight: false },
   'connect-jira-admin': { path: `/preferences/connectors`, spotlight: false },
