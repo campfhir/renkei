@@ -716,7 +716,7 @@ export default function Composer({
 
   return (
     <div
-      className={`@container shrink-0 ${
+      className={`@container relative shrink-0 ${
         frame !== 'bar'
           ? ''
           : 'border-t border-gray-200 bg-gray-50 px-4 py-3 dark:border-gray-800 dark:bg-gray-900/60'
@@ -728,8 +728,14 @@ export default function Composer({
       }}
     >
       {suggested ? (
+        // In a chat the row floats over the foot of the thread, off the band the
+        // box sits on, and only its chips take a press: the thread scrolls under it.
         <div
-          className={`mb-2 flex-wrap gap-2 ${suggested.when === 'always' ? 'flex' : 'hidden sm:flex'}`}
+          className={`flex-wrap gap-2 ${suggested.when === 'always' ? 'flex' : 'hidden sm:flex'} ${
+            frame === 'bar'
+              ? 'pointer-events-none absolute inset-x-0 bottom-full z-10 px-4 pb-2'
+              : 'mb-2'
+          }`}
           aria-label="Suggestions"
         >
           {suggested.prompts.map((prompt) => (
@@ -739,7 +745,10 @@ export default function Composer({
               // The press keeps the box's focus, so a phone's keyboard stays up.
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => pickSuggestion(prompt)}
-              className={`${chipClass()} max-w-full`}
+              className={`${chipClass()} max-w-full ${
+                // Over the thread a chip is solid, so the words under it do not show through.
+                frame === 'bar' ? 'pointer-events-auto bg-white shadow-sm dark:bg-gray-900' : ''
+              }`}
             >
               <span className="block truncate">{prompt}</span>
             </button>
