@@ -21,8 +21,7 @@ import LibrarySources from './library-sources';
  * What the index is built from is the Sources sheet, a press away: the
  * list and its figures are read here and arrive with the page
  * (`?sources` opens it, which is where the old Sources address leads).
- * Managing files and browsing network shares keep their own pages,
- * linked from under a search of files (search.tsx).
+ * Managing files and browsing network shares keep their own pages.
  */
 export default async function LibraryPage({
   searchParams,

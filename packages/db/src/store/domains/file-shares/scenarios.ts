@@ -90,6 +90,16 @@ export const fileShareScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'fileShares.connectedSubjects',
+    name: 'by subject, capped, none for a share nobody connected',
+    fixture,
+    run: async (store) => [
+      await store.fileShares.connectedSubjects(id(1), 10),
+      await store.fileShares.connectedSubjects(id(1), 1),
+      await store.fileShares.connectedSubjects(id(4), 10),
+    ],
+  },
+  {
     method: 'fileShares.upsertConnection',
     name: 'inserts, replaces',
     fixture,

@@ -45,7 +45,7 @@ export {
   type ChunkTextOptions,
 } from './chunking';
 
-export { FILE_KNOWLEDGE_PROVIDER } from './file';
+export { FILE_KNOWLEDGE_PROVIDER, SHARE_KNOWLEDGE_PROVIDER, shareFileRef } from './file';
 
 export {
   ingestChunk,

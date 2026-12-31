@@ -5,6 +5,7 @@
 
 jest.mock('@renkei/knowledge', () => ({
   FILE_KNOWLEDGE_PROVIDER: 'artifact',
+  SHARE_KNOWLEDGE_PROVIDER: 'fileshare',
   deleteChunksByMetadata: jest.fn(),
 }));
 jest.mock('@renkei/queue', () => ({ embeddingJobsQueue: jest.fn() }));
@@ -75,5 +76,37 @@ describe('memberScopesFor', () => {
       refIds: [],
     });
     expect(await memberScopesFor('')).toContainEqual({ provider: 'artifact', values: [] });
+  });
+
+  it('proposes a network share’s files to those connected to it, and to nobody else', async () => {
+    const store = getDataStore();
+    const share = {
+      name: 'Team',
+      protocol: 'smb',
+      host: 'files.example.com',
+      port: null,
+      shareName: 'team',
+      rootPath: '/',
+      caseInsensitive: true,
+      enabled: true,
+      hostKeyFingerprint: null,
+    };
+    const connected = await store.fileShares.create(share);
+    await store.fileShares.create({ ...share, name: 'Finance' });
+    await store.fileShares.upsertConnection(connected, 'subject-1', {
+      username: 'ann',
+      toolAccess: 'read',
+      allowDelete: false,
+      encryptedCredentials: 'sealed',
+    });
+    expect(await memberScopesFor('subject-1')).toContainEqual({
+      provider: 'fileshare',
+      values: [connected],
+    });
+    expect(await memberScopesFor('someone-else')).toContainEqual({
+      provider: 'fileshare',
+      values: [],
+    });
+    expect(await memberScopesFor('')).toContainEqual({ provider: 'fileshare', values: [] });
   });
 });

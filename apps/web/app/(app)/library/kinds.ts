@@ -25,15 +25,12 @@ export interface LibraryKind {
 }
 
 export const LIBRARY_KINDS: readonly LibraryKind[] = [
-  // A file is a file wherever it is kept: a library, a OneDrive, an
-  // upload or something a chat made. The row says which. Network shares
-  // are files too, but nothing can search them (they are not indexed and
-  // a file server has no search to ask): the page links to them instead
-  // (`filesLinks`, search.model.ts).
+  // A file is a file wherever it is kept: a library, a OneDrive, a
+  // network share, an upload or something a chat made. The row says which.
   {
     id: 'files',
     label: 'Files',
-    sources: ['sharepoint', 'onedrive', 'files'],
+    sources: ['sharepoint', 'onedrive', 'files', 'shares'],
     live: ['microsoft'],
     place: 'row',
   },
@@ -50,7 +47,7 @@ export const LIBRARY_KINDS: readonly LibraryKind[] = [
   },
   {
     id: 'conversations',
-    label: 'Conversations',
+    label: 'Meetings',
     sources: ['zoom', 'webex'],
     live: [],
     place: 'more',

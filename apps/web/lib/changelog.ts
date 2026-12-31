@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-31',
     entries: [
       {
+        kind: 'added',
+        title: 'Network share files in the Library',
+        detail:
+          'Files on the network shares you have connected are found in the Library, under Files, by their name and the folder they are in. Nothing is read from a share but its listings, and you are shown a file only when your own account on the share can see it. A new or renamed file appears within about six hours.',
+      },
+      {
+        kind: 'changed',
+        title: 'Library: the date range sits beside the tabs',
+        detail:
+          'On the Library page the date range, and on a wide screen how many results to show, are on the same line as the tabs. The Conversations tab is called Meetings. The links to Artifacts and network shares under the results are gone.',
+      },
+      {
         kind: 'fixed',
         title: 'The sandbox browser opens pages behind a proxy that re-signs https',
         detail:

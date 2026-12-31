@@ -109,6 +109,18 @@ test('a search lists documents, opens one in a dialog, and narrows by kind', asy
       path: `test-results/screens/${testInfo.project.name}/library-search-03-phone.png`,
       fullPage: true,
     });
+    // The longest kind's name on More, beside the date range, still fits the one line.
+    await main.getByRole('button', { name: 'More' }).click();
+    await main.getByRole('menuitem', { name: /^Meetings/ }).click();
+    await expect(main.getByRole('button', { name: 'Meetings' })).toBeVisible();
+    await expect(main.getByRole('combobox', { name: 'Date' })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390
+    );
+    await reviewShot(page, {
+      path: `test-results/screens/${testInfo.project.name}/library-search-04-phone-more.png`,
+      fullPage: true,
+    });
   } finally {
     await removeModel(page.request, modelId);
   }

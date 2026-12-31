@@ -45,6 +45,16 @@ export function postgresFileShares(db: () => Kysely<DB>): FileShareStore {
         .executeTakeFirst();
       return row ? connectionFromRow(row) : null;
     },
+    async connectedSubjects(shareId, limit) {
+      const rows = await db()
+        .selectFrom('file_share_connections')
+        .select('subject')
+        .where('share_id', '=', shareId)
+        .orderBy('subject')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => row.subject);
+    },
     async upsertConnection(shareId, subject, connection) {
       await db()
         .insertInto('file_share_connections')

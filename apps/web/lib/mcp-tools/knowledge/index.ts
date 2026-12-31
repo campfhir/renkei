@@ -57,6 +57,7 @@ import {
   titleOf,
   NOTE_KNOWLEDGE_PROVIDER,
   FILE_KNOWLEDGE_PROVIDER,
+  SHARE_KNOWLEDGE_PROVIDER,
   createNoteAccessVerifier,
 } from '@renkei/knowledge';
 import type { MCPToolContext } from '../common';
@@ -134,6 +135,11 @@ export async function buildKnowledgeVerifiers(): Promise<ReadonlyMap<string, Acc
   // is theirs or shared with them. Imported lazily, as WebEx's resolver is.
   const { createFileAccessVerifier } = await import('@/lib/chat/artifact-knowledge');
   verifiers.set(FILE_KNOWLEDGE_PROVIDER, createFileAccessVerifier(subjectOf));
+
+  // A network share's files, by name and folder: asked of the share, on
+  // the person's own account there.
+  const { createShareAccessVerifier } = await import('@/lib/file-shares/share-knowledge');
+  verifiers.set(SHARE_KNOWLEDGE_PROVIDER, createShareAccessVerifier(subjectOf));
 
   return verifiers;
 }
@@ -246,6 +252,8 @@ const SOURCE_FILTERS: Record<string, { provider: string; kind?: string }> = {
   notes: { provider: 'note' },
   // What a person uploaded or a chat made, found by name and digest.
   files: { provider: FILE_KNOWLEDGE_PROVIDER },
+  // Files on the network shares a person connected, found by name and folder.
+  shares: { provider: SHARE_KNOWLEDGE_PROVIDER },
 };
 
 export const KNOWLEDGE_SOURCE_NAMES = Object.keys(SOURCE_FILTERS);
@@ -400,6 +408,7 @@ export async function registerKnowledgeTools(
               'onedrive',
               'notes',
               'files',
+              'shares',
             ])
           )
           .optional()

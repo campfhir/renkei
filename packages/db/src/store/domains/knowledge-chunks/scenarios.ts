@@ -326,6 +326,17 @@ export const knowledgeChunkScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'knowledgeChunks.scopeStamps',
+    name: 'one scope of one provider, by ref id, a missing stamp null',
+    fixture,
+    run: async (store) => [
+      await store.knowledgeChunks.scopeStamps('jira', 'ENG', 'version'),
+      await store.knowledgeChunks.scopeStamps('jira', 'ENG', 'missing'),
+      await store.knowledgeChunks.scopeStamps('jira', 'nowhere', 'version'),
+      await store.knowledgeChunks.scopeStamps('confluence', 'ENG', 'version'),
+    ],
+  },
+  {
     method: 'knowledgeChunks.objectMetadata',
     name: 'bare refs and their chunks, by ref id',
     fixture,

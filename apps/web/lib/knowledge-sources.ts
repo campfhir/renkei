@@ -10,7 +10,11 @@
  */
 
 import { getDataStore, type MemberScope } from '@renkei/db';
-import { FILE_KNOWLEDGE_PROVIDER, deleteChunksByMetadata } from '@renkei/knowledge';
+import {
+  FILE_KNOWLEDGE_PROVIDER,
+  SHARE_KNOWLEDGE_PROVIDER,
+  deleteChunksByMetadata,
+} from '@renkei/knowledge';
 import { embeddingJobsQueue } from '@renkei/queue';
 import { QUEUED_SCOPE_PATH } from '@/lib/knowledge-queued-scope';
 import {
@@ -88,14 +92,23 @@ export function memberScopesOf(
  * ends the reading). All three providers are always named, so someone
  * with no source of a provider is proposed nothing from it. Files are
  * proposed by owner, a person's own, and one by one where somebody shared
- * a file with them.
+ * a file with them; a network share's files, by the shares the person has
+ * connected (whether they see a given file is asked of the share when it
+ * is shown).
  */
 export async function memberScopesFor(subject: string): Promise<MemberScope[]> {
-  if (!subject) return [...memberScopesOf([]), { provider: FILE_KNOWLEDGE_PROVIDER, values: [] }];
+  if (!subject) {
+    return [
+      ...memberScopesOf([]),
+      { provider: FILE_KNOWLEDGE_PROVIDER, values: [] },
+      { provider: SHARE_KNOWLEDGE_PROVIDER, values: [] },
+    ];
+  }
   const store = getDataStore();
-  const [watches, shared] = await Promise.all([
+  const [watches, shared, shares] = await Promise.all([
     store.contentWatches.listForSubject(subject),
     store.resourceGrants.listForGrantee(subject, 'artifact'),
+    store.fileShares.listWithConnection(subject),
   ]);
   return [
     ...memberScopesOf(watches),
@@ -104,6 +117,10 @@ export async function memberScopesFor(subject: string): Promise<MemberScope[]> {
       values: [subject],
       // The newest shares when there are more than a query should carry.
       refIds: shared.slice(-MAX_SHARED_FILES).map((grant) => grant.resourceId),
+    },
+    {
+      provider: SHARE_KNOWLEDGE_PROVIDER,
+      values: shares.filter((row) => row.connection !== null).map((row) => row.share.id),
     },
   ];
 }
