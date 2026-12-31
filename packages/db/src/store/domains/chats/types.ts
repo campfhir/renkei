@@ -4,9 +4,17 @@
  * read a chat is apps/web/lib/chat/access.ts's decision, not the store's.
  */
 
+/**
+ * What a chat is for. 'about' is the conversation in which the model asks
+ * a person about themselves (migration 275): theirs and kept, but not one
+ * of the chats they browse.
+ */
+export type ChatKind = 'chat' | 'about';
+
 export interface ChatRecord {
   id: string;
   ownerSubject: string;
+  kind: ChatKind;
   spaceId: string | null;
   /** The project the chat is about (asking its assistant); null for none. */
   projectId: string | null;
@@ -44,6 +52,8 @@ export interface NewChat {
   autoMode: boolean;
   /** Default false. */
   temporary?: boolean;
+  /** Default 'chat'. */
+  kind?: ChatKind;
 }
 
 /** Fields an owner may change; absent ones stay. `archived` sets or clears archived_at (now). */
@@ -62,18 +72,27 @@ export interface ChatStore {
   get(chatId: string): Promise<ChatRecord | null>;
   /**
    * An owner's chats, most recently touched first (ties by id). Archived
-   * ones only with `includeArchived`; `since` (inclusive) and `before`
+   * ones only with `includeArchived`, and those that are not of kind
+   * 'chat' only with `everyKind`; `since` (inclusive) and `before`
    * (exclusive) bound `updatedAt`.
    */
   listOwned(
     ownerSubject: string,
-    options: { includeArchived?: boolean; since?: Date; before?: Date; limit: number }
+    options: {
+      includeArchived?: boolean;
+      everyKind?: boolean;
+      since?: Date;
+      before?: Date;
+      limit: number;
+    }
   ): Promise<ChatRecord[]>;
+  /** The owner's 'about' chat, the latest made when there are several; null when they have none. */
+  findAbout(ownerSubject: string): Promise<ChatRecord | null>;
   /** The owner's unarchived chats in one space, most recently touched first (ties by id). */
   listOwnedInSpace(ownerSubject: string, spaceId: string, limit: number): Promise<ChatRecord[]>;
   /** The unarchived chats about one project, most recently touched first (ties by id). */
   listInProject(projectId: string, limit: number): Promise<ChatRecord[]>;
-  /** Whether the owner has a chat with a message, touched before `before`. */
+  /** Whether the owner has a chat of kind 'chat' with a message, touched before `before`. */
   hasOwnedBefore(ownerSubject: string, before: Date): Promise<boolean>;
   /**
    * The unarchived chats in these spaces — or, with `archived`, only the
@@ -122,7 +141,7 @@ export interface ChatStore {
    */
   deleteAbandoned(createdBefore: Date): Promise<string[]>;
   /**
-   * Archive the owner's unarchived chats last updated before
+   * Archive the owner's unarchived chats of kind 'chat' last updated before
    * `updatedBefore` that have no running turn; returns their ids, sorted.
    */
   archiveIdle(ownerSubject: string, updatedBefore: Date): Promise<string[]>;

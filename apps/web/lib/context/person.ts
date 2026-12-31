@@ -9,7 +9,7 @@
 
 import { getDataStore } from '@renkei/db';
 import {
-  SURVEY_AFTER_PROMPTS,
+  SURVEY_AT_PROMPTS,
   needsCondensing,
   writeCondensedPersonContext,
   writePersonContext,
@@ -58,14 +58,24 @@ export async function saveMyContext(
 }
 
 /**
- * Count one prompt of the person's; true on the one after which they are
- * asked, once, to say something about themselves. Never throws: a count
+ * Count one prompt of the person's; true while they stand asked to say
+ * something about themselves (SURVEY_AT_PROMPTS). Never throws: a count
  * that could not be written asks nobody.
  */
 export async function claimAboutSurvey(subject: string): Promise<boolean> {
   try {
-    return await getDataStore().personContext.claimSurvey(subject, SURVEY_AFTER_PROMPTS);
+    return await getDataStore().personContext.claimSurvey(subject, SURVEY_AT_PROMPTS);
   } catch {
     return false;
   }
+}
+
+/** Whether the person has been offered the questions about themselves and has neither answered nor turned them down. */
+export async function aboutSurveyOffered(subject: string): Promise<boolean> {
+  return (await getDataStore().personContext.get(subject))?.surveyState === 'offered';
+}
+
+/** The person said not now: the questions are offered again at the next count in SURVEY_AT_PROMPTS, if one is left. */
+export async function dismissAboutSurvey(subject: string): Promise<void> {
+  await getDataStore().personContext.dismissSurvey(subject);
 }

@@ -11,6 +11,9 @@
  *   preferences.json     every saved preference, as stored
  *   memory.json          the memory summary and entries
  *   memory.md            the same, to read
+ *   about.md             what the person told Renkei about themselves
+ *   teams.json           their teams, each team's context, and what their chats carry of it
+ *   teams.md             the same, to read
  *   spaces.json        owned spaces, instructions and space memory
  *   profile.md           the portable profile (profile-markdown.ts)
  *   chats/index.json     one line per chat, pointing at its files
@@ -26,6 +29,7 @@ import {
   type ExportData,
   type ExportMemory,
   type ExportMessage,
+  type ExportTeams,
 } from './types';
 
 export interface ExportFile {
@@ -78,6 +82,7 @@ export function chatTranscriptMarkdown(chat: ExportChat): string {
   if (chat.spaceName) facts.push(`in ${chat.spaceName}`);
   if (chat.archived) facts.push('archived');
   if (chat.temporary) facts.push('temporary');
+  if (chat.kind === 'about') facts.push('the questions about you');
   head.push(facts.join(' · '));
   if (chat.keyUnavailable) {
     head.push(
@@ -103,6 +108,31 @@ export function memoryMarkdown(memory: ExportMemory): string {
   return `${lines.join('\n\n')}\n`;
 }
 
+export function teamsMarkdown(teams: ExportTeams): string {
+  const lines = ['# Teams'];
+  if (teams.teams.length === 0) lines.push('_None._');
+  for (const team of teams.teams) {
+    lines.push(`## ${team.name}`);
+    lines.push(
+      `Members: ${team.members
+        .map((member) => {
+          const notes = [
+            ...(member.you ? ['you'] : []),
+            ...(member.role === 'leader' ? ['leader'] : []),
+          ];
+          return notes.length > 0 ? `${member.name} (${notes.join(', ')})` : member.name;
+        })
+        .join(', ')}`
+    );
+    if (team.contextUnavailable)
+      lines.push('> The team’s context could not be opened; it is not included.');
+    else if (team.context.trim()) lines.push(team.context.trim());
+  }
+  if (teams.summary) lines.push('## What your chats carry of your teams', teams.summary.trim());
+  if (teams.notes) lines.push('## Your notes on your teams', teams.notes.trim());
+  return `${lines.join('\n\n')}\n`;
+}
+
 function readme(data: ExportData): string {
   return `# Your Renkei data
 
@@ -111,10 +141,13 @@ Exported ${data.exportedAt} for ${data.person.displayName ?? data.person.email ?
 - \`profile.md\` — a summary of you to give another assistant (ChatGPT, Claude, Gemini): paste it
   into a chat or upload it as a file.
 - \`memory.json\`, \`memory.md\` — what your assistant remembers about you.
+- \`about.md\` — what you told Renkei about yourself, as you keep it under Preferences › Profile.
+- \`teams.json\`, \`teams.md\` — the teams you are on, what each team says about itself, and what
+  your chats carry of them.
 - \`preferences.json\` — every preference you have saved.
 - \`spaces.json\` — the spaces you own, their instructions and their memory.
-- \`chats/\` — every chat you own: \`<name>.json\` with every message as stored, \`<name>.md\` to read.
-  \`chats/index.json\` lists them.
+- \`chats/\` — every chat you own, and the conversation in which you were asked about yourself:
+  \`<name>.json\` with every message as stored, \`<name>.md\` to read. \`chats/index.json\` lists them.
 - \`account.json\`, \`manifest.json\` — who this export is for, and what is in it.
 
 Files you attached to chats are listed with their messages but not included.
@@ -138,6 +171,7 @@ export function exportFiles(data: ExportData): ExportFile[] {
           messages: messageCount,
           memoryEntries: data.memory.entries.length,
           spaces: data.spaces.length,
+          teams: data.teams.teams.length,
           preferences: data.preferences.length,
         },
       }),
@@ -149,6 +183,9 @@ export function exportFiles(data: ExportData): ExportFile[] {
     },
     { path: 'memory.json', content: json(data.memory) },
     { path: 'memory.md', content: memoryMarkdown(data.memory) },
+    { path: 'about.md', content: data.about.trim() ? `${data.about.trim()}\n` : '' },
+    { path: 'teams.json', content: json(data.teams) },
+    { path: 'teams.md', content: teamsMarkdown(data.teams) },
     { path: 'spaces.json', content: json(data.spaces) },
     { path: 'profile.md', content: renderProfileMarkdown(data) },
     {
@@ -156,6 +193,7 @@ export function exportFiles(data: ExportData): ExportFile[] {
       content: json(
         data.chats.map((chat, index) => ({
           id: chat.id,
+          kind: chat.kind,
           title: chat.title,
           createdAt: chat.createdAt,
           updatedAt: chat.updatedAt,

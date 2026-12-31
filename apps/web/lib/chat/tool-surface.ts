@@ -312,6 +312,20 @@ export interface ChatToolSurface {
   release(): Promise<void>;
 }
 
+/** A surface with nothing on it: a turn that is offered no connector tool at all. */
+export function emptyToolSurface(): ChatToolSurface {
+  return {
+    tools: [],
+    discoverable: [],
+    readOnlyTools: new Set(),
+    previewOnly: new Map(),
+    blockedPreviews: new Set(),
+    widgetResourceUris: new Map(),
+    mcp: null,
+    release: async () => {},
+  };
+}
+
 /**
  * Names and admin context onto the remote MCP servers' discoverable tools.
  * Read once per turn that has any; a failed read leaves the tools

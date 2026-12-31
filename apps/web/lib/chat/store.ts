@@ -8,7 +8,7 @@
  * this module only knows how to fetch and change rows.
  */
 
-import { getDataStore, type ChatRecord } from '@renkei/db';
+import { getDataStore, type ChatKind, type ChatRecord } from '@renkei/db';
 import { parseChatToolAnswers, type ChatToolAnswers } from './chat-permissions';
 import { resolveTenantBlobStore } from '@renkei/blob-store';
 import { isUuid } from '@/lib/uuid';
@@ -19,6 +19,8 @@ import { preferredChatModelId } from './preferred-model';
 export interface ChatRow {
   id: string;
   ownerSubject: string;
+  /** 'about' is the About you interview (about-chat.ts); everything else is 'chat'. */
+  kind: ChatKind;
   spaceId: string | null;
   /** The project the chat asks about (lib/projects/ask.ts); null for none. */
   projectId: string | null;
@@ -126,16 +128,23 @@ export async function createChat(input: {
   autoMode?: boolean;
   /** See ChatView.temporary; never in a space (the caller checks). */
   temporary?: boolean;
+  /** See ChatRow.kind. Defaults to 'chat'. */
+  kind?: ChatKind;
 }): Promise<string> {
   const id = await getDataStore().chats.create({
     ownerSubject: input.ownerSubject,
     spaceId: input.spaceId,
     projectId: input.projectId ?? null,
-    llmModelId: input.llmModelId ?? (await preferredChatModelId(input.ownerSubject, input.spaceId)),
+    llmModelId:
+      input.llmModelId ??
+      (input.kind === 'about'
+        ? null
+        : await preferredChatModelId(input.ownerSubject, input.spaceId)),
     toolConfig: input.toolConfig ? toolConfigJson(input.toolConfig) : null,
     thinkingEnabled: input.thinkingEnabled,
     autoMode: input.autoMode ?? false,
     temporary: input.temporary ?? false,
+    ...(input.kind ? { kind: input.kind } : {}),
   });
   // The chat's own key, wrapped for its owner (chat-keys.ts): every row
   // the chat will hold is sealed under it. In a space, also under the

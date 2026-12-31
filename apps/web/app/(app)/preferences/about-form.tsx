@@ -2,33 +2,31 @@
 
 /**
  * Preferences › Profile, About you: what the person has told Renkei about
- * themselves, as the markdown they keep, edited in place; and a chat that
- * helps them write it. What the form decides is about-form.model.ts.
+ * themselves, as the markdown they keep, edited in place; and the
+ * conversation that helps them write it, in a dialog of its own. What the
+ * form decides is about-form.model.ts.
  */
 
-import { useReducer } from 'react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useReducer } from 'react';
 import { recordOrNull } from '@renkei/guards';
 import { Button, Textarea, cardClass } from '@renkei/ui';
-import { chatClient } from '@/lib/chat/client';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import {
   aboutFormReducer,
   canOpenChat,
   canSave,
-  chatOpener,
   initAboutForm,
   refusalWords,
   requestBody,
   roomLeft,
   saveLabel,
 } from './about-form.model';
+import AboutSheet from '../chat/_components/about-sheet';
 
 const PATH = '/api/preferences/context';
 
 export default function AboutForm({ initial, maxChars }: { initial: string; maxChars: number }) {
   const [state, dispatch] = useReducer(aboutFormReducer, initial, initAboutForm);
-  const router = useRouter();
   const room = roomLeft(state, maxChars);
 
   async function save() {
@@ -57,17 +55,14 @@ export default function AboutForm({ initial, maxChars }: { initial: string; maxC
     }
   }
 
-  // A new chat with the ask waiting in its box, for the person to send.
-  async function openChat() {
-    dispatch({ type: 'chatAsked' });
-    const created = await chatClient.createChat({});
-    const chatId = created.data?.chatId;
-    if (!chatId || (await chatClient.saveDraft(chatId, chatOpener(state))).error) {
-      dispatch({ type: 'chatFailed' });
-      return;
-    }
-    router.push(`/chat/${chatId}`);
-  }
+  // The conversation saved: the box shows the document as it now reads.
+  const rewritten = useCallback(async () => {
+    const response = await fetch(PATH).catch(() => null);
+    const body: unknown = response?.ok ? await response.json().catch(() => null) : null;
+    const markdown = recordOrNull(body)?.markdown;
+    if (typeof markdown === 'string') dispatch({ type: 'rewritten', markdown });
+  }, []);
+  const closeChat = useCallback(() => dispatch({ type: 'chatClosed' }), []);
 
   return (
     <section aria-labelledby="about-heading" className={cardClass()}>
@@ -92,14 +87,19 @@ export default function AboutForm({ initial, maxChars }: { initial: string; maxC
         <Button onClick={() => void save()} disabled={!canSave(state, maxChars)}>
           {saveLabel(state)}
         </Button>
-        <Button variant="secondary" onClick={() => void openChat()} disabled={!canOpenChat(state)}>
-          Update with chat
+        <Button
+          variant="secondary"
+          onClick={() => dispatch({ type: 'chatOpened' })}
+          disabled={!canOpenChat(state)}
+        >
+          Update with questions
         </Button>
         {state.status === 'saved' ? <span className="text-sm text-green-700">Saved.</span> : null}
         {state.problem ? (
           <span className="text-sm text-red-600 dark:text-red-400">{state.problem}</span>
         ) : null}
       </div>
+      {state.asking ? <AboutSheet onClose={closeChat} onSaved={() => void rewritten()} /> : null}
     </section>
   );
 }

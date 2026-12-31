@@ -3,7 +3,7 @@ import type { DB } from '../../../db.types';
 import type { PersonContextStore, SurveyState } from './types';
 
 function surveyStateOf(value: string): SurveyState {
-  return value === 'offered' || value === 'answered' ? value : 'pending';
+  return value === 'offered' || value === 'answered' || value === 'dismissed' ? value : 'pending';
 }
 
 export function postgresPersonContext(db: () => Kysely<DB>): PersonContextStore {
@@ -50,28 +50,44 @@ export function postgresPersonContext(db: () => Kysely<DB>): PersonContextStore 
         .executeTakeFirst();
       return Number(result.numUpdatedRows) > 0;
     },
-    async claimSurvey(subject, after) {
-      // One statement: the count moves and the survey is claimed together,
-      // so two prompts sent at once cannot both be the one that claims it.
+    async claimSurvey(subject, offerAt) {
+      // One statement: the count moves and the offer is made together, so
+      // two prompts sent at once cannot both be the one that makes it.
+      const counts = [...offerAt];
       const row = await db()
         .insertInto('person_contexts')
         .values({
           subject,
           prompts_seen: 1,
-          survey_state: after <= 1 ? 'offered' : 'pending',
+          survey_state: counts.includes(1) ? 'offered' : 'pending',
         })
         .onConflict((oc) =>
           oc
             .column('subject')
             .doUpdateSet({
               prompts_seen: sql<number>`person_contexts.prompts_seen + 1`,
-              survey_state: sql<string>`CASE WHEN person_contexts.prompts_seen + 1 >= ${after} THEN 'offered' ELSE 'pending' END`,
+              survey_state: sql<string>`CASE
+                WHEN person_contexts.survey_state IN ('pending', 'dismissed')
+                 AND person_contexts.prompts_seen + 1 = ANY(${counts}::int[])
+                THEN 'offered' ELSE person_contexts.survey_state END`,
             })
-            .where('person_contexts.survey_state', '=', 'pending')
+            .where('person_contexts.survey_state', '!=', 'answered')
         )
         .returning('survey_state')
         .executeTakeFirst();
       return row?.survey_state === 'offered';
+    },
+    async dismissSurvey(subject) {
+      await db()
+        .insertInto('person_contexts')
+        .values({ subject, survey_state: 'dismissed' })
+        .onConflict((oc) =>
+          oc
+            .column('subject')
+            .doUpdateSet({ survey_state: 'dismissed' })
+            .where('person_contexts.survey_state', '!=', 'answered')
+        )
+        .execute();
     },
   };
 }

@@ -6,6 +6,7 @@ export function chatFromRow(row: Selectable<Chats>): ChatRecord {
   return {
     id: row.id,
     ownerSubject: row.owner_subject,
+    kind: row.kind === 'about' ? 'about' : 'chat',
     spaceId: row.space_id,
     projectId: row.project_id,
     title: row.title,
@@ -38,6 +39,7 @@ export function newChatValues(chat: NewChat) {
     thinking_enabled: chat.thinkingEnabled,
     auto_mode: chat.autoMode,
     temporary: chat.temporary ?? false,
+    kind: chat.kind ?? 'chat',
   };
 }
 

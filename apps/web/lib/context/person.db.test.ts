@@ -21,7 +21,7 @@ import { useTestDelegate } from '@/lib/test-support/delegate';
 import { createLocalToolSet, type LocalToolContext } from '@/lib/chat/local-tools';
 import { myContextTools } from '@/lib/chat/platform-tools/my-context';
 import { condenseContext } from './condense';
-import { claimAboutSurvey, saveMyContext } from './person';
+import { aboutSurveyOffered, claimAboutSurvey, dismissAboutSurvey, saveMyContext } from './person';
 import { GET_MY_CONTEXT_TOOL, SET_MY_CONTEXT_TOOL } from './tool-names';
 
 useTestDataStore({ per: 'file' });
@@ -119,11 +119,35 @@ describe('what a person told Renkei about themselves', () => {
     expect(await aboutPersonForPrompt(subject)).toBeNull();
   });
 
-  it('someone who has said nothing is asked once, on their third prompt', async () => {
+  it('someone who has said nothing is asked on their third prompt, and the offer stands until they take it up or say not now', async () => {
     const subject = person();
     const asked = [];
     for (let prompt = 1; prompt <= 5; prompt += 1) asked.push(await claimAboutSurvey(subject));
-    expect(asked).toEqual([false, false, true, false, false]);
+    expect(asked).toEqual([false, false, true, true, true]);
+  });
+
+  it('"not now" is asked again on the 30th, 90th and 240th prompt, and never after', async () => {
+    const subject = person();
+    const askedOn: number[] = [];
+    for (let prompt = 1; prompt <= 260; prompt += 1) {
+      if (await claimAboutSurvey(subject)) {
+        askedOn.push(prompt);
+        await dismissAboutSurvey(subject);
+      }
+    }
+    expect(askedOn).toEqual([3, 30, 90, 240]);
+    expect(await aboutSurveyOffered(subject)).toBe(false);
+  });
+
+  it('a "not now" given late waits for the next count still ahead', async () => {
+    const subject = person();
+    for (let prompt = 1; prompt <= 40; prompt += 1) await claimAboutSurvey(subject);
+    await dismissAboutSurvey(subject);
+    const askedOn: number[] = [];
+    for (let prompt = 41; prompt <= 95; prompt += 1) {
+      if (await claimAboutSurvey(subject)) askedOn.push(prompt);
+    }
+    expect(askedOn[0]).toBe(90);
   });
 
   it('someone who already wrote their document is never asked', async () => {

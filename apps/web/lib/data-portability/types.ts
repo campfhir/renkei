@@ -51,6 +51,11 @@ export interface ExportMessage {
 
 export interface ExportChat {
   id: string;
+  /**
+   * 'about' is the conversation in which the person was asked about
+   * themselves (lib/chat/about-chat.ts); every other chat is 'chat'.
+   */
+  kind: 'chat' | 'about';
   title: string | null;
   spaceId: string | null;
   spaceName: string | null;
@@ -78,9 +83,31 @@ export interface ExportSpace {
   memory: ExportMemory;
 }
 
+/** A team the person is on, with what the team says of itself. */
+export interface ExportTeam {
+  id: string;
+  name: string;
+  /** The team's context as its leaders wrote it; '' when it has none. */
+  context: string;
+  /** The context is there but could not be opened: it is not included. */
+  contextUnavailable: boolean;
+  members: { name: string; role: 'leader' | 'member'; you: boolean }[];
+}
+
+export interface ExportTeams {
+  teams: ExportTeam[];
+  /** What the person's chats carry of their teams; null when nothing. */
+  summary: string | null;
+  /** The person's own notes on that; '' when they have none. */
+  notes: string;
+}
+
 export interface ExportData {
   exportedAt: string;
   person: ExportPerson;
+  /** What the person told Renkei about themselves, as the markdown they keep; '' when nothing. */
+  about: string;
+  teams: ExportTeams;
   /** Every preference the person saved, by key, values as stored. */
   preferences: { key: string; value: unknown }[];
   memory: ExportMemory;

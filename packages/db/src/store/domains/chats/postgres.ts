@@ -16,6 +16,7 @@ export function postgresChats(db: () => Kysely<DB>): ChatStore {
     async listOwned(ownerSubject, options) {
       let query = db().selectFrom('chats').selectAll().where('owner_subject', '=', ownerSubject);
       if (!options.includeArchived) query = query.where('archived_at', 'is', null);
+      if (!options.everyKind) query = query.where('kind', '=', 'chat');
       if (options.since) query = query.where('updated_at', '>=', options.since);
       if (options.before) query = query.where('updated_at', '<', options.before);
       const rows = await query
@@ -24,6 +25,18 @@ export function postgresChats(db: () => Kysely<DB>): ChatStore {
         .limit(options.limit)
         .execute();
       return rows.map(chatFromRow);
+    },
+    async findAbout(ownerSubject) {
+      const row = await db()
+        .selectFrom('chats')
+        .selectAll()
+        .where('owner_subject', '=', ownerSubject)
+        .where('kind', '=', 'about')
+        .orderBy('created_at', 'desc')
+        .orderBy('id')
+        .limit(1)
+        .executeTakeFirst();
+      return row ? chatFromRow(row) : null;
     },
     async listOwnedInSpace(ownerSubject, spaceId, limit) {
       const rows = await db()
@@ -55,6 +68,7 @@ export function postgresChats(db: () => Kysely<DB>): ChatStore {
         .selectFrom('chats')
         .select('id')
         .where('owner_subject', '=', ownerSubject)
+        .where('kind', '=', 'chat')
         .where('updated_at', '<', before)
         .where('last_message_at', 'is not', null)
         .limit(1)
@@ -206,6 +220,7 @@ export function postgresChats(db: () => Kysely<DB>): ChatStore {
         UPDATE chats c
            SET archived_at = NOW()
          WHERE c.owner_subject = ${ownerSubject}
+           AND c.kind = 'chat'
            AND c.archived_at IS NULL
            AND c.updated_at < ${updatedBefore}
            AND NOT EXISTS (

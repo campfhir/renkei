@@ -106,6 +106,7 @@ import {
   sendIdFor,
   type LostSend,
 } from './chat-thread.model';
+import AboutOffer from './about-offer';
 import MessageList from './message-list';
 import type { BackgroundAgentView } from '@/lib/chat/background-view';
 import { subagentsShown, type JumpOffer } from './message-list.model';
@@ -1860,6 +1861,10 @@ export default function ChatThread({
                 <div className="mb-2" data-testid="chat-machine-away">
                   <Notice tone="warning">{machineAwayNotice(machine)}</Notice>
                 </div>
+              ) : null}
+              {/* A regular chat's: where the offer is made (start-turn.ts). */}
+              {isOwner && !chat.temporary && !chat.spaceId ? (
+                <AboutOffer running={running} />
               ) : null}
               {isOwner ? (
                 <Composer

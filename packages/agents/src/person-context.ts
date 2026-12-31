@@ -21,8 +21,12 @@ export const PERSON_CONTEXT_MAX_CHARS = 20_000;
 export const CONTEXT_CONDENSE_OVER_CHARS = 1_500;
 /** The most of a document the prompt carries when no shorter version stands for it. */
 export const CONTEXT_INJECT_MAX_CHARS = 4_000;
-/** The prompts a person sends before they are asked, once, to say something about themselves. */
-export const SURVEY_AFTER_PROMPTS = 3;
+/**
+ * The counts of prompts at which a person is asked to say something about
+ * themselves: first on their third, then again, if they said not now, on
+ * each later one. After the last they are not asked again.
+ */
+export const SURVEY_AT_PROMPTS = [3, 30, 90, 240] as const;
 
 export interface PersonContext {
   /** The document as the person wrote it; '' when there is none. */
