@@ -763,6 +763,7 @@ ARG SALESFORCE_CLI_PROTOBUFJS_VERSION=7.6.6
 ARG SALESFORCE_CLI_TAR_VERSION=8.1.12
 ARG SALESFORCE_CLI_NPM_TAR_VERSION=7.5.24
 ARG SALESFORCE_CLI_ES_TOOLKIT_VERSION=1.53.1
+ARG SALESFORCE_CLI_WS_VERSION=8.23.2
 
 # TypeScript/JavaScript, Python and shell: Node-based, beside the
 # worker's own Node. The shell server lints through shellcheck when it
@@ -931,6 +932,13 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 # dependencies; the build fails unless the copy in place is that one and
 # still fills a template. Drop the replacement, and the ARG, once a CLI
 # release bundles es-toolkit >= 1.53.1.
+#
+# And its ws, 8.23.1, which has two open HIGH advisories (CVE-2026-162252
+# and CVE-2026-162253, the image scan's findings) fixed in 8.23.2, a patch
+# release with no dependencies. The build fails unless the copy in place
+# is that one and still carries a message from a client to a server and
+# back. Drop the replacement, and the ARG, once a CLI release bundles
+# ws >= 8.23.2.
 RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION} && \
     cd /usr/local/lib/node_modules/@salesforce/cli/node_modules && \
     npm pack --silent protobufjs@${SALESFORCE_CLI_PROTOBUFJS_VERSION} && \
@@ -945,6 +953,12 @@ RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION
     rm -f es-toolkit-${SALESFORCE_CLI_ES_TOOLKIT_VERSION}.tgz && \
     node -e "if(require('./es-toolkit/package.json').version!==process.argv[1]||require('./es-toolkit/compat').template('<%= a %>')({a:'ok'})!=='ok')process.exit(1)" ${SALESFORCE_CLI_ES_TOOLKIT_VERSION} && \
     chmod -R a+rX es-toolkit && \
+    npm pack --silent ws@${SALESFORCE_CLI_WS_VERSION} && \
+    rm -rf ws && mkdir ws && \
+    tar -xzf ws-${SALESFORCE_CLI_WS_VERSION}.tgz -C ws --strip-components=1 --no-same-owner && \
+    rm -f ws-${SALESFORCE_CLI_WS_VERSION}.tgz && \
+    node -e "const {WebSocket,WebSocketServer}=require('./ws');if(require('./ws/package.json').version!==process.argv[1])process.exit(1);const s=new WebSocketServer({port:0,host:'127.0.0.1'});s.on('connection',(c)=>c.on('message',(m)=>c.send(String(m))));s.on('listening',()=>{const c=new WebSocket('ws://127.0.0.1:'+s.address().port);c.on('open',()=>c.send('ok'));c.on('message',(m)=>process.exit(String(m)==='ok'?0:1));c.on('error',()=>process.exit(1))});setTimeout(()=>process.exit(1),5000)" ${SALESFORCE_CLI_WS_VERSION} && \
+    chmod -R a+rX ws && \
     npm pack --silent tar@${SALESFORCE_CLI_TAR_VERSION} tar@${SALESFORCE_CLI_NPM_TAR_VERSION} && \
     rm -rf tar npm/node_modules/tar && mkdir tar npm/node_modules/tar && \
     tar -xzf tar-${SALESFORCE_CLI_TAR_VERSION}.tgz -C tar --strip-components=1 --no-same-owner && \
