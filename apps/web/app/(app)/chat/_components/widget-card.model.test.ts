@@ -11,6 +11,7 @@ import {
   MAX_HEIGHT,
   MIN_HEIGHT,
   clampHeight,
+  decideRequest,
   decisionOf,
   hostEffects,
   joinedText,
@@ -371,5 +372,24 @@ describe('a confirm that failed, for the model', () => {
     expect(
       toolCallFailure({ data: null, status: 0, error: 'Could not reach the server' })
     ).toBeNull();
+  });
+});
+
+describe('deciding several cards at once', () => {
+  it('hears a card say it drew its buttons', () => {
+    expect(hostEffects(rpc({ method: 'renkei/notifications/decidable' }), CONTEXT)).toEqual([
+      { type: 'decidable' },
+    ]);
+  });
+
+  it('asks the card for its own press, and hears whether it went through', () => {
+    const request = decideRequest('confirm');
+    expect(request).toMatchObject({ method: 'renkei/decide', params: { decision: 'confirm' } });
+    expect(hostEffects(rpc({ id: request.id, result: { done: true } }), CONTEXT)).toEqual([
+      { type: 'decide-answered', done: true },
+    ]);
+    expect(hostEffects(rpc({ id: request.id, result: {} }), CONTEXT)).toEqual([
+      { type: 'decide-answered', done: false },
+    ]);
   });
 });

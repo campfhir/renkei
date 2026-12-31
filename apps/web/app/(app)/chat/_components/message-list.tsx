@@ -135,7 +135,8 @@ import { isAskFormAnswers } from '@/lib/chat/ask-form';
 import { formLaterOf, type AskFormLater } from './ask-form-card.model';
 import WidgetCard from './widget-card';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
+import { Button, buttonClass, insetClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
+import { decideAllBar, decideAllReducer, initialDecideAll, pressFor } from './decide-all.model';
 
 /** A call's line as the model words it: a sentence, or a verb and the tool's name. */
 function CallLineText({ line, name }: { line: CallLine; name: string }) {
@@ -710,6 +711,19 @@ function Reply({
   const last = messages[messages.length - 1];
   const lastIndex = segments.length - 1;
   const endNote = replyEndNote(last);
+  // The reply's preview cards, decided together from the bar under the
+  // last of them (decide-all.model.ts). Only the chat's owner decides.
+  const [deciding, decide] = useReducer(decideAllReducer, initialDecideAll);
+  const cardOrder = useMemo(
+    () => segments.flatMap((part) => (part.kind === 'widget' ? [part.step.block.id] : [])),
+    [segments]
+  );
+  const lastCard = segments.findLastIndex((part) => part.kind === 'widget');
+  const onDeciding = useCallback(
+    (id: string, event: 'decidable' | 'decided' | 'settled') => decide({ type: event, id }),
+    []
+  );
+  const allBar = onWidgetDecision ? decideAllBar(deciding, cardOrder) : null;
   const waitingOn = permission?.pending.toolUseId ?? null;
   const stateOf = (step: Call, tail: boolean) =>
     cardState(step, { waitingOn, pendingToolCalls, live: tail, streaming, inFlight });
@@ -850,6 +864,8 @@ function Reply({
             toolInput={part.step.block.input}
             result={result}
             onModelContext={onWidgetDecision}
+            press={pressFor(deciding, part.step.block.id)}
+            onDeciding={onDeciding}
           />
         ) : null;
       }
@@ -874,6 +890,33 @@ function Reply({
         // A file sits after the part of the reply whose call made it.
         <Fragment key={index}>
           {partOf(part, index)}
+          {index === lastCard && allBar ? (
+            <div
+              data-decide-all
+              className={`${insetClass()} my-2 flex max-w-md px-3 py-2 flex-wrap items-center justify-between gap-2`}
+            >
+              <span className="text-xs text-gray-500" aria-live="polite">
+                {allBar.text}
+              </span>
+              {allBar.buttons ? (
+                <span className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => decide({ type: 'start', decision: 'cancel', order: cardOrder })}
+                  >
+                    {allBar.buttons.decline}
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => decide({ type: 'start', decision: 'confirm', order: cardOrder })}
+                  >
+                    {allBar.buttons.approve}
+                  </Button>
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           {files(placed.after.get(index) ?? [])}
         </Fragment>
       ))}

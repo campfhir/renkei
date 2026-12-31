@@ -35,12 +35,24 @@ export function registerJsmPreviewLookups(
   };
   const id = (value: unknown) => encodeURIComponent(text(value));
 
-  /** A person by Atlassian accountId; an email or a name is already readable and left alone. */
+  /**
+   * A person by Atlassian accountId; an email or a name is already readable
+   * and left alone. Reading one user takes Jira's "Browse users and groups"
+   * permission, which not everyone holds; the bulk read takes only access to
+   * Jira, so it is asked when the first says nothing.
+   */
   const user = async (accountId: unknown): Promise<Names> => {
     const value = text(accountId);
     if (!value || value.includes('@')) return {};
-    const found = record(await readJsm(`/rest/api/3/user?accountId=${id(value)}`));
-    return text(found.displayName) ? { [nameKey('user', value)]: text(found.displayName) } : {};
+    const one = record(await readJsm(`/rest/api/3/user?accountId=${id(value)}`));
+    const name =
+      text(one.displayName) ||
+      text(
+        records(record(await readJsm(`/rest/api/3/user/bulk?accountId=${id(value)}`)).values).find(
+          (found) => text(found.accountId) === value
+        )?.displayName
+      );
+    return name ? { [nameKey('user', value)]: name } : {};
   };
 
   const users = async (values: unknown[]): Promise<Names> =>

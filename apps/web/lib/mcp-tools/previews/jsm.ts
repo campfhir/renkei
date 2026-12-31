@@ -6,15 +6,24 @@
 
 import type { Names, PreviewBuilder } from './card';
 import { clip, count, named, nameOr, people, ref, strings, text } from './card';
+import { looksLikeAccountId } from '../jira/resolve-user';
 
 const JSM = 'Jira Service Management';
 const OPS = 'JSM Ops';
 
 const request = (key: string) => ref(key, 'Request');
 
-/** A person as the card says it: an email is already readable; an account id becomes a name. */
-const who = (names: Names, value: unknown, generic = 'This person'): string =>
-  text(value).includes('@') ? text(value) : nameOr(names, 'user', value, generic);
+/** What stands for a person whose account could not be read: it must not read as their name. */
+const UNNAMED = 'Name could not be read';
+
+/**
+ * A person as the card says it: an email or a name is already readable and
+ * shown as typed; an account id becomes the name read for it.
+ */
+const who = (names: Names, value: unknown, generic = UNNAMED): string =>
+  looksLikeAccountId(text(value)) || !text(value)
+    ? nameOr(names, 'user', value, generic)
+    : text(value);
 
 const desk = (names: Names, id: unknown) =>
   ref(nameOr(names, 'desk', id, 'The service desk'), 'Service desk');
@@ -80,7 +89,7 @@ export const JSM_PREVIEWS: Record<string, PreviewBuilder> = {
       mode: 'add',
       who: [
         {
-          name: nameOr(names, 'user', args.accountId, 'This person'),
+          name: who(names, args.accountId),
           detail: 'Atlassian account',
           kind: 'user',
         },
@@ -103,7 +112,7 @@ export const JSM_PREVIEWS: Record<string, PreviewBuilder> = {
       mode: 'remove',
       who: [
         {
-          name: nameOr(names, 'user', args.accountId, 'This person'),
+          name: who(names, args.accountId),
           detail: 'Atlassian account',
           kind: 'user',
         },

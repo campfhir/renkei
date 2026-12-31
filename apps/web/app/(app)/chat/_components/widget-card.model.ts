@@ -49,7 +49,11 @@ export type HostEffect =
   /** Hand the server what the person did on the card: a note, and the model's turn on it. */
   | { type: 'model-context'; text: string; stateKey: string | undefined }
   /** Size the frame to the card. */
-  | { type: 'resize'; height: number };
+  | { type: 'resize'; height: number }
+  /** The card drew its confirm and cancel: it can be decided with others (decide-all.model.ts). */
+  | { type: 'decidable' }
+  /** The card ran the press the host asked for (`decideRequest`), and whether it went through. */
+  | { type: 'decide-answered'; done: boolean };
 
 /** What the host knows when a message arrives. */
 export interface HostContext {
@@ -102,6 +106,14 @@ export function toolResultNotification(block: ToolResultBlock): Outgoing {
         : {}),
     },
   };
+}
+
+/** The id of the one request the host makes of a card; its answer carries it back. */
+const DECIDE_ID = 'renkei-decide';
+
+/** Ask the card to press its own confirm or cancel, for a person deciding several at once. */
+export function decideRequest(decision: 'confirm' | 'cancel'): Outgoing {
+  return { id: DECIDE_ID, method: 'renkei/decide', params: { decision } };
 }
 
 /**
@@ -173,6 +185,10 @@ export function hostEffects(message: unknown, context: HostContext): HostEffect[
   // Any id the card sent is echoed back as it came; only a missing one means no answer is owed.
   const id = rpc.id;
   const params = recordOrNull(rpc.params);
+  // The card's answer to the host's own request, not a request of its own.
+  if (id === DECIDE_ID && rpc.method === undefined) {
+    return [{ type: 'decide-answered', done: recordOrNull(rpc.result)?.done === true }];
+  }
 
   switch (rpc.method) {
     case 'ui/initialize':
@@ -253,6 +269,8 @@ export function hostEffects(message: unknown, context: HostContext): HostEffect[
         { type: 'model-context', text, stateKey: stringOr(params?.stateKey, undefined) },
       ];
     }
+    case 'renkei/notifications/decidable':
+      return [{ type: 'decidable' }];
     case 'ui/notifications/size-changed': {
       const height = clampHeight(params?.height);
       return height === null ? [] : [{ type: 'resize', height }];

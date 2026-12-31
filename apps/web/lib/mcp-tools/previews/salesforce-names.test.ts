@@ -1,5 +1,6 @@
 import { nameKey } from './card';
 import { PREVIEW_BUILDERS } from '.';
+import { wordsOf } from './salesforce';
 
 const ID = '0015e00000AbCdEfGH';
 const OTHER = '0035e00000ZyXwVuTS';
@@ -88,5 +89,57 @@ describe('Salesforce cards show names, not ids', () => {
         { [nameKey('file', FILE)]: 'contract.pdf' }
       )
     ).toContain('contract.pdf');
+  });
+});
+
+describe('Salesforce cards say what the org calls things, not API names', () => {
+  const args = {
+    object: 'PermissionSetAssignment',
+    fields: { AssigneeId: OTHER, PermissionSetId: ID, Visit_Note__c: 'x' },
+  };
+
+  it('uses the labels the lookup read', () => {
+    const shown = card('salesforce_create_record', args, {
+      [nameKey('object', 'PermissionSetAssignment')]: 'Permission Set Assignment',
+      [nameKey('field', 'PermissionSetAssignment.AssigneeId')]: 'Assignee',
+    });
+    expect(shown).toContain('"confirmLabel":"Create Permission Set Assignment"');
+    expect(shown).toContain('"label":"Assignee"');
+    expect(shown).not.toContain('PermissionSetAssignment');
+    expect(shown).not.toContain('AssigneeId');
+  });
+
+  it('reads an API name as words when no label was read', () => {
+    const shown = card('salesforce_create_record', args);
+    expect(shown).toContain('Create a Permission Set Assignment');
+    expect(shown).toContain('"label":"Permission Set"');
+    expect(shown).toContain('"label":"Visit Note"');
+    expect(shown).not.toContain('PermissionSetAssignment');
+    expect(shown).not.toContain('__c');
+  });
+
+  it('names a junction object and an external id field in words', () => {
+    expect(
+      card('salesforce_relate_records', {
+        from: { object: 'Account', record: 'Acme' },
+        to: { object: 'Contact', record: 'Ann' },
+        junctionObject: 'AccountContactRelation',
+      })
+    ).toContain('through Account Contact Relation');
+    expect(
+      card('salesforce_upsert_record', {
+        object: 'Invoice__c',
+        externalIdField: 'Billing_Ref__c',
+        externalId: 'B-1',
+        fields: {},
+      })
+    ).toContain('Create or update the Invoice matching its Billing Ref');
+  });
+
+  it('leaves words alone and splits what is not', () => {
+    expect(wordsOf('Permission Set')).toBe('Permission Set');
+    expect(wordsOf('HTMLBody')).toBe('HTML Body');
+    expect(wordsOf('acme__Visit_Note__c')).toBe('Visit Note');
+    expect(wordsOf('Account')).toBe('Account');
   });
 });

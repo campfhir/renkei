@@ -49,6 +49,24 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-31',
     entries: [
       {
+        kind: 'fixed',
+        title: 'No empty space after deciding several cards',
+        detail:
+          'Approving or declining several cards in one reply no longer leaves a growing blank space in the chat before the next message.',
+      },
+      {
+        kind: 'fixed',
+        title: 'Cards say who and what, in words',
+        detail:
+          'A card that adds or removes a Jira Service Management participant names the person, and shows an email or a name as it was given, instead of "This person". Salesforce cards call objects and fields what your org calls them, not their API names.',
+      },
+      {
+        kind: 'added',
+        title: 'Approve or decline several cards at once',
+        detail:
+          'When a reply shows two or more cards waiting on you, a bar under the last one offers Approve all and Decline all. Each card is still yours to edit or decide on its own first, a card that cannot go through says why and stays waiting, and the reply comes once, after the last one.',
+      },
+      {
         kind: 'changed',
         title: 'Questions about you are answered beside the chat',
         detail:

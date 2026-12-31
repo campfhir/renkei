@@ -8,6 +8,7 @@
  * `data-theme` stamped by the bridge, falling back to prefers-color-scheme.
  */
 
+import { offerDecision } from './bridge';
 import {
   chipLabel,
   chipsReducer,
@@ -454,6 +455,15 @@ export function cardActions(buttons: HTMLButtonElement[]): CardActions {
       button.disabled = disabled;
     });
   };
+  /** A press on `button`, and whether its action went through. */
+  const presses = new Map<HTMLButtonElement, () => Promise<boolean>>();
+  // Every card puts its cancel first and its confirm last: that is what
+  // the host presses for the person when they decide several cards at once.
+  offerDecision((decision) => {
+    const button = decision === 'cancel' ? buttons[0] : buttons[buttons.length - 1];
+    const press = button && actions.isConnected && !button.disabled ? presses.get(button) : null;
+    return press ? press() : Promise.resolve(false);
+  });
   return {
     actions,
     setStatus,
@@ -462,14 +472,20 @@ export function cardActions(buttons: HTMLButtonElement[]): CardActions {
       setDisabled(true);
     },
     run: (button, action) => {
-      button.addEventListener('click', () => {
+      const press = () => {
         setDisabled(true);
         setStatus('Working…');
-        action().catch((error: unknown) => {
-          setStatus(error instanceof Error ? error.message : 'Something went wrong', 'error');
-          setDisabled(false);
-        });
-      });
+        return action().then(
+          () => true,
+          (error: unknown) => {
+            setStatus(error instanceof Error ? error.message : 'Something went wrong', 'error');
+            setDisabled(false);
+            return false;
+          }
+        );
+      };
+      presses.set(button, press);
+      button.addEventListener('click', () => void press());
     },
   };
 }

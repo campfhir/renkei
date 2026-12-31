@@ -193,3 +193,16 @@ describe('JSM cards show names, never ids', () => {
     expect(jsm('jsm_ops_close_alert')({ alertId: ID })).toContain('Close the alert');
   });
 });
+
+describe('a participant the call names by email or name', () => {
+  it.each(['ann@example.com', 'Ann Lee'])('%s is shown as typed', (typed) => {
+    const shown = jsm('jsm_add_request_participant')({ issueKey: 'SUP-1', accountId: typed });
+    expect(shown).toContain(`"name":"${typed}"`);
+  });
+
+  it('an account nobody could read does not pass for a name', () => {
+    const shown = jsm('jsm_add_request_participant')({ issueKey: 'SUP-1', accountId: ACCOUNT });
+    expect(shown).toContain('Name could not be read');
+    expect(shown).not.toContain('This person');
+  });
+});

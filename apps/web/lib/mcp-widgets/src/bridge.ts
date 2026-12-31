@@ -35,6 +35,24 @@ interface Pending {
   reject: (error: Error) => void;
 }
 
+/** Press the card's confirm or its cancel; whether the action went through. */
+export type Decide = (decision: 'confirm' | 'cancel') => Promise<boolean>;
+
+/**
+ * The live footer's press (ui.ts's cardActions), for a host that decides
+ * several cards on one word from the person ("Approve all"): the host asks
+ * with `renkei/decide`, and the card runs the same action its own button
+ * does — the edits on it, its checks and its receipt included.
+ */
+let decide: Decide | null = null;
+let announce: (() => void) | null = null;
+
+/** The card drew buttons that decide it: tell the host it can be asked. */
+export function offerDecision(press: Decide): void {
+  decide = press;
+  announce?.();
+}
+
 /** First text block of a tool result — the human-readable error when isError. */
 export function resultText(result: ToolResult): string {
   const block = (result.content ?? []).find((entry) => entry.type === 'text');
@@ -64,6 +82,8 @@ export class WidgetBridge {
     this.hostContext = asRecord(result.hostContext);
     applyHostContext(this.hostContext);
     this.notify('ui/notifications/initialized', {});
+    announce = () => this.notify('renkei/notifications/decidable', {});
+    if (decide) announce();
     this.watchSize();
   }
 
@@ -198,6 +218,15 @@ export class WidgetBridge {
       case 'ping':
         if (message.id !== undefined) this.respond(message.id, {});
         break;
+      case 'renkei/decide': {
+        // Answered once the press has run its course, so the host can
+        // take the next card only after this one has said what it did.
+        const id = message.id;
+        if (id === undefined) break;
+        const pressed = decide?.(params.decision === 'cancel' ? 'cancel' : 'confirm');
+        void (pressed ?? Promise.resolve(false)).then((done) => this.respond(id, { done }));
+        break;
+      }
       case 'ui/resource-teardown':
         if (message.id !== undefined) this.respond(message.id, {});
         break;
