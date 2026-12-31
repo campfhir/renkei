@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-31',
     entries: [
       {
+        kind: 'changed',
+        title: 'Suggested prompts float over the chat',
+        detail:
+          'In a chat the suggested prompts now sit over the foot of the thread, above the message box, and no longer take a row of it.',
+      },
+      {
         kind: 'added',
         title: 'Suggested prompts in the composer',
         detail:

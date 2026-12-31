@@ -14,6 +14,7 @@ import { test, expect } from './fixtures';
 import { addStubModel, removeModel, scripted } from './support/stub-model';
 import { createChat, send } from './support/chat';
 import { hydrated } from './support/settle';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -37,6 +38,12 @@ test('chat suggestions: a press puts the suggested prompt in the box, unsent', a
     await expect(row.getByRole('button')).toHaveText(prompts);
 
     const box = page.getByRole('textbox', { name: 'Message' });
+    // The row floats over the foot of the thread: it ends where the box's band begins.
+    const [rowBox, boxBox] = [await row.boundingBox(), await box.boundingBox()];
+    if (!rowBox || !boxBox) throw new Error('the row or the box is not drawn');
+    expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(boxBox.y);
+    expect(await row.evaluate((el) => getComputedStyle(el).position)).toBe('absolute');
+    await reviewShot(page, { path: 'test-results/chat-suggestions.png' });
     await row.getByRole('button', { name: prompts[1] }).click();
     await expect(box).toHaveValue(prompts[1]);
     await expect(box).toBeFocused();
