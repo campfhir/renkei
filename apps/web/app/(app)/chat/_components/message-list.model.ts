@@ -58,10 +58,18 @@ export interface TurnGroup {
   replies: ChatMessageView[];
 }
 
-/** Consecutive rows of one turn, prompts apart from the reply's rows. */
+/**
+ * Consecutive rows of one turn, prompts apart from the reply's rows.
+ *
+ * A card's decision that opened no turn (another card of the same reply was
+ * still waiting on its own) is a row the thread draws nothing for, with no
+ * reply to come: it gets no group, or each one would be an empty exchange
+ * taking a gap of the thread, ten cards decided leaving ten gaps.
+ */
 export function groupTurns(messages: ChatMessageView[]): TurnGroup[] {
   const groups: TurnGroup[] = [];
   for (const message of messages) {
+    if (message.kind === 'decision' && !message.turnId) continue;
     const key = message.turnId ?? message.id;
     let group = groups[groups.length - 1];
     if (!group || group.key !== key) {

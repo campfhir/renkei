@@ -149,6 +149,18 @@ describe('the thread', () => {
     expect(turns.map((turn) => turn.key)).toEqual(['p1', 'a1']);
   });
 
+  it('a card decided while others still wait leaves no empty exchange behind it', () => {
+    const turns = groupTurns([
+      row('p1', 'prompt', [text('Add them all')]),
+      row('a1', 'assistant', [use('c1', 'jsm_add_request_participant')]),
+      row('d1', 'decision', [text('Added Ann')], { turnId: null }),
+      row('d2', 'decision', [text('Added Bo')], { turnId: null }),
+      row('d3', 'decision', [text('Added Cy')], { turnId: 't2' }),
+      row('a2', 'assistant', [text('All three are on it.')], { turnId: 't2' }),
+    ]);
+    expect(turns.map((turn) => turn.key)).toEqual(['t1', 't2']);
+  });
+
   it('finds each call’s result, and the row that carried it, by the call’s id', () => {
     const messages = [
       row('a1', 'assistant', [use('c1', 'jira_search')]),
