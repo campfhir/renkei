@@ -303,6 +303,9 @@ test('teams: a new team is named on its own page, and renamed in the same box', 
   const name = main.getByRole('textbox', { name: 'Team name' });
   await expect(name).toBeFocused();
   await expect(main.getByRole('button', { name: 'Create' })).toBeDisabled();
+  // The team's own page, with nothing to press until it has a name.
+  await expect(main.getByRole('button', { name: 'Invite' })).toBeDisabled();
+  await expect(main.getByRole('button', { name: 'Edit' })).toBeDisabled();
   await reviewShot(page, { path: 'test-results/team-new.png' });
 
   await name.fill(`Night shift ${tag}`);
