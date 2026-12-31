@@ -21,6 +21,9 @@ describe('the export zip', () => {
       'preferences.json',
       'memory.json',
       'memory.md',
+      'about.md',
+      'teams.json',
+      'teams.md',
       'spaces.json',
       'profile.md',
       'chats/index.json',
@@ -34,8 +37,44 @@ describe('the export zip', () => {
       format: EXPORT_FORMAT,
       version: EXPORT_FORMAT_VERSION,
       exportedAt: '2026-11-06T12:00:00.000Z',
-      counts: { chats: 1, messages: 4, memoryEntries: 2, spaces: 0, preferences: 1 },
+      counts: { chats: 1, messages: 4, memoryEntries: 2, spaces: 0, teams: 1, preferences: 1 },
     });
+  });
+
+  it('carries what the person told Renkei about themselves, as they keep it', () => {
+    expect(byPath().get('about.md')).toBe('# Role\n\nNurse manager on a surgical ward.\n');
+    expect(byPath({ ...sample(), about: '' }).get('about.md')).toBe('');
+  });
+
+  it('carries their teams: each team’s own words and members, and what their chats carry of them', () => {
+    expect(JSON.parse(byPath().get('teams.json')!)).toEqual(sample().teams);
+    const readable = byPath().get('teams.md')!;
+    expect(readable).toContain('## Ward 4');
+    expect(readable).toContain('Members: Sam Rivera (you, leader), Ada Park');
+    expect(readable).toContain('We say "handover" for the 7am report.');
+    expect(readable).toContain('I cover nights on Fridays.');
+  });
+
+  it('a team context that could not be opened is said to be missing, not shown empty', () => {
+    const data = sample();
+    data.teams.teams[0] = { ...data.teams.teams[0], context: '', contextUnavailable: true };
+    expect(byPath(data).get('teams.md')).toContain('could not be opened');
+  });
+
+  it('the conversation that asked about them is among the chats, marked as what it is', () => {
+    const data = sample();
+    data.chats.push({
+      ...data.chats[0],
+      id: '99999999-2222-3333-4444-555555555555',
+      kind: 'about',
+      title: 'About you',
+    });
+    const files = byPath(data);
+    const index = JSON.parse(files.get('chats/index.json')!);
+    expect(index.map((line: { kind: string }) => line.kind)).toEqual(['chat', 'about']);
+    expect(files.get(`chats/${chatFileStem(data.chats[1])}.md`)).toContain(
+      'the questions about you'
+    );
   });
 
   it('keeps preferences by key, values as stored', () => {

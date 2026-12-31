@@ -5,7 +5,12 @@
  * text; the delegate opens it (packages/agents/src/person-context.ts).
  */
 
-export type SurveyState = 'pending' | 'offered' | 'answered';
+/**
+ * Where the person stands with being asked about themselves: not yet
+ * asked, asked and not answered, answered (a document was saved), or
+ * turned down for good.
+ */
+export type SurveyState = 'pending' | 'offered' | 'answered' | 'dismissed';
 
 export interface PersonContextRecord {
   subject: string;
@@ -39,4 +44,9 @@ export interface PersonContextStore {
    * `after`, when the survey becomes theirs to be offered.
    */
   claimSurvey(subject: string, after: number): Promise<boolean>;
+  /**
+   * The person turned the questions down: they are not offered again.
+   * Leaves someone who has answered as they are.
+   */
+  dismissSurvey(subject: string): Promise<void>;
 }

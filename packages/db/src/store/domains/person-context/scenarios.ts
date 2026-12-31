@@ -77,4 +77,19 @@ export const personContextScenarios: Scenario<DataStore>[] = [
       await settled(store, 'bob'),
     ],
   },
+  {
+    method: 'personContext.dismissSurvey',
+    name: 'turned down by someone counted and someone new; an answer stays; never offered after',
+    fixture,
+    run: async (store) => [
+      await store.personContext.dismissSurvey('bob'),
+      await store.personContext.dismissSurvey('cat'),
+      await store.personContext.dismissSurvey('ann'),
+      (await settled(store, 'bob'))?.surveyState,
+      (await settled(store, 'cat'))?.surveyState,
+      (await settled(store, 'ann'))?.surveyState,
+      await store.personContext.claimSurvey('bob', 3),
+      await store.personContext.claimSurvey('bob', 3),
+    ],
+  },
 ];

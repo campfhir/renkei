@@ -69,3 +69,13 @@ export async function claimAboutSurvey(subject: string): Promise<boolean> {
     return false;
   }
 }
+
+/** Whether the person has been offered the questions about themselves and has neither answered nor turned them down. */
+export async function aboutSurveyOffered(subject: string): Promise<boolean> {
+  return (await getDataStore().personContext.get(subject))?.surveyState === 'offered';
+}
+
+/** The person turned the questions down: they are not offered again. */
+export async function dismissAboutSurvey(subject: string): Promise<void> {
+  await getDataStore().personContext.dismissSurvey(subject);
+}

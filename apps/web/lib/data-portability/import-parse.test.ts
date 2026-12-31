@@ -288,6 +288,20 @@ describe('importing Markdown or plain text', () => {
 });
 
 describe('importing a Renkei export', () => {
+  it('the conversation that asked about them does not come back as a chat in the list', () => {
+    const data = sample();
+    data.chats.push({
+      ...data.chats[0],
+      id: '99999999-2222-3333-4444-555555555555',
+      kind: 'about',
+      title: 'About you',
+    });
+    const plan = parseImportFiles(
+      exportFiles(data).map((file) => ({ name: `export/${file.path}`, text: file.content }))
+    );
+    expect(plan.chats.map((chat) => chat.title)).toEqual(['Budget review']);
+  });
+
   it('restores memory oldest first and chats from their JSON, ignoring the Markdown copies', () => {
     const files = exportFiles(sample()).map((file) => ({
       name: `export/${file.path}`,

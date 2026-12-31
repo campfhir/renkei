@@ -2,7 +2,6 @@ import {
   aboutFormReducer,
   canOpenChat,
   canSave,
-  chatOpener,
   initAboutForm,
   refusalWords,
   requestBody,
@@ -68,16 +67,22 @@ describe('About you', () => {
     expect(roomLeft(long, MAX)).toEqual({ label: '101 / 100', over: true });
   });
 
-  it('the helping chat is offered only with nothing unsaved, and opens by what is there', () => {
+  it('the questions are offered only with nothing unsaved, and not twice at once', () => {
     expect(canOpenChat(run([]))).toBe(true);
     expect(canOpenChat(run([{ type: 'typed', text: 'Unsaved' }]))).toBe(false);
-    expect(chatOpener(run([]))).toMatch(/^Help me update/);
-    expect(chatOpener(run([], ''))).toMatch(/^Help me tell Renkei about myself/);
+    expect(canOpenChat(run([{ type: 'chatOpened' }]))).toBe(false);
+    expect(canOpenChat(run([{ type: 'chatOpened' }, { type: 'chatClosed' }]))).toBe(true);
   });
 
-  it('a chat that could not be started says so and can be asked for again', () => {
-    const failed = run([{ type: 'chatAsked' }, { type: 'chatFailed' }]);
-    expect(failed.problem).toBe('The chat could not be started.');
-    expect(canOpenChat(failed)).toBe(true);
+  it('what the questions saved replaces the box and is the saved document: nothing is left to save', () => {
+    const rewritten = run([
+      { type: 'chatOpened' },
+      { type: 'rewritten', markdown: '# Role\n\nRuns payroll.' },
+    ]);
+    expect(rewritten.text).toBe('# Role\n\nRuns payroll.');
+    expect(rewritten.status).toBe('saved');
+    expect(canSave(rewritten, 20_000)).toBe(false);
+    // Still open: they may tell it more.
+    expect(rewritten.asking).toBe(true);
   });
 });

@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: 'Questions about you are answered beside the chat',
+        detail:
+          "The questions Renkei asks about you are now offered in a bar above the message box and answered in a window of their own, so a chat that moves on no longer closes them. It may ask a follow-up or two, then writes About you for you; Edit it on Preferences › Profile, where Update with questions opens the same window. Your data export now includes About you and your teams' context.",
+      },
+      {
+        kind: 'changed',
         title: 'Suggested prompts float over the chat',
         detail:
           'In a chat the suggested prompts now sit over the foot of the thread, above the message box, and no longer take a row of it.',

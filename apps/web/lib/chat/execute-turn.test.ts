@@ -54,7 +54,10 @@ import {
 import { getDataStore, resetActorCache } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
+import { readPersonContext } from '@renkei/agents/person-context';
+import { INTERVIEW_OPENER } from '@/lib/context/interview';
 import { beginShutdown, resetShutdownForTests } from '@/lib/shutdown';
+import { startTestDelegate } from '@/lib/test-support/delegate';
 import { compactChat } from './compaction';
 import type { LocalTool, LocalToolContext } from './local-tools';
 import { notifyChatReplyDesktop } from './reply-notification';
@@ -178,8 +181,9 @@ function givenLocalTool(
   });
 }
 
-async function newChat(): Promise<string> {
+async function newChat(kind: 'chat' | 'about' = 'chat'): Promise<string> {
   return getDataStore().chats.create({
+    kind,
     ownerSubject: ME,
     spaceId: null,
     llmModelId: null,
@@ -191,8 +195,8 @@ async function newChat(): Promise<string> {
 }
 
 /** Sends `text` in a new chat and runs the turn it starts to its end. */
-async function send(text: string) {
-  const chatId = await newChat();
+async function send(text: string, kind: 'chat' | 'about' = 'chat') {
+  const chatId = await newChat(kind);
   const deferred: { run?: () => Promise<void> } = {};
   const started = await startChatTurn({
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a turn reads only the subject and roles
@@ -345,5 +349,77 @@ describe('a turn that never reaches the model', () => {
     // a resume reads them (turn-recovery.ts).
     expect(turn).toMatchObject({ status: 'running', suspendedAt: expect.any(Date) });
     expect(reply?.status).toBe('streaming');
+  });
+});
+
+describe('the conversation that asks a person about themselves', () => {
+  it('is given only the form and their own document, and what they told it before', async () => {
+    const asked = scriptedModel([said('What is your role?')]);
+    givenTools({
+      tools: [{ name: 'jira_search', description: 'search', inputSchema: { type: 'object' } }],
+    });
+    jest.mocked(resolveChatToolSurface).mockClear();
+
+    const { turn } = await send(INTERVIEW_OPENER, 'about');
+
+    expect(turn?.status).toBe('completed');
+    // No connector is opened for it, whatever the person has connected.
+    expect(resolveChatToolSurface).not.toHaveBeenCalled();
+    expect(asked[0].tools?.map((tool) => tool.name).sort()).toEqual([
+      'chat_ask_form',
+      'renkei_get_my_context',
+      'renkei_set_my_context',
+    ]);
+    expect(asked[0].system).toContain('renkei_set_my_context');
+    expect(notifyChatReplyDesktop).not.toHaveBeenCalled();
+  });
+
+  it('saves what it learned without asking first, and is on the ledger as theirs under user_context', async () => {
+    // Their document is sealed under their own key: a delegate on this test's database.
+    const delegate = await startTestDelegate();
+    await delegate.enrollPerson(ME);
+    const ledger = jest.spyOn(getDataStore().usage, 'recordLlmCall');
+    scriptedModel([
+      ok({
+        content: [
+          {
+            type: 'tool_use',
+            id: 'save-1',
+            name: 'renkei_set_my_context',
+            input: { markdown: '# Role\n\nRuns the analytical engine.' },
+          },
+        ],
+        stopReason: 'tool_use',
+        usage: { inputTokens: 3, outputTokens: 2 },
+      }),
+      said('Saved.'),
+    ]);
+    givenTools();
+
+    const { turn } = await send(
+      'My answers:\n\nQ: Role?\nA: I run the analytical engine.',
+      'about'
+    );
+
+    expect(turn?.status).toBe('completed');
+    expect((await readPersonContext(ME)).markdown).toBe('# Role\n\nRuns the analytical engine.');
+    expect(ledger).toHaveBeenCalledWith(
+      expect.objectContaining({ subject: ME, purpose: 'user_context' })
+    );
+    expect(ledger).not.toHaveBeenCalledWith(expect.objectContaining({ purpose: 'chat' }));
+    ledger.mockRestore();
+    await delegate.stop();
+  });
+
+  it('is titled as what it is and kept out of the list of their chats', async () => {
+    scriptedModel([said('What is your role?')]);
+    givenTools();
+
+    const { chatId } = await send(INTERVIEW_OPENER, 'about');
+
+    const store = getDataStore();
+    expect((await store.chats.findAbout(ME))?.id).toBe(chatId);
+    expect((await store.chats.findAbout(ME))?.title).toBe('About you');
+    expect(await store.chats.listOwned(ME, { limit: 10 })).toEqual([]);
   });
 });

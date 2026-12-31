@@ -6,6 +6,23 @@ export function sample(): ExportData {
   return {
     exportedAt: '2026-11-06T12:00:00.000Z',
     person: { subject: 'sam', displayName: 'Sam Rivera', email: 'sam@example.com' },
+    about: '# Role\n\nNurse manager on a surgical ward.',
+    teams: {
+      teams: [
+        {
+          id: 'aaaaaaaa-2222-3333-4444-555555555555',
+          name: 'Ward 4',
+          context: 'We say "handover" for the 7am report.',
+          contextUnavailable: false,
+          members: [
+            { name: 'Sam Rivera', role: 'leader', you: true },
+            { name: 'Ada Park', role: 'member', you: false },
+          ],
+        },
+      ],
+      summary: 'Ward 4: "handover" is the 7am report.',
+      notes: 'I cover nights on Fridays.',
+    },
     preferences: [{ key: 'theme', value: { mode: 'dark' } }],
     memory: {
       summary: 'Sam is a nurse manager.',
@@ -28,6 +45,7 @@ export function sample(): ExportData {
     chats: [
       {
         id: '11111111-2222-3333-4444-555555555555',
+        kind: 'chat',
         title: 'Budget review',
         spaceId: null,
         spaceName: null,

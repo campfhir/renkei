@@ -127,7 +127,7 @@ const WHOLE_ROWS: { key: WholeRowKey; label: string; hint: string; purposes: str
   {
     key: 'context',
     label: 'Context',
-    hint: 'Shortening what you told Renkei about yourself, for your chats to carry.',
+    hint: 'Asking you about yourself, and shortening what you said for your chats to carry.',
     purposes: ['user_context'],
   },
   {

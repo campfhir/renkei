@@ -3532,6 +3532,25 @@ exports[`scenarios: m-r personContext.claimSurvey: true once, on the third promp
 ]
 `;
 
+exports[`scenarios: m-r personContext.dismissSurvey: turned down by someone counted and someone new; an answer stays; never offered after 1`] = `
+[
+  {
+    "$undefined": true,
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "$undefined": true,
+  },
+  "dismissed",
+  "dismissed",
+  "answered",
+  false,
+  false,
+]
+`;
+
 exports[`scenarios: m-r personContext.get: a written document, a counted person, nobody 1`] = `
 [
   {

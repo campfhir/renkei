@@ -3,7 +3,7 @@ import type { DB } from '../../../db.types';
 import type { PersonContextStore, SurveyState } from './types';
 
 function surveyStateOf(value: string): SurveyState {
-  return value === 'offered' || value === 'answered' ? value : 'pending';
+  return value === 'offered' || value === 'answered' || value === 'dismissed' ? value : 'pending';
 }
 
 export function postgresPersonContext(db: () => Kysely<DB>): PersonContextStore {
@@ -72,6 +72,18 @@ export function postgresPersonContext(db: () => Kysely<DB>): PersonContextStore 
         .returning('survey_state')
         .executeTakeFirst();
       return row?.survey_state === 'offered';
+    },
+    async dismissSurvey(subject) {
+      await db()
+        .insertInto('person_contexts')
+        .values({ subject, survey_state: 'dismissed' })
+        .onConflict((oc) =>
+          oc
+            .column('subject')
+            .doUpdateSet({ survey_state: 'dismissed' })
+            .where('person_contexts.survey_state', '!=', 'answered')
+        )
+        .execute();
     },
   };
 }

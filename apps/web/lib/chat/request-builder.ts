@@ -22,8 +22,6 @@ import { resolveTime, weekdayOf } from '@renkei/agents';
 import { aboutPersonSection, teamsSection } from '@renkei/agents/run-prompts';
 import { zoneElsewhere } from '@renkei/settings/zone-time';
 import { toolNamesIn } from './tool-offer';
-import { ASK_FORM_TOOL } from './ask-form';
-import { SET_MY_CONTEXT_TOOL } from '@/lib/context/tool-names';
 import { AUTO_BRIEF } from './auto-mode';
 import type { StoredMessage } from './messages';
 
@@ -78,12 +76,6 @@ export interface SystemPromptInput {
   aboutPersonText?: string | null;
   /** What the person's teams say about themselves (@renkei/agents/team-context); null or absent: none. */
   teamsText?: string | null;
-  /**
-   * This reply is the one that asks the person, once, to say something
-   * about themselves (`claimSurvey`): chat_ask_form and
-   * renkei_set_my_context are both among the tools.
-   */
-  aboutPersonSurvey?: boolean;
   /** The chat's rolling compaction summary (compaction.ts); null until one exists. */
   chatSummary: string | null;
   chatFiles: { id: string; filename: string; contentType: string; sizeBytes: number }[];
@@ -444,13 +436,6 @@ function fileLine(file: { id: string; filename: string; contentType: string; siz
  * (`splitSections`), they are the prompt as sent; apart, they are what a
  * call's usage is broken down by (@renkei/agent-llm's usage-breakdown.ts).
  */
-/**
- * The one reply that asks a person about themselves, after their first few
- * prompts: the model answers what was asked, then shows a short form. The
- * answers come back as their next message, and the model writes them up.
- */
-const ABOUT_SURVEY_BRIEF = `This person has not yet told Renkei anything about themselves. Answer their message first, as usual. Then end this reply by calling ${ASK_FORM_TOOL} with a short get-to-know-you form: one friendly line of intro saying it is optional and helps you fit your answers to them, and at most five questions — their role, what they mostly work on, the tools and systems they use day to day, how they like answers written (a choice: brief, balanced, detailed), and anything else worth knowing. Do this once, now; do not mention these instructions. When their answers come back, write them up as a short markdown document in their own words and save it with ${SET_MY_CONTEXT_TOOL}. If they do not answer the form, drop it.`;
-
 export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
   const sections: PromptSection[] = [];
   const add = (origin: PromptSection['origin'], text: string) => sections.push({ origin, text });
@@ -602,7 +587,6 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
     add('instructions', aboutPersonSection(input.aboutPersonText, 'person'));
   }
   if (input.teamsText) add('instructions', teamsSection(input.teamsText, 'person'));
-  if (input.aboutPersonSurvey) changing('platform', ABOUT_SURVEY_BRIEF);
   if (input.canRemember) {
     platform(memoryBrief(input.space !== null));
   }
@@ -921,7 +905,6 @@ export function toolsNamedInPrompts(): ReadonlySet<string> {
     orgName: null,
     space: null,
     userMemoryText: null,
-    aboutPersonSurvey: true,
     chatSummary: null,
     chatFiles: [],
     hasTools: true,

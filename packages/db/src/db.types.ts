@@ -619,6 +619,7 @@ export interface Chats {
   auto_title_asked: Generated<boolean>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
+  kind: Generated<string>;
   last_message_at: Timestamp | null;
   llm_model_id: string | null;
   owner_subject: string;

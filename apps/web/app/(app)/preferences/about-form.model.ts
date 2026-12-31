@@ -1,10 +1,11 @@
 /**
  * Preferences › Profile, About you (about-form.tsx): what the person has told
  * Renkei about themselves, as the markdown they keep. The text in the box,
- * the text as last saved, where a save stands, and the chat that helps
- * them write it. What the form decides — when Save is on, what it sends,
- * what a refusal leaves on screen, how much room is left, what the helping
- * chat opens with — is here, and tested in about-form.model.test.ts.
+ * the text as last saved, where a save stands, and the conversation that
+ * helps them write it (chat/_components/about-sheet.tsx). What the form
+ * decides — when Save is on, what it sends, what a refusal leaves on
+ * screen, how much room is left, when the conversation is offered and what
+ * its save does to the box — is here, and tested in about-form.model.test.ts.
  */
 
 import { recordOrNull } from '@renkei/guards';
@@ -15,8 +16,8 @@ export interface AboutFormState {
   saved: string;
   status: 'idle' | 'saving' | 'saved' | 'failed';
   problem: string | null;
-  /** The helping chat is being made. */
-  opening: boolean;
+  /** The conversation that helps them write it is open. */
+  asking: boolean;
 }
 
 export type AboutFormAction =
@@ -25,11 +26,13 @@ export type AboutFormAction =
   /** Saved: the server's copy, trimmed as it keeps it. */
   | { type: 'stored'; markdown: string }
   | { type: 'failed'; problem: string }
-  | { type: 'chatAsked' }
-  | { type: 'chatFailed' };
+  | { type: 'chatOpened' }
+  | { type: 'chatClosed' }
+  /** The conversation saved the document: the server's copy as it now reads. */
+  | { type: 'rewritten'; markdown: string };
 
 export function initAboutForm(markdown: string): AboutFormState {
-  return { text: markdown, saved: markdown, status: 'idle', problem: null, opening: false };
+  return { text: markdown, saved: markdown, status: 'idle', problem: null, asking: false };
 }
 
 export function aboutFormReducer(state: AboutFormState, action: AboutFormAction): AboutFormState {
@@ -43,10 +46,13 @@ export function aboutFormReducer(state: AboutFormState, action: AboutFormAction)
       return { ...state, saved: action.markdown, status: 'saved' };
     case 'failed':
       return { ...state, status: 'failed', problem: action.problem };
-    case 'chatAsked':
-      return { ...state, opening: true, problem: null };
-    case 'chatFailed':
-      return { ...state, opening: false, problem: 'The chat could not be started.' };
+    case 'chatOpened':
+      return { ...state, asking: true, problem: null };
+    case 'chatClosed':
+      return { ...state, asking: false };
+    case 'rewritten':
+      // Offered only with nothing unsaved in the box, so the box takes the new text whole.
+      return { ...state, text: action.markdown, saved: action.markdown, status: 'saved' };
   }
 }
 
@@ -84,16 +90,7 @@ export function refusalWords(body: unknown): string {
   return typeof message === 'string' ? message : 'Could not save.';
 }
 
-/**
- * What the helping chat's box opens with, for the person to send: unsaved
- * edits are not in it, so the chat is offered only when there are none.
- */
-export function chatOpener(state: AboutFormState): string {
-  return state.saved.trim()
-    ? 'Help me update what Renkei knows about me. Read what I have told you so far, ask me what has changed with a short form, then save the result.'
-    : 'Help me tell Renkei about myself. Ask me what you need with a short form, then save the result.';
-}
-
+/** The conversation works from the saved document, so it is offered only with no unsaved edits. */
 export function canOpenChat(state: AboutFormState): boolean {
-  return !state.opening && state.status !== 'saving' && !changed(state);
+  return !state.asking && state.status !== 'saving' && !changed(state);
 }

@@ -559,7 +559,9 @@ export function parseImportFiles(files: ImportFile[]): ImportPlan {
       memories.push(...renkeiMemories(value));
     } else if (isRenkeiChat(name, value)) {
       sources.add('renkei');
-      drafts.push({ source: 'renkei', draft: renkeiChat(value) });
+      // The conversation that asked about them is not one of their chats:
+      // it comes back as what it wrote, not as a chat in the list.
+      if (value.kind !== 'about') drafts.push({ source: 'renkei', draft: renkeiChat(value) });
     } else {
       unread.push(name);
     }

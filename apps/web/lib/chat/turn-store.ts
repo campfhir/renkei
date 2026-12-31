@@ -2,7 +2,8 @@
  * The runner's TurnStore over the real tables — the only place the loop's
  * "append a row", "flush the row", "am I canceled", "the turn is over"
  * touch Kysely. Token spend goes to the shared ledger under purpose
- * 'chat', attributed to the person whose turn it was.
+ * 'chat' (the interview's under 'user_context'), attributed to the person
+ * whose turn it was.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -52,6 +53,11 @@ export function createTurnStore(scope: {
   /** The chat's cipher: every row this turn writes is sealed under it. */
   cipher: ContentCipher;
   /**
+   * What the turn's tokens are for on the ledger: 'chat', or 'user_context'
+   * for the About you interview (about-chat.ts), which counts against no limit.
+   */
+  purpose?: 'chat' | 'user_context';
+  /**
    * Whether the turn has sub-agents working in the background as it ends
    * (start-turn.ts's holds): their runs are still running, and say so.
    */
@@ -96,7 +102,7 @@ export function createTurnStore(scope: {
         subject: scope.subject,
         agentId: null,
         chatId: scope.chatId,
-        purpose: 'chat',
+        purpose: scope.purpose ?? 'chat',
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
         ...(durationMs !== undefined ? { durationMs } : {}),

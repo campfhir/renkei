@@ -1,8 +1,9 @@
 /**
  * Preferences › Profile, About you end to end: the person writes what Renkei should
- * know about them, saves it, finds it there after a reload, and starts a
- * chat that helps them update it with the ask waiting in its box. On a
- * phone the box fits the screen.
+ * know about them, saves it, finds it there after a reload, and opens the
+ * questions that help them update it, in a dialog over the page
+ * (about-interview.spec.ts answers them). On a phone the box fits the
+ * screen.
  *
  * When Save is on, what it sends and what a refusal leaves are
  * about-form.model.test.ts's; how the document is kept and what the prompt
@@ -12,7 +13,7 @@
 import { test, expect } from './fixtures';
 import { hydrated } from './support/settle';
 
-test('about you: what is written is saved, comes back, and a chat can help update it', async ({
+test('about you: what is written is saved, comes back, and the questions can be opened', async ({
   page,
   person: _person,
 }) => {
@@ -43,9 +44,6 @@ test('about you: what is written is saved, comes back, and a chat can help updat
   const bounds = await box.boundingBox();
   expect(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390).toBe(true);
 
-  await main.getByRole('button', { name: 'Update with chat' }).click();
-  await page.waitForURL(/\/chat\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue(
-    /^Help me update what Renkei knows about me/
-  );
+  await main.getByRole('button', { name: 'Update with questions' }).click();
+  await expect(page.getByRole('dialog', { name: 'About you' })).toBeVisible();
 });

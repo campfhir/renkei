@@ -59,6 +59,7 @@ export function chatRow(
   values: Pick<Row<'chats'>, 'id' | 'owner_subject'> & Partial<Row<'chats'>>
 ): Row<'chats'> {
   return {
+    kind: 'chat',
     title: null,
     space_id: null,
     project_id: null,

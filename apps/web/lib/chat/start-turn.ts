@@ -58,6 +58,8 @@ import { TOOL_SCRIPT_MAX_TIMEOUT_MS } from '@renkei/connector-sandbox';
 import { EXECUTE_TOOLS_TOOL, executeToolsTool } from './execute-tools';
 import type { ScriptSurface } from './execute-tools.model';
 import { ASK_FORM_TOOL } from './ask-form';
+import { ABOUT_CHAT_TITLE, aboutInterviewTools } from './about-chat';
+import { buildInterviewSections } from '@/lib/context/interview';
 import { drawsMockup } from '@/lib/mockups/chart';
 import { TASK_TOOL_NAMES } from './tasks/tools';
 import { listChatModels } from './models';
@@ -122,7 +124,7 @@ import {
   getHighRiskPrefs,
   highRiskTest,
 } from '@renkei/user-prefs';
-import { resolveChatToolSurface, type DiscoverableTool } from './tool-surface';
+import { emptyToolSurface, resolveChatToolSurface, type DiscoverableTool } from './tool-surface';
 import { createLocalToolSet, type LocalTool, type LocalToolSet } from './local-tools';
 import { FIND_TOOLS_NAME, findToolsTool, recallDiscoveredTools } from './tool-discovery';
 import { PLATFORM_CONNECTOR, PLATFORM_LABEL } from './platform-tools';
@@ -142,7 +144,7 @@ import { chatLocalTools } from './chat-local-tools';
 import { autoTitleChat } from './chat-title-tools';
 import { SET_MY_CONTEXT_TOOL } from '@/lib/context/tool-names';
 import { claimAboutSurvey } from '@/lib/context/person';
-import { aboutPersonForPrompt } from '@renkei/agents/person-context';
+import { aboutPersonForPrompt, readPersonContext } from '@renkei/agents/person-context';
 import { teamsForPrompt } from '@renkei/agents/team-context';
 import { agentAsksBrief } from './agent-asks';
 import { chatBotTools } from './agent-ask-tool';
@@ -482,8 +484,12 @@ export async function startChatTurn(
       : []),
   ];
   if (!text && extraBlocks.length === 0) return err('EMPTY' as const);
-  const requestedModel =
-    input.llmModelId !== undefined && input.llmModelId !== null && isUuid(input.llmModelId)
+  // The About you interview (about-chat.ts) runs on the organization's
+  // default model, whatever the person prefers or the request names.
+  const about = chat.kind === 'about';
+  const requestedModel = about
+    ? null
+    : input.llmModelId !== undefined && input.llmModelId !== null && isUuid(input.llmModelId)
       ? input.llmModelId
       : (chat.llmModelId ?? null);
   const llmResult = await resolveAgentLlm(requestedModel);
@@ -512,8 +518,9 @@ export async function startChatTurn(
   const llm = llmResult.val;
 
   // Before anything is saved: a person at their limit starts no new turn.
-  // A turn already running is not looked at again, so it finishes.
-  const block = await checkTokenLimit(input.session.subject, llm.modelConfigId);
+  // A turn already running is not looked at again, so it finishes. The
+  // interview's tokens count against no limit, so no limit stops it.
+  const block = about ? null : await checkTokenLimit(input.session.subject, llm.modelConfigId);
   if (block) {
     // The name the person picked it by, from the roster; the vendor's name if that cannot be read.
     const modelLabel = block.llmModelId
@@ -598,7 +605,7 @@ export async function startChatTurn(
     if (!opened.ok) return err(opened.err.type);
     if (opened.val.replay) return ok(opened.val.replay);
     await touchChat(chat.id, {
-      titleIfMissing: deriveTitle(text || 'Attachment'),
+      titleIfMissing: about ? ABOUT_CHAT_TITLE : deriveTitle(text || 'Attachment'),
       // The switch is sticky: the chat remembers the model it last used.
       llmModelId: llm.modelConfigId,
     });
@@ -771,7 +778,12 @@ async function readTurnSetting(input: ExecuteTurnInput) {
   const project = input.chat.projectId
     ? await projectAsk(input.chat.projectId, input.session.subject)
     : null;
-  const fixedTools = input.localTools ?? (project?.readOnly ? project.tools : undefined);
+  // The About you interview (about-chat.ts): its own few tools and no
+  // connector, read off the chat row so a resumed turn is held to the same.
+  const about = input.chat.kind === 'about';
+  const fixedTools =
+    input.localTools ??
+    (about ? aboutInterviewTools() : project?.readOnly ? project.tools : undefined);
   // The space's content — instructions, memory, files — under its own key.
   const spaceCipher = space ? await spaceCipherById(space.id) : null;
   const isCode = space?.kind === 'code';
@@ -817,6 +829,7 @@ async function readTurnSetting(input: ExecuteTurnInput) {
   return {
     space,
     project,
+    about,
     fixedTools,
     spaceCipher,
     isCode,
@@ -827,7 +840,11 @@ async function readTurnSetting(input: ExecuteTurnInput) {
     // space, else its own — never another chat's (sandbox-scope.ts).
     sandboxScope: sandboxScopeOf(input.chat, space),
     // A stakeholder's chat on a project has the project's tools and nothing else.
-    toolConfig: project?.readOnly ? { connectors: [PROJECTS_CONNECTOR] } : chosenTools,
+    toolConfig: about
+      ? { connectors: [] }
+      : project?.readOnly
+        ? { connectors: [PROJECTS_CONNECTOR] }
+        : chosenTools,
     // The layers that decide every call (tool-decision.ts): the
     // organization's locks, the person's lists for this kind of chat, the
     // space's settings, this chat's own answers.
@@ -848,6 +865,8 @@ type TurnSetting = Awaited<ReturnType<typeof readTurnSetting>>;
  */
 function startToolSurface(input: ExecuteTurnInput, setting: TurnSetting): Promise<TurnSurface> {
   const { toolConfig, limits, isCode, auto, project } = setting;
+  // The interview reaches for nothing of the organization's systems.
+  if (setting.about) return Promise.resolve(emptyToolSurface());
   const wallClockMs = limits?.wallClockMs ?? DEFAULT_TURN_LIMITS.wallClockMs;
   // The token must outlive the longest the turn can run: its wall clock
   // plus every minute it may spend parked behind a permission ask.
@@ -939,7 +958,8 @@ async function loadTurnContext(
   // A chat's first prompt is titled by the model beside the reply
   // (chat-title-tools.ts): started here, awaited just before the loop, so
   // the sidebar's refresh at turn end already shows the title.
-  const firstPrompt = input.chat.autoTitleAsked ? '' : latestUserPrompt(rows);
+  // The interview keeps the name it was given (about-chat.ts).
+  const firstPrompt = input.chat.autoTitleAsked || setting.about ? '' : latestUserPrompt(rows);
   const titling = firstPrompt
     ? autoTitleChat({
         subject: input.session.subject,
@@ -1119,8 +1139,11 @@ function turnUnavailable(
 }
 
 /** Tools a turn lets run without asking because of what the turn is. */
-function allowedByTurn(botTools: readonly LocalTool[], scripts: boolean): string[] {
+function allowedByTurn(botTools: readonly LocalTool[], scripts: boolean, about = false): string[] {
   return [
+    // The interview exists to write the person's document: they opened it
+    // for that, and read and edit what was saved on their Profile page.
+    ...(about ? [SET_MY_CONTEXT_TOOL] : []),
     // Handing a bot in the chat a task needs no second yes: the person
     // put it there (agent-ask-tool.ts refuses a bot that is not in the
     // chat, and bringing one in is a tool of its own that asks).
@@ -1327,10 +1350,13 @@ async function assembleTurnTools(
       .filter((tool) => tool.deferred === true)
       .map((tool) => ({ connector: PLATFORM_CONNECTOR, label: PLATFORM_LABEL, def: tool.def })),
   ];
-  const discoveryTool = findToolsTool(discoverable, {
-    alwaysOffer: true,
-    unavailable: surface.unavailable === true,
-  });
+  // The interview has nothing to find.
+  const discoveryTool = setting.about
+    ? null
+    : findToolsTool(discoverable, {
+        alwaysOffer: true,
+        unavailable: surface.unavailable === true,
+      });
   const localTools = createLocalToolSet(
     discoveryTool ? [...offeredLocalTools, discoveryTool] : offeredLocalTools,
     // Which of the chat's own tools people call decides which are declared.
@@ -1396,7 +1422,7 @@ function turnPermissions(
 ): TurnPermissions {
   const { lockedTools, denied } = setting;
   const { surface, code } = context;
-  const layers = turnLayers(setting, allowedByTurn(tools.botTools, tools.scripts));
+  const layers = turnLayers(setting, allowedByTurn(tools.botTools, tools.scripts, setting.about));
   const unavailable = turnUnavailable(input, setting, code);
   return {
     decide: (name, kind) => decideTool(layers, name, kind),
@@ -1455,62 +1481,85 @@ async function turnPrompt(
   const connectBrief = localTools.has(LINK_TOOL)
     ? await connectBriefFor(input.session.subject)
     : null;
-  // The one reply that asks the person about themselves (person-context.ts):
-  // a regular chat's, counted by its prompts, and only where the form and
-  // the tool that keeps the answers are both there to call.
-  const aboutPersonSurvey =
-    !context.context.space &&
-    !input.chat.temporary &&
-    !input.voice &&
-    localTools.has(ASK_FORM_TOOL) &&
-    localTools.has(SET_MY_CONTEXT_TOOL) &&
-    (await claimAboutSurvey(input.session.subject));
+  // A regular chat's prompts are counted, and after a few of them the
+  // person is offered the questions about themselves, once
+  // (person-context.ts): the chat's page shows the offer above its message
+  // box and the questions are asked in a conversation of their own
+  // (about-chat.ts), so nothing of it is said to this turn's model.
+  if (!setting.about && !context.context.space && !input.chat.temporary && !input.voice) {
+    await claimAboutSurvey(input.session.subject);
+  }
+  // The interview is told the person's document whole, not its shorter version.
+  const aboutMarkdown = setting.about
+    ? await readPersonContext(input.session.subject)
+        .then((about) => about.markdown)
+        .catch(() => '')
+    : '';
+  const interviewNow = new Date();
   const sectionsWith = (summary: string | null) =>
-    buildSystemSections({
-      personName: person?.displayName ?? person?.email ?? null,
-      orgName: null,
-      space: context.context.space
-        ? { ...context.context.space, code: code?.prompt ?? null }
-        : null,
-      userMemoryText: context.context.userMemoryText,
-      aboutPersonText: context.context.aboutPersonText,
-      teamsText: context.context.teamsText,
-      aboutPersonSurvey,
-      chatSummary: summary,
-      chatFiles: context.context.chatFiles,
-      hasTools: surface.tools.length > 0 || localTools.defs().length > 0,
-      // The connectors' brief; what the platform keeps behind find_tools
-      // is named by its own (hasPlatformTools).
-      hasDiscoverableTools: surface.discoverable.length > 0,
-      hasDeferredBuiltIns: deferredBuiltIns,
-      hasPlatformTools: localTools.has(LINK_TOOL),
-      hasKnowledge: surface.tools.some((tool) => tool.name === 'search_knowledge'),
-      voice: input.voice === true,
-      hasDelegate: delegate !== null,
-      hasScripts: localTools.has(EXECUTE_TOOLS_TOOL),
-      // A caller with its own local tools offers only those.
-      hasTasks: !fixedTools,
-      projectBrief: setting.project?.brief ?? null,
-      // outlook_search_users is a `microsoft` tool, not a core connector,
-      // so it is almost always in `discoverable` rather than offered up
-      // front — the brief has to work whichever bucket it is in.
-      hasDirectory:
-        surface.tools.some((tool) => tool.name === 'outlook_search_users') ||
-        surface.discoverable.some((entry) => entry.def.name === 'outlook_search_users'),
-      hasSandbox: sandboxOn,
-      // The same condition chat-local-tools.ts offers the remember tools under.
-      canRemember: !readOnly,
-      filesAllowed,
-      chartsAllowed,
-      pythonAllowed,
-      autoMode: setting.auto,
-      agentsBrief,
-      connectBrief,
-      timeZone: input.timeZone ?? null,
-      seenTimeZone: input.seenTimeZone ?? null,
-      workday: { from: briefingPrefs.activeFrom, to: briefingPrefs.activeTo },
-      now: new Date(),
-    });
+    setting.about
+      ? [
+          ...buildInterviewSections({
+            personName: person?.displayName ?? person?.email ?? null,
+            memoryText: context.context.userMemoryText,
+            aboutMarkdown,
+            teamsText: context.context.teamsText,
+            now: interviewNow,
+          }),
+          ...(summary
+            ? [
+                {
+                  origin: 'summary' as const,
+                  text: `Earlier in this conversation (summarized):\n${summary}`,
+                  changes: true,
+                },
+              ]
+            : []),
+        ]
+      : buildSystemSections({
+          personName: person?.displayName ?? person?.email ?? null,
+          orgName: null,
+          space: context.context.space
+            ? { ...context.context.space, code: code?.prompt ?? null }
+            : null,
+          userMemoryText: context.context.userMemoryText,
+          aboutPersonText: context.context.aboutPersonText,
+          teamsText: context.context.teamsText,
+          chatSummary: summary,
+          chatFiles: context.context.chatFiles,
+          hasTools: surface.tools.length > 0 || localTools.defs().length > 0,
+          // The connectors' brief; what the platform keeps behind find_tools
+          // is named by its own (hasPlatformTools).
+          hasDiscoverableTools: surface.discoverable.length > 0,
+          hasDeferredBuiltIns: deferredBuiltIns,
+          hasPlatformTools: localTools.has(LINK_TOOL),
+          hasKnowledge: surface.tools.some((tool) => tool.name === 'search_knowledge'),
+          voice: input.voice === true,
+          hasDelegate: delegate !== null,
+          hasScripts: localTools.has(EXECUTE_TOOLS_TOOL),
+          // A caller with its own local tools offers only those.
+          hasTasks: !fixedTools,
+          projectBrief: setting.project?.brief ?? null,
+          // outlook_search_users is a `microsoft` tool, not a core connector,
+          // so it is almost always in `discoverable` rather than offered up
+          // front — the brief has to work whichever bucket it is in.
+          hasDirectory:
+            surface.tools.some((tool) => tool.name === 'outlook_search_users') ||
+            surface.discoverable.some((entry) => entry.def.name === 'outlook_search_users'),
+          hasSandbox: sandboxOn,
+          // The same condition chat-local-tools.ts offers the remember tools under.
+          canRemember: !readOnly,
+          filesAllowed,
+          chartsAllowed,
+          pythonAllowed,
+          autoMode: setting.auto,
+          agentsBrief,
+          connectBrief,
+          timeZone: input.timeZone ?? null,
+          seenTimeZone: input.seenTimeZone ?? null,
+          workday: { from: briefingPrefs.activeFrom, to: briefingPrefs.activeTo },
+          now: new Date(),
+        });
   const sections = sectionsWith(context.chatSummary?.content ?? null);
   return {
     history,
@@ -1539,6 +1588,7 @@ async function executeTurnBody(
     chatTitle: input.chat.title,
     cipher: input.cipher,
     hasBackgroundWork: () => holds > 0,
+    ...(input.chat.kind === 'about' ? { purpose: 'user_context' as const } : {}),
     model: {
       provider: input.llm.providerName,
       model: input.llm.model,
@@ -1733,7 +1783,7 @@ async function executeTurnBody(
     // turn is the person's own doing, and a failure has nothing to page
     // them about. Only the owner can ever start a turn, so they're the
     // only one waiting on it.
-    if (outcome.status === 'completed') {
+    if (outcome.status === 'completed' && !setting.about) {
       notifyChatReplyDesktop({
         ownerSubject: input.session.subject,
         chatId: input.chat.id,
@@ -1832,6 +1882,7 @@ export async function runTurnToolAgain(
     chatTitle: input.chat.title,
     cipher: input.cipher,
     hasBackgroundWork: () => holds > 0,
+    ...(input.chat.kind === 'about' ? { purpose: 'user_context' as const } : {}),
     model: {
       provider: input.llm.providerName,
       model: input.llm.model,

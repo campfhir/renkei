@@ -1224,11 +1224,9 @@ describe('what the person told Renkei about themselves', () => {
     expect(prompt).toContain('Runs finance operations.');
   });
 
-  it('with nothing told, nothing is said; the one ask names the form and the tool that keeps it', () => {
+  it('with nothing told, nothing is said, and the chat is never told to ask: the questions have a conversation of their own', () => {
     expect(buildSystemPrompt(base)).not.toContain('About this person');
     expect(buildSystemPrompt(base)).not.toContain('renkei_set_my_context');
-    const asking = buildSystemPrompt({ ...base, aboutPersonSurvey: true });
-    expect(asking).toContain('chat_ask_form');
-    expect(asking).toContain('renkei_set_my_context');
+    expect(buildSystemPrompt(base)).not.toContain('chat_ask_form');
   });
 });

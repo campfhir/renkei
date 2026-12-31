@@ -42,6 +42,51 @@ export const chatScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'chats.listOwned',
+    name: "an 'about' chat is listed only when every kind is asked for",
+    fixture: {
+      ...fixture,
+      chats: [
+        ...(fixture.chats ?? []),
+        chatRow({
+          id: uid(291),
+          owner_subject: ANN,
+          kind: 'about',
+          title: 'About you',
+          last_message_at: at(30),
+          created_at: at(29),
+          updated_at: at(30),
+        }),
+      ],
+    },
+    run: async (store) => [
+      ids(await store.chats.listOwned(ANN, { limit: 50 })),
+      ids(await store.chats.listOwned(ANN, { limit: 50, everyKind: true })),
+      // Not a chat the "load more" button counts, nor one the idle sweep archives.
+      await store.chats.hasOwnedBefore(ANN, at(31)),
+      await store.chats.hasOwnedBefore(CAT, at(31)),
+      (await store.chats.archiveIdle(ANN, at(40))).includes(uid(291)),
+    ],
+  },
+  {
+    method: 'chats.findAbout',
+    name: "the owner's latest 'about' chat; none for someone without one",
+    fixture: {
+      ...fixture,
+      chats: [
+        ...(fixture.chats ?? []),
+        chatRow({ id: uid(291), owner_subject: ANN, kind: 'about', created_at: at(29) }),
+        chatRow({ id: uid(292), owner_subject: ANN, kind: 'about', created_at: at(31) }),
+        chatRow({ id: uid(293), owner_subject: BOB, kind: 'about', created_at: at(35) }),
+      ],
+    },
+    run: async (store) => [
+      (await store.chats.findAbout(ANN))?.id,
+      (await store.chats.findAbout(BOB))?.kind,
+      await store.chats.findAbout(CAT),
+    ],
+  },
+  {
     method: 'chats.hasOwnedBefore',
     name: 'only chats with a message count',
     fixture,
@@ -152,6 +197,7 @@ export const chatScenarios: Scenario<DataStore>[] = [
           lastMessageAt: chat.lastMessageAt,
           autoTitleAsked: chat.autoTitleAsked,
           temporary: chat.temporary,
+          kind: chat.kind,
         },
         count: (await store.chats.listOwned(CAT, { limit: 10 })).length,
       };
