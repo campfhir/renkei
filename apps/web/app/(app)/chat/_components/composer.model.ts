@@ -11,8 +11,7 @@
  * and what came back; what the composer decides from that — where a choice
  * of files goes, whether chips fold into a counter, what the button in the
  * send slot is and whether it is on, what Send does with files still being
- * placed, when the suggested prompts show over the box and what a press on
- * one does, what the box says while idle, running or dictating — is here,
+ * placed, when the suggested prompts show and what a press on one does, what the box says while idle, running or dictating — is here,
  * and tested in composer.model.test.ts.
  */
 
@@ -51,7 +50,7 @@ export interface NamedFile {
   name: string;
 }
 
-/** How many suggested prompts show over the box at most, wherever the composer stands. */
+/** How many suggested prompts show at most, wherever the composer stands. */
 export const MAX_SUGGESTIONS = 3;
 
 export interface ComposerState<F extends NamedFile = NamedFile> {
@@ -513,11 +512,14 @@ export function stopBesideSend(state: ComposerState, context: { running: boolean
 }
 
 /**
- * The suggested prompts over the box: up to three, one line each, or none.
- * They are for an empty box with nothing else going on: they go once
- * something is typed or attached, while a reply runs, while an earlier
- * message is being rewritten, during dictation and while the composer asks
- * about files. On a wide window they are always there; on a phone they
+ * The suggested prompts: up to three, or none. They are for an empty box
+ * with nothing else going on: they go once something is typed or attached,
+ * while a reply runs, while an earlier message is being rewritten, during
+ * dictation and while the composer asks about files.
+ *
+ * In a chat they are the last thing in the thread, on the person's side
+ * (`inThread`), and scroll with it, so they are there at any width. Over
+ * the box (Home) they are always there on a wide window; on a phone they
  * would take room from the page for something only of use to a person
  * about to write, so there they wait until the person is in the box
  * (`focused`).
@@ -530,7 +532,14 @@ export interface SuggestionRow {
 
 export function suggestionRow(
   state: ComposerState,
-  context: { suggestions: readonly string[]; running: boolean; editing: boolean; disabled: boolean }
+  context: {
+    suggestions: readonly string[];
+    running: boolean;
+    editing: boolean;
+    disabled: boolean;
+    /** Drawn at the foot of the thread, not over the box. */
+    inThread?: boolean;
+  }
 ): SuggestionRow | null {
   if (context.running || context.editing || context.disabled) return null;
   if (hasDraft(state) || state.uploading > 0 || state.pendingBatch || state.dictating) return null;
@@ -541,7 +550,7 @@ export function suggestionRow(
     if (prompts.length === MAX_SUGGESTIONS) break;
   }
   if (prompts.length === 0) return null;
-  return { prompts, when: state.focused ? 'always' : 'wide' };
+  return { prompts, when: context.inThread || state.focused ? 'always' : 'wide' };
 }
 
 /** How long a problem floats above the box: long enough to read a line or two. */

@@ -56,9 +56,9 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: 'changed',
-        title: 'Suggested prompts float over the chat',
+        title: 'Suggested prompts end the chat thread',
         detail:
-          'In a chat the suggested prompts now sit over the foot of the thread, above the message box, and no longer take a row of it.',
+          'In a chat the suggested prompts now come after the last reply, on your side of the thread, each shown whole. Pressing one puts it in the message box and the others go; empty the box and they are back.',
       },
       {
         kind: 'changed',

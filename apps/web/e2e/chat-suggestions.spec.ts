@@ -1,8 +1,9 @@
 /**
  * A chat's suggested prompts end to end: after a reply the page asks the
  * server, the stand-in model (e2e/support/stub-model.ts) suggests two
- * prompts, they show over the message box, and a press puts one in the box
- * without sending it. On a phone they wait until the person is in the box.
+ * prompts, they end the thread on the person's side, and a press puts one
+ * in the box without sending it. Emptying the box brings them back, on a
+ * phone too.
  *
  * When the row shows and what a press does are composer.model.test.ts's;
  * when a set is written, kept and written anew is
@@ -38,11 +39,18 @@ test('chat suggestions: a press puts the suggested prompt in the box, unsent', a
     await expect(row.getByRole('button')).toHaveText(prompts);
 
     const box = page.getByRole('textbox', { name: 'Message' });
-    // The row floats over the foot of the thread: it ends where the box's band begins.
-    const [rowBox, boxBox] = [await row.boundingBox(), await box.boundingBox()];
-    if (!rowBox || !boxBox) throw new Error('the row or the box is not drawn');
+    // They are in the thread, above the box, and on the right as the person's messages are.
+    await expect(page.locator('[data-chat-scroll]').getByLabel('Suggestions')).toHaveCount(1);
+    const chip = row.getByRole('button').first();
+    const [rowBox, chipBox, boxBox] = [
+      await row.boundingBox(),
+      await chip.boundingBox(),
+      await box.boundingBox(),
+    ];
+    if (!rowBox || !chipBox || !boxBox) throw new Error('the suggestions or the box are not drawn');
     expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(boxBox.y);
-    expect(await row.evaluate((el) => getComputedStyle(el).position)).toBe('absolute');
+    expect(chipBox.x + chipBox.width).toBeCloseTo(rowBox.x + rowBox.width, 0);
+    expect(chipBox.x).toBeGreaterThan(rowBox.x);
     await reviewShot(page, { path: 'test-results/chat-suggestions.png' });
     await row.getByRole('button', { name: prompts[1] }).click();
     await expect(box).toHaveValue(prompts[1]);
@@ -51,14 +59,17 @@ test('chat suggestions: a press puts the suggested prompt in the box, unsent', a
     await expect(row).toHaveCount(0);
     await expect(page.getByRole('main').getByText(prompts[1])).toHaveCount(1);
 
-    // On a phone the row waits until the person is in the box.
-    await box.fill('');
+    await reviewShot(page, { path: 'test-results/chat-suggestions-picked.png' });
+
+    // On a phone too they stay away while the box holds something, and are
+    // back once it is emptied, without waiting for the person to be in the box.
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(row).toBeVisible();
+    await expect(row).toHaveCount(0);
+    await reviewShot(page, { path: 'test-results/chat-suggestions-picked-phone.png' });
+    await box.fill('');
     await page.getByRole('heading', { level: 1 }).first().click();
-    await expect(row).toBeHidden();
-    await box.focus();
-    await expect(row).toBeVisible();
+    await expect(row.getByRole('button')).toHaveText(prompts);
+    await reviewShot(page, { path: 'test-results/chat-suggestions-phone.png' });
   } finally {
     await removeModel(page.request, modelId);
   }
