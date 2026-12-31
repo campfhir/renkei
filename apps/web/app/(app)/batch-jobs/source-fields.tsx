@@ -148,7 +148,10 @@ export default function SourceFields({
         ) : connectedShares.length === 0 ? (
           <p className="text-sm text-gray-500 dark:text-gray-400">
             You have not connected a file share yet. Connect one on the{' '}
-            <Link href={`/connectors`} className="text-blue-600 hover:underline dark:text-blue-400">
+            <Link
+              href={`/preferences/connectors`}
+              className="text-blue-600 hover:underline dark:text-blue-400"
+            >
               Connectors page
             </Link>{' '}
             first.
@@ -176,7 +179,7 @@ export default function SourceFields({
                 {unconnectedCount} more share{unconnectedCount === 1 ? '' : 's'} not shown — connect
                 {unconnectedCount === 1 ? ' it' : ' them'} on the{' '}
                 <Link
-                  href={`/connectors`}
+                  href={`/preferences/connectors`}
                   className="text-blue-600 hover:underline dark:text-blue-400"
                 >
                   Connectors page
@@ -364,7 +367,10 @@ export default function SourceFields({
         {removalBlocked && selectedShare ? (
           <p className={hintClass}>
             {removalBlocked}{' '}
-            <Link href={`/connectors`} className="text-blue-600 hover:underline dark:text-blue-400">
+            <Link
+              href={`/preferences/connectors`}
+              className="text-blue-600 hover:underline dark:text-blue-400"
+            >
               Open Connectors
             </Link>
           </p>

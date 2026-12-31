@@ -306,7 +306,7 @@ export default function ToolsDialog({
                     {connectorLabel(key)}
                     {' — '}
                     <a
-                      href={`/connectors`}
+                      href={`/preferences/connectors`}
                       className="text-blue-600 hover:underline dark:text-blue-400"
                     >
                       not linked yet

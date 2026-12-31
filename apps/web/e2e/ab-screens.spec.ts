@@ -119,7 +119,7 @@ test('the high-use screens, light and dark', async ({ page, person: _person, req
       ready: (p) => p.getByRole('textbox', { name: 'Message' }),
     },
     { name: '02-chat-artifacts', path: '/chat/artifacts', ready: heading('Artifacts') },
-    { name: '03-chat-memory', path: '/chat/memory', ready: heading('Memory') },
+    { name: '03-chat-memory', path: '/preferences/memory', ready: heading('Memory') },
     { name: '04-agents', path: '/agents', ready: heading('Bots') },
     { name: '05-agent-new', path: '/agents/new', ready: (p) => p.getByRole('main') },
     { name: '06-agent', path: `/agents/${agentId}`, ready: (p) => p.getByRole('main') },
@@ -131,7 +131,7 @@ test('the high-use screens, light and dark', async ({ page, person: _person, req
       ready: (p) => p.getByRole('textbox', { name: 'Message' }),
     },
     { name: '10-home', path: '/home', ready: (p) => p.getByRole('main') },
-    { name: '11-connectors', path: '/connectors', ready: heading('Connect what you use') },
+    { name: '11-connectors', path: '/preferences/connectors', ready: heading('Connectors') },
     { name: '12-preferences', path: '/preferences', ready: (p) => p.getByRole('main') },
     { name: '13-spaces', path: '/spaces', ready: (p) => p.getByRole('main') },
     {

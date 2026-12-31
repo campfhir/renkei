@@ -31,40 +31,40 @@ it in passing (a step in the welcome tour, say) but nothing walks through it.
 
 ## Chat
 
-| Feature                      | Where                   | Audience | Tour                                 | Status  |
-| ---------------------------- | ----------------------- | -------- | ------------------------------------ | ------- |
-| Composer, tools, model, send | `/[slug]/chat/[id]`     | everyone | `chat`                               | Covered |
-| Attachments                  | composer                | everyone | `chat-composer-more`                 | Covered |
-| Prompt picker (`/`)          | composer                | everyone | `chat-composer-more`                 | Covered |
-| Voice mode and dictation     | composer                | everyone | `chat-composer-more`                 | Covered |
-| Compaction (`/compact`)      | thread                  | everyone | `chat-composer-more`                 | Partial |
-| Tool permission asks         | thread                  | everyone | `chat-permission`                    | Covered |
-| Sharing a chat               | thread title bar        | everyone | `chat-composer-more`                 | Covered |
-| Spaces                       | `/[slug]/spaces`        | everyone | `spaces`, `space`                    | Covered |
-| Code spaces                  | `/[slug]/code`          | everyone | `code`, `code-new`                   | Covered |
-| Code pane file tree          | code pane, tree heading | everyone | `code-tree`                          | Covered |
-| Notebooks in the code pane   | code pane, a `.ipynb`   | everyone | `code-notebook`                      | Covered |
-| Prompt libraries             | `/[slug]/chat/prompts`  | everyone | `prompt-libraries`, `prompt-library` | Covered |
-| Memory                       | `/[slug]/chat/memory`   | everyone | `memory`                             | Covered |
+| Feature                      | Where                         | Audience | Tour                                 | Status  |
+| ---------------------------- | ----------------------------- | -------- | ------------------------------------ | ------- |
+| Composer, tools, model, send | `/[slug]/chat/[id]`           | everyone | `chat`                               | Covered |
+| Attachments                  | composer                      | everyone | `chat-composer-more`                 | Covered |
+| Prompt picker (`/`)          | composer                      | everyone | `chat-composer-more`                 | Covered |
+| Voice mode and dictation     | composer                      | everyone | `chat-composer-more`                 | Covered |
+| Compaction (`/compact`)      | thread                        | everyone | `chat-composer-more`                 | Partial |
+| Tool permission asks         | thread                        | everyone | `chat-permission`                    | Covered |
+| Sharing a chat               | thread title bar              | everyone | `chat-composer-more`                 | Covered |
+| Spaces                       | `/[slug]/spaces`              | everyone | `spaces`, `space`                    | Covered |
+| Code spaces                  | `/[slug]/code`                | everyone | `code`, `code-new`                   | Covered |
+| Code pane file tree          | code pane, tree heading       | everyone | `code-tree`                          | Covered |
+| Notebooks in the code pane   | code pane, a `.ipynb`         | everyone | `code-notebook`                      | Covered |
+| Prompt libraries             | `/[slug]/preferences/prompts` | everyone | `prompt-libraries`, `prompt-library` | Covered |
+| Memory                       | `/[slug]/preferences/memory`  | everyone | `memory`                             | Covered |
 
 ## Account menu
 
-| Feature         | Where                   | Audience | Tour            | Status  |
-| --------------- | ----------------------- | -------- | --------------- | ------- |
-| Notifications   | `/[slug]/notifications` | everyone | `notifications` | Covered |
-| Preferences     | `/[slug]/preferences`   | everyone | `preferences`   | Covered |
-| Connectors page | `/[slug]/connectors`    | everyone | `connectors`    | Covered |
-| Tutorials       | `/[slug]/tutorials`     | everyone | `tutorials`     | Covered |
-| Batch jobs      | `/[slug]/batch-jobs`    | everyone | `batch-jobs`    | Covered |
-| My usage        | `/[slug]/utilization`   | everyone | `my-usage`      | Covered |
-| Activity        | `/[slug]/logs`          | everyone | `activity`      | Covered |
-| About           | `/[slug]/about`         | everyone | `about`         | Covered |
+| Feature         | Where                            | Audience | Tour            | Status  |
+| --------------- | -------------------------------- | -------- | --------------- | ------- |
+| Notifications   | `/[slug]/notifications`          | everyone | `notifications` | Covered |
+| Preferences     | `/[slug]/preferences`            | everyone | `preferences`   | Covered |
+| Connectors page | `/[slug]/preferences/connectors` | everyone | `connectors`    | Covered |
+| Tutorials       | `/[slug]/tutorials`              | everyone | `tutorials`     | Covered |
+| Batch jobs      | `/[slug]/batch-jobs`             | everyone | `batch-jobs`    | Covered |
+| Usage           | `/[slug]/activity`               | everyone | `my-usage`      | Covered |
+| Activity log    | `/[slug]/activity/log`           | everyone | `activity`      | Covered |
+| About           | `/[slug]/about`                  | everyone | `about`         | Covered |
 
 ## Connecting a connector (as yourself)
 
 The `connectors` tour covers the page: what it offers to connect, the search
 over the rest, the MCP endpoint, and that every card has a tour. Each product
-below is a card on `/[slug]/connectors` with a
+below is a card on `/[slug]/preferences/connectors` with a
 tour of its own, pinned to that card (`requires: ['card-…']`), so a person
 whose organization does not offer the product is not offered its tour
 either. The card tours start only on request — from Tutorials or a

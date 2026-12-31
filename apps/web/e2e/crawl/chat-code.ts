@@ -46,19 +46,19 @@ export const chatCodePages: CrawlPage[] = [
     expectText: 'Crawl chat space',
   },
   {
-    path: '/chat/prompts',
+    path: '/preferences/prompts',
     stage: async (stage) => {
       await library(stage);
     },
     expectText: 'Crawl library',
   },
   {
-    path: '/chat/prompts/[libraryId]',
-    stage: async (stage) => `/chat/prompts/${await library(stage)}`,
+    path: '/preferences/prompts/[libraryId]',
+    stage: async (stage) => `/preferences/prompts/${await library(stage)}`,
     expectText: 'Crawl prompt',
   },
   {
-    path: '/chat/memory',
+    path: '/preferences/memory',
     stage: async ({ api }) => {
       await send(api, 'post', '/api/chat/memory', { content: 'Crawl memory note' });
     },

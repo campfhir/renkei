@@ -44,7 +44,7 @@ const ICONS = { chat: 'i-chat', space: 'i-space', code: 'i-code', artifact: 'i-a
 
 const PAGES: OmniPage[] = [
   { label: 'Home', href: '/', icon: 'i-home' },
-  { label: 'Connectors', href: '/connectors', icon: 'i-plug' },
+  { label: 'Connectors', href: '/preferences/connectors', icon: 'i-plug' },
   { label: 'Preferences', href: '/preferences', icon: 'i-sliders' },
 ];
 
@@ -140,13 +140,13 @@ describe('finding', () => {
   it('finds a connector by a product inside it, and opens it with the words for the catalog', () => {
     const connectors = section(search('sharepoint'), 'Connectors');
     const microsoft = connectors.find((r) => /Microsoft 365/.test(r.label));
-    expect(microsoft?.href).toBe('/connectors?find=sharepoint#connector-microsoft');
+    expect(microsoft?.href).toBe('/preferences/connectors?find=sharepoint#connector-microsoft');
   });
 
   it('finds OnBase by its own name', () => {
     const connectors = section(search('onbase'), 'Connectors');
     expect(connectors.find((r) => /OnBase/.test(r.label))?.href).toBe(
-      '/connectors?find=onbase#connector-hyland'
+      '/preferences/connectors?find=onbase#connector-hyland'
     );
   });
 
@@ -159,8 +159,12 @@ describe('finding', () => {
   });
 
   it('adds the words to an address that has no element to scroll to', () => {
-    expect(withFind('/connectors', 'jira cloud')).toBe('/connectors?find=jira+cloud');
-    expect(withFind('/connectors#connector-x', 'x')).toBe('/connectors?find=x#connector-x');
+    expect(withFind('/preferences/connectors', 'jira cloud')).toBe(
+      '/preferences/connectors?find=jira+cloud'
+    );
+    expect(withFind('/preferences/connectors#connector-x', 'x')).toBe(
+      '/preferences/connectors?find=x#connector-x'
+    );
   });
 
   it('finds chat spaces and code spaces by name, each opened where it lives', () => {
@@ -438,6 +442,8 @@ describe('what the server says', () => {
 describe('a connector card', () => {
   it('is found by a word only its connector knows, and leads to the card', () => {
     const results = section(search('lakehouse'), 'Connectors');
-    expect(results.map((r) => r.href)).toEqual(['/connectors?find=lakehouse#connector-fabric']);
+    expect(results.map((r) => r.href)).toEqual([
+      '/preferences/connectors?find=lakehouse#connector-fabric',
+    ]);
   });
 });

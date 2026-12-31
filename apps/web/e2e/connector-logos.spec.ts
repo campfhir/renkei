@@ -155,7 +155,7 @@ test('connectors page: every card heading carries a mark that loads', async ({
 });
 
 async function checkCardMarks(page: Page, testInfo: TestInfo): Promise<void> {
-  await page.goto('/connectors');
+  await page.goto('/preferences/connectors');
   const headings = page.locator('[data-coach^="card-"] :is(h2, h3)');
   await expect(headings.first()).toBeVisible();
   const count = await headings.count();
@@ -179,7 +179,7 @@ async function checkCardMarks(page: Page, testInfo: TestInfo): Promise<void> {
   // The org-configured cards that once had no mark render where the org
   // runs those servers — here, because the test registered them. (Browser
   // secrets, the other one, needs the sandbox browser, an org-wide switch
-  // this read-only spec leaves alone; app/(app)/connectors/card-marks.test.ts
+  // this read-only spec leaves alone; app/(app)/preferences/connectors/card-marks.test.ts
   // guards it.)
   expect(seen.some((heading) => heading.includes('ADManager Plus'))).toBe(true);
   expect(seen.some((heading) => heading.includes('File shares'))).toBe(true);

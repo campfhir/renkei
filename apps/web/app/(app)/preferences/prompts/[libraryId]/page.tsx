@@ -3,7 +3,7 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { resolveResourceAccess } from '@/lib/chat/access';
 import { getLibrary, listPrompts } from '@/lib/chat/prompts';
-import LibraryView from '../../_components/library-view';
+import LibraryView from '../../../chat/_components/library-view';
 
 /** One prompt library: its prompts, editable by editors, shareable by the owner. */
 export default async function PromptLibraryPage({
@@ -13,7 +13,7 @@ export default async function PromptLibraryPage({
 }) {
   const { libraryId } = await params;
   const session = await getSessionFromCookies();
-  if (!session) redirect(signInUrl(`/chat/prompts/${libraryId}`));
+  if (!session) redirect(signInUrl(`/preferences/prompts/${libraryId}`));
   const access = await resolveResourceAccess(session.subject, 'prompt_library', libraryId);
   const library = access ? await getLibrary(libraryId) : null;
   if (!access || !library) notFound();

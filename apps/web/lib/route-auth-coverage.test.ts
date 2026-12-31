@@ -192,8 +192,8 @@ const REDIRECT_ONLY: Record<string, string> = {
  * Next recommends).
  */
 const GUARDED_BY_ACTION: Record<string, string> = {
-  '(app)/logs/page.tsx': 'searchLogs resolves the session and scope',
-  '(app)/utilization/page.tsx':
+  '(app)/activity/log/page.tsx': 'searchLogs resolves the session and scope',
+  '(app)/activity/page.tsx':
     "getUtilizationReport resolves the session; subject is the session's own",
   // The Salesforce connector types share their handlers (lib/salesforce-kinds.ts):
   // each route file names its type and calls one that guards itself.

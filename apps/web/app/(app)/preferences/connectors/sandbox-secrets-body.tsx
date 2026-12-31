@@ -21,7 +21,7 @@ import ConnectorIcon from '@/components/connector-icon';
 import { useState } from 'react';
 import { getJson, sendJson, sendJsonFull } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { inputClass } from '../admin/file-shares/share-config-fields';
+import { inputClass } from '../../admin/file-shares/share-config-fields';
 import { badgeToneClass, buttonClass } from '@renkei/ui';
 
 export interface SecretView {

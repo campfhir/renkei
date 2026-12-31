@@ -159,7 +159,7 @@ export default async function AdminConnectorPage({
 
       <p className="text-xs text-gray-500 dark:text-gray-400">
         People connect their own account from{' '}
-        <Link href={`/connectors`} className="underline">
+        <Link href={`/preferences/connectors`} className="underline">
           Connectors
         </Link>
         , where this appears in their catalog once it is enabled here.

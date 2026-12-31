@@ -43,7 +43,7 @@ A credential belongs to one server held one way: it is dropped when the server m
 
 ## How a person adds and connects one
 
-Each offered server is an entry in the person's connector catalog (`mcpServerEntries`, `lib/connectors/user-catalog.ts`) under its own name, with the first line of the admin's context as its summary, in the group "Set up by your organization". Offered means enabled, not switched off under `mcp-<slug>`, in the person's audience, and usable: a server on the organization's credential is held back until that credential is stored. **Add** puts a card of its own on `/connectors` (`mcp-server-card.tsx`).
+Each offered server is an entry in the person's connector catalog (`mcpServerEntries`, `lib/connectors/user-catalog.ts`) under its own name, with the first line of the admin's context as its summary, in the group "Set up by your organization". Offered means enabled, not switched off under `mcp-<slug>`, in the person's audience, and usable: a server on the organization's credential is held back until that credential is stored. **Add** puts a card of its own on `/preferences/connectors` (`mcp-server-card.tsx`).
 
 A server is **taken up**, and only then are its tools the person's (`takenUp`, `@renkei/connector-mcp`): for `oauth`, when they hold its grant; for `org` and `none`, when they added it. So adding an open or organization server is not a layout preference, as it is for a built-in connector: removing it takes its tools away, and the person's connector selections feed the tool-surface version.
 
@@ -52,7 +52,7 @@ For a server that signs people in, **Connect** on the card is the MCP authorizat
 1. `GET /api/mcp-servers/<id>/authorize` asks the delegate to `mcp/prepare` the server.
 2. The delegate discovers the authorization server (the 401 challenge's `resource_metadata`, else the well-known documents; RFC 9728 / RFC 8414) and saves the endpoints on the row. With no client yet and a registration endpoint on offer it registers Renkei (RFC 7591) — as a public PKCE client when the server allows it, else with a secret it seals on the row. With no registration endpoint it answers `NEEDS_CLIENT` and the admin must enter a client ID.
 3. The browser is redirected to the server's authorization endpoint (Authorization Code + PKCE S256, with the RFC 8707 `resource` indicator naming the MCP server). The state, verifier and subject sit on a `pending_oidc_signin` row, bound to the browser by the usual connect cookie.
-4. The shared `/api/oauth/callback` recognises `mcp:<id>`, has the delegate exchange the code (`oauth/exchange`) and seal the tokens (`grant/commit`), lists the server's tools once, and returns the person to `/connectors`.
+4. The shared `/api/oauth/callback` recognises `mcp:<id>`, has the delegate exchange the code (`oauth/exchange`) and seal the tokens (`grant/commit`), lists the server's tools once, and returns the person to `/preferences/connectors`.
 
 The grant is an ordinary `provider_grants` row under provider **`mcp:<server id>`**, keyed by the person (the flow carries no identity claim), so everything that is true of other grants is true here: sealed under the person's own key, held, refreshed and dialed only by the delegate, deleted on disconnect (which also revokes at the server where it offers revocation) and when the admin deletes the server.
 

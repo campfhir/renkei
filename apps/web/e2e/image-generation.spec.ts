@@ -589,7 +589,7 @@ test('My usage and Organization usage count the pictures in KB/MB/GB with their 
   await usage(page.request, request);
 
   // Mine: two pictures, 122 tokens in and 8.3k out.
-  await page.goto(`/utilization`);
+  await page.goto(`/activity`);
   const mine = page.getByRole('main').getByTestId('image-usage-card');
   await expect(mine).toBeVisible();
   await expect(mine.getByTestId('image-usage-count')).toHaveText('2');
@@ -680,7 +680,7 @@ test('the Tokens chart shows images by colour beside chat and bots, hour by hour
 
   // My usage charts the same buckets, read for this person alone: today's
   // bar carries the pictures drawn for them, and there is still no Images switch.
-  await page.goto(`/utilization`);
+  await page.goto(`/activity`);
   await expect(main.getByTestId('image-usage-card')).toBeVisible();
   await expect(main.getByRole('button', { name: 'Images', exact: true })).toHaveCount(0);
   await expect(imageBars).toHaveCount(1);

@@ -203,7 +203,10 @@ export default function WatchesPanel({
       ) : canEdit ? (
         <p className="text-xs text-gray-500 dark:text-gray-400">
           Something missing?{' '}
-          <Link href="/connectors" className="text-blue-600 hover:underline dark:text-blue-400">
+          <Link
+            href="/preferences/connectors"
+            className="text-blue-600 hover:underline dark:text-blue-400"
+          >
             Connect it
           </Link>{' '}
           and it shows up here.

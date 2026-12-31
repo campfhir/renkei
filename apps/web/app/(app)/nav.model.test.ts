@@ -46,7 +46,7 @@ describe('which row a path is on', () => {
   });
 
   it('is never New chat: a chat the person is in is lit in their list of chats', () => {
-    for (const path of ['/chat/abc', '/spaces/1', '/chat/memory', '/chat/artifacts']) {
+    for (const path of ['/chat/abc', '/spaces/1', '/preferences/memory', '/chat/artifacts']) {
       expect(on('New chat', path)).toBe(false);
     }
   });
@@ -81,21 +81,19 @@ describe('which row a path is on', () => {
 });
 
 describe('the account menu', () => {
-  it('holds what a person sets up, what is kept for them, their records, and About', () => {
-    expect(account(PERSON)).toEqual([
-      ['Notifications', 'Preferences', 'Connectors'],
-      ['Prompt libraries', 'Memory'],
-      ['My usage', 'Activity'],
-      ['About'],
-    ]);
+  it('holds what a person sets up, their records, and About', () => {
+    expect(account(PERSON)).toEqual([['Notifications', 'Preferences'], ['Activity'], ['About']]);
+  });
+
+  it('leaves Connectors, Prompt libraries and Memory to Preferences, and usage to Activity', () => {
+    const rows = account({ ...OPERATOR, toursEnabled: true, seesBatchJobs: true }).flat();
+    for (const name of ['Connectors', 'Prompt libraries', 'Memory', 'My usage']) {
+      expect(rows).not.toContain(name);
+    }
   });
 
   it('offers Batch jobs only to a person it is shown to', () => {
-    expect(account({ ...PERSON, seesBatchJobs: true })[2]).toEqual([
-      'Batch jobs',
-      'My usage',
-      'Activity',
-    ]);
+    expect(account({ ...PERSON, seesBatchJobs: true })[1]).toEqual(['Batch jobs', 'Activity']);
     expect(searchPlaces(PERSON).map((row) => row.label)).not.toContain('Batch jobs');
   });
 
@@ -111,9 +109,16 @@ describe('the account menu', () => {
 describe('what the search finds', () => {
   it('finds the Library and the pages it links to by the names people know', () => {
     const found = labels(searchPlaces(PERSON));
-    for (const name of ['Library', 'Artifacts', 'Files', 'New chat', 'Memory']) {
+    for (const name of ['Library', 'Artifacts', 'Files', 'New chat']) {
       expect(found).toContain(name);
     }
+  });
+
+  it('finds the Preferences sections people ask for by name, each at its own page', () => {
+    const found = new Map(searchPlaces(PERSON).map((row) => [row.label, row.href]));
+    expect(found.get('Connectors')).toBe('/preferences/connectors');
+    expect(found.get('Prompt libraries')).toBe('/preferences/prompts');
+    expect(found.get('Memory')).toBe('/preferences/memory');
   });
 
   it('lists each address once', () => {

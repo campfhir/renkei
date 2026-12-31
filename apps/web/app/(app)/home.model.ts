@@ -482,7 +482,7 @@ export function centredLine(state: HomeState): string | null {
 }
 
 /** Where Home sends a person to connect something: Connectors, which brings them back here. */
-export const CONNECT_HREF = withBack('/connectors', '/');
+export const CONNECT_HREF = withBack('/preferences/connectors', '/');
 
 /**
  * What Home says over a briefing written with nothing of the person's own

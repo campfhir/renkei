@@ -26,15 +26,17 @@ describe('where a person goes back to after connecting', () => {
       '/api/test/session',
       `/${'a'.repeat(600)}`,
     ]) {
-      expect(returnPath(value)).toBe('/connectors');
+      expect(returnPath(value)).toBe('/preferences/connectors');
     }
   });
 
   it('says what was connected on the way back', () => {
     expect(connectedPath('/', 'microsoft')).toBe('/?connected=microsoft');
     expect(connectedPath('/chat/abc?x=1', 'jira')).toBe('/chat/abc?x=1&connected=jira');
-    expect(connectedPath(undefined, 'zoom')).toBe('/connectors?connected=zoom');
-    expect(connectedPath('https://evil.example/', 'zoom')).toBe('/connectors?connected=zoom');
+    expect(connectedPath(undefined, 'zoom')).toBe('/preferences/connectors?connected=zoom');
+    expect(connectedPath('https://evil.example/', 'zoom')).toBe(
+      '/preferences/connectors?connected=zoom'
+    );
   });
 
   it('and the note comes off the address once it has been said', () => {
@@ -45,9 +47,9 @@ describe('where a person goes back to after connecting', () => {
 
 describe('a link to Connectors that comes back', () => {
   it('names the page it is on, and keeps the connector it points at', () => {
-    expect(withBack('/connectors', '/')).toBe('/connectors?back=%2F');
-    expect(withBack('/connectors?find=zoom#connector-zoom', '/chat/abc')).toBe(
-      '/connectors?find=zoom&back=%2Fchat%2Fabc#connector-zoom'
+    expect(withBack('/preferences/connectors', '/')).toBe('/preferences/connectors?back=%2F');
+    expect(withBack('/preferences/connectors?find=zoom#connector-zoom', '/chat/abc')).toBe(
+      '/preferences/connectors?find=zoom&back=%2Fchat%2Fabc#connector-zoom'
     );
   });
 
@@ -55,7 +57,7 @@ describe('a link to Connectors that comes back', () => {
     expect(returnCookie('/chat/abc')).toBe(
       'renkei_connect_return=%2Fchat%2Fabc; Path=/; Max-Age=600; SameSite=Lax'
     );
-    expect(returnCookie('//evil.example')).toContain('=%2Fconnectors;');
+    expect(returnCookie('//evil.example')).toContain('=%2Fpreferences%2Fconnectors;');
   });
 });
 
@@ -75,7 +77,11 @@ describe('a connect that a chat’s card started', () => {
 
   it('switches nothing on for a return to any other page', () => {
     expect(offeredReturn('/?offered=jira')).toEqual({ back: '/', chatId: null, offered: [] });
-    expect(offeredReturn(undefined)).toEqual({ back: '/connectors', chatId: null, offered: [] });
+    expect(offeredReturn(undefined)).toEqual({
+      back: '/preferences/connectors',
+      chatId: null,
+      offered: [],
+    });
     expect(offeredReturn(`/chat/${chat}`).offered).toEqual([]);
   });
 });

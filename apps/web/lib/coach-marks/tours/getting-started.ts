@@ -37,14 +37,14 @@ export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
         title: 'Your chats',
         target: 'nav-chat',
         placement: 'right',
-        body: 'New chat starts one, and your recent chats are listed here. Spaces group chats; prompt libraries and Memory, what the assistant has learned about you, are behind your avatar.',
+        body: 'New chat starts one, and your recent chats are listed here. Spaces group chats; prompt libraries and Memory, what the assistant has learned about you, are in Preferences.',
       },
       {
         id: 'account',
         title: 'Your account menu',
         target: 'nav-account',
         placement: 'bottom',
-        body: 'Notifications, preferences, connectors and your usage live behind your avatar, along with Tutorials, where you can replay this tour or start another.',
+        body: 'Notifications, Preferences, where your connectors are, and Activity, with your usage, live behind your avatar, along with Tutorials, where you can replay this tour or start another.',
       },
       {
         id: 'done',

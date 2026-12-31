@@ -30,7 +30,7 @@ export interface AppPlaceEntry {
 }
 
 const PREFERENCES = '/preferences';
-const CONNECTORS = '/connectors';
+const CONNECTORS = '/preferences/connectors';
 const ADMIN_SETTINGS = '/admin/settings';
 
 const SETTINGS: AppPlaceEntry[] = [

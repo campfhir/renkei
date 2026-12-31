@@ -35,7 +35,7 @@
  * shows — the open / organization / connected badges, Connect or
  * Disconnect, a server with no sign-in listing its tools on first sight,
  * what a refresh or a disconnect leaves — is
- * app/(app)/connectors/mcp-server-card.model.test.ts's; the admin form's
+ * app/(app)/preferences/connectors/mcp-server-card.model.test.ts's; the admin form's
  * rules are app/(app)/admin/mcp/server-manager.model.test.ts's.
  *
  * The person is the test's own; `mcp_servers` and the model roster are
@@ -164,7 +164,7 @@ test('an admin lists a server, a person connects it through the server’s own s
     await shot(page, testInfo, 'mcp-02-admin-checked');
 
     // ── 2. A person finds it by name among what they can connect ─────────
-    await page.goto('/connectors');
+    await page.goto('/preferences/connectors');
     await hydrated(page);
     await expect(page.getByRole('main').getByTestId(`mcp-server-${SLUG}`)).toHaveCount(0);
     const offers = page.getByRole('main').getByRole('region', { name: /you can connect$/ });
@@ -184,7 +184,7 @@ test('an admin lists a server, a person connects it through the server’s own s
     await card.getByRole('link', { name: 'Connect' }).click();
     // authorize → delegate prepare (registers Renkei) → stub /authorize →
     // /api/oauth/callback → delegate exchange + commit → tool list → back.
-    await page.waitForURL('**/connectors', COLD);
+    await page.waitForURL('**/preferences/connectors', COLD);
     const connected = page.getByRole('main').getByTestId(`mcp-server-${SLUG}`);
     await expect(connected.getByText('connected')).toBeVisible();
     await expect(connected.getByRole('button', { name: 'Tools (2)' })).toBeVisible();
@@ -307,7 +307,7 @@ test('an admin lists a server, a person connects it through the server’s own s
     await shot(page, testInfo, 'mcp-06-chat-act');
 
     // ── 5. Disconnect ends the grant and the cached tools ────────────────
-    await page.goto('/connectors');
+    await page.goto('/preferences/connectors');
     const again = page.getByRole('main').getByTestId(`mcp-server-${SLUG}`);
     await again.getByRole('button', { name: 'Refresh tools' }).click();
     // Refreshed from the server (which is back to two tools): the list opens on them.
@@ -330,7 +330,7 @@ test('the admin list and the connect card at phone width', async ({
   await shot(page, testInfo, 'mcp-08-admin-mobile');
 
   await addConnectors(page.request, [KEY]);
-  await page.goto('/connectors');
+  await page.goto('/preferences/connectors');
   const card = page.getByRole('main').getByTestId(`mcp-server-${SLUG}`);
   await expect(card.getByRole('link', { name: 'Connect' })).toBeVisible();
   // No horizontal scroll at phone width.
@@ -375,7 +375,7 @@ test('a server on the organization’s API key: nobody signs in, and whoever add
 
   // ── Not on the person's page, and none of its tools theirs, until added ──
   const serverId = await serverIdOf(page, SHARED_SLUG);
-  await page.goto('/connectors');
+  await page.goto('/preferences/connectors');
   await expect(page.getByRole('main').getByTestId(`mcp-server-${SHARED_SLUG}`)).toHaveCount(0);
   await addConnectors(page.request, [`mcp-${SHARED_SLUG}`]);
   await page.reload();
@@ -426,7 +426,7 @@ test('a server on OAuth client credentials: Renkei gets its own token, and the c
 
   // A person who adds it has its tools, and nobody was sent anywhere to sign in.
   await addConnectors(page.request, [`mcp-${CLIENT_SLUG}`]);
-  await page.goto('/connectors');
+  await page.goto('/preferences/connectors');
   const card = page.getByRole('main').getByTestId(`mcp-server-${CLIENT_SLUG}`);
   await expect(card.getByText('organization account')).toBeVisible();
   await expect(card.getByRole('link', { name: 'Connect' })).toHaveCount(0);

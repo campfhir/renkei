@@ -4,6 +4,7 @@ import { getDataStore } from '@renkei/db';
 import { wrapAsync } from '@campfhir/safe-functions/helpers';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
+import { PreferencesSectionBody } from '../section-body';
 import JiraConnector, { JiraNotEnabled } from './jira-connector';
 import JsmConnector from './jsm-connector';
 import JiraAdminConnector from './jira-admin-connector';
@@ -120,7 +121,7 @@ function catalogLabelOf(capabilityKey: string): string {
 export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) {
-    redirect(signInUrl(`/connectors`));
+    redirect(signInUrl(`/preferences/connectors`));
   }
 
   // Fresh, because this page is where selections are saved from: a route
@@ -138,8 +139,8 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   }, 'DB_ERROR' as const);
   if (!loaded.ok) {
     return (
-      <div className="mx-auto max-w-4xl">
-        <h1 className="mb-1 text-xl font-bold">Connectors</h1>
+      <div>
+        <h2 className="mb-1 text-lg font-semibold">Connectors</h2>
         <p className="text-sm text-red-700 dark:text-red-400">The database is unavailable.</p>
       </div>
     );
@@ -643,15 +644,10 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   };
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <div className="mb-6">
-        <h1 className="mb-1 text-xl font-bold">Connect what you use</h1>
-        <p className="text-sm text-gray-600 dark:text-gray-400">
-          Renkei can only help with what it can see. Each connection uses your own sign-in and sees
-          only what you can.
-        </p>
-      </div>
-
+    <PreferencesSectionBody
+      title="Connectors"
+      description="Each connection uses your own sign-in and sees only what you can."
+    >
       {/*
         Top to bottom, what a person came for: what they started and did not
         finish, what they have, what else there is, and last what only
@@ -726,6 +722,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
           </div>
         </section>
       </div>
-    </div>
+    </PreferencesSectionBody>
   );
 }

@@ -217,7 +217,7 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
 
   // --- Phone width: the card fits. ---
   await page.setViewportSize(MOBILE_VIEWPORT);
-  await page.goto('/connectors');
+  await page.goto('/preferences/connectors');
   await showDetails(page, card);
   await expect(card.getByText('Connected as')).toBeVisible();
   const overflow = await page.evaluate(

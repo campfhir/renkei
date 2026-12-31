@@ -10,6 +10,7 @@ import {
   getOrgCodeThemes,
   getThemePrefs,
 } from '@renkei/user-prefs';
+import { hasCodeHost } from '@/lib/code/access';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { listChatConnectors } from '@/lib/chat/tool-surface';
@@ -31,11 +32,14 @@ import { chatToolOptions } from '../tool-options';
  * what it does about the pull requests it opens, whether changed files flash in
  * the code pane, what Auto mode still asks
  * about, and, under Appearance, the themes code is
- * drawn in.
+ * drawn in. Someone with neither Bitbucket nor GitHub connected has no
+ * code space to set up, and is sent to the section list, which does not
+ * offer this page either.
  */
 export default async function CodePreferencesPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/preferences/code`));
+  if (!(await hasCodeHost(session.subject).catch(() => false))) redirect(`/preferences`);
   const [
     chatConnectors,
     codeDefault,

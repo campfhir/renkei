@@ -127,7 +127,7 @@ function onConnectors(
 ): (page: Page, request: APIRequestContext) => Promise<string> {
   return async (page, request) => {
     await connect(page, request);
-    return '/connectors';
+    return '/preferences/connectors';
   };
 }
 const atlassianApp = (connector: string) => async (page: Page) => {
@@ -221,7 +221,7 @@ const WALKS: Record<string, Walk> = {
         }),
         'libraryId'
       );
-      return `/chat/prompts/${libraryId}`;
+      return `/preferences/prompts/${libraryId}`;
     },
     spotlight: true,
   },
@@ -286,17 +286,17 @@ const WALKS: Record<string, Walk> = {
   'connect-github': { path: onConnectors(codeHost('github')), spotlight: true },
   'connect-microsoft': { path: onConnectors(microsoft), spotlight: true },
   // The rest are walked on a page without their card, every step centred.
-  'connect-salesforce-admin': { path: `/connectors`, spotlight: false },
-  'connect-jira-admin': { path: `/connectors`, spotlight: false },
-  'connect-entra-developer': { path: `/connectors`, spotlight: false },
-  'connect-salesforce': { path: `/connectors`, spotlight: false },
-  'connect-webex': { path: `/connectors`, spotlight: false },
-  'connect-zoom': { path: `/connectors`, spotlight: false },
-  'connect-onbase': { path: `/connectors`, spotlight: false },
-  'connect-onbase-admin': { path: `/connectors`, spotlight: false },
-  'connect-fileshares': { path: `/connectors`, spotlight: false },
-  'connect-mirth': { path: `/connectors`, spotlight: false },
-  'browser-secrets': { path: `/connectors`, spotlight: false },
+  'connect-salesforce-admin': { path: `/preferences/connectors`, spotlight: false },
+  'connect-jira-admin': { path: `/preferences/connectors`, spotlight: false },
+  'connect-entra-developer': { path: `/preferences/connectors`, spotlight: false },
+  'connect-salesforce': { path: `/preferences/connectors`, spotlight: false },
+  'connect-webex': { path: `/preferences/connectors`, spotlight: false },
+  'connect-zoom': { path: `/preferences/connectors`, spotlight: false },
+  'connect-onbase': { path: `/preferences/connectors`, spotlight: false },
+  'connect-onbase-admin': { path: `/preferences/connectors`, spotlight: false },
+  'connect-fileshares': { path: `/preferences/connectors`, spotlight: false },
+  'connect-mirth': { path: `/preferences/connectors`, spotlight: false },
+  'browser-secrets': { path: `/preferences/connectors`, spotlight: false },
   // A connector's own page: the seed registers Atlassian.
   'admin-connector-detail': { path: `/admin/connectors/atlassian`, spotlight: true },
 };

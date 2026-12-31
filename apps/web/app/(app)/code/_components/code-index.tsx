@@ -63,7 +63,7 @@ export default function CodeIndex({
             className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
           >
             {accessNotice}{' '}
-            <Link href={`/connectors`} className="underline">
+            <Link href={`/preferences/connectors`} className="underline">
               Open Connectors
             </Link>
             . A code space clones, pushes and opens pull requests with your own access on the

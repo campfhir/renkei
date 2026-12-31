@@ -78,13 +78,15 @@ test('app menu column: open by default, toggles and is remembered', async ({
   // does the operator's way to the Organization page.
   await page.getByRole('button', { name: 'Account menu' }).click();
   const menu = page.getByRole('menu');
-  await expect(menu.getByRole('menuitem', { name: 'Connectors' })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'My usage' })).toBeVisible();
-  // What the assistant keeps for the person moved here from the column.
-  await expect(menu.getByRole('menuitem', { name: 'Prompt libraries' })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'Memory' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Preferences' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Activity' })).toBeVisible();
+  // Connectors, Prompt libraries and Memory are sections of Preferences,
+  // and usage is Activity's first tab: none has a row of its own here.
+  for (const name of ['Connectors', 'Prompt libraries', 'Memory', 'My usage']) {
+    await expect(menu.getByRole('menuitem', { name })).toHaveCount(0);
+  }
   // Its rows carry glyphs too, Sign out included.
-  for (const name of ['Notifications', 'Preferences', 'Connectors', 'Organization', 'Sign out']) {
+  for (const name of ['Notifications', 'Preferences', 'Activity', 'Organization', 'Sign out']) {
     await expect(menu.getByRole('menuitem', { name }).locator('svg')).toHaveCount(1);
   }
   await shot('account-menu.png');

@@ -401,15 +401,15 @@ test('admin — cleaner script editor with types', async ({ page, sweep: _sweep 
 });
 
 test('connectors — grid', async ({ page, sweep: _sweep }, testInfo) => {
-  await page.goto(`/connectors`);
-  await expect(page.getByRole('heading', { name: 'Connect what you use', level: 1 })).toBeVisible();
+  await page.goto(`/preferences/connectors`);
+  await expect(page.getByRole('heading', { name: 'Connectors', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'MCP endpoint' })).toBeVisible();
   await shot(page, testInfo, 'connectors-grid');
 });
 
 test('my usage — surface breakdown and efficiency', async ({ page, sweep }, testInfo) => {
-  await page.goto(`/utilization`);
-  await expect(page.getByRole('heading', { name: 'My usage' })).toBeVisible();
+  await page.goto(`/activity`);
+  await expect(page.getByRole('heading', { name: 'Activity', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tokens by surface' })).toBeVisible();
   // The sweep's runs are this person's own, so their agents rank here.
   await expect(page.getByRole('heading', { name: 'Most efficient bots' })).toBeVisible();

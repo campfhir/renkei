@@ -14,6 +14,7 @@
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { connectBitbucket, prepareCodeHost } from './support/code-host';
 import { reviewShot } from './support/screens';
 
 const WIDTHS = [
@@ -130,7 +131,9 @@ for (const size of WIDTHS) {
     await main.locator('details', { hasText: 'WebEx' }).first().locator('summary').click();
     await shot(page, testInfo, `prefs-${size.name}.png`);
 
-    // The new sections fit too: Agents and Code spaces.
+    // The new sections fit too: Agents and, with a code host connected, Code spaces.
+    await prepareCodeHost(page.request);
+    await connectBitbucket(page);
     await page.goto(`/preferences/agents`);
     await expect(main.getByRole('region', { name: 'Runs without asking' })).toBeVisible();
     expect(await overflows(page)).toBe(false);

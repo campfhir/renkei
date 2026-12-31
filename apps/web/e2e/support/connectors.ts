@@ -83,7 +83,7 @@ export function fakeConsentRequest(location: string): URL {
 /**
  * Connect the page's person through an authorize route (a card's Connect
  * link): on the suite's app the fake consent answers at once and the
- * callback stores the grant as production does, ending on /connectors.
+ * callback stores the grant as production does, ending on /preferences/connectors.
  */
 export async function connectThrough(page: Page, authorize: string): Promise<void> {
   await page.goto(authorize);

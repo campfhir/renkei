@@ -40,7 +40,7 @@ export const DELETE_PROMPT_TOOL = 'renkei_delete_prompt';
 
 const NO_SUCH_LIBRARY = `No such prompt library. Call ${LIST_PROMPT_LIBRARIES_TOOL} for the ones this person can open.`;
 
-const libraryPath = (libraryId: string) => `/chat/prompts/${libraryId}`;
+const libraryPath = (libraryId: string) => `/preferences/prompts/${libraryId}`;
 
 /** The library, if this person may open it; with `write`, only if they may change it. */
 async function openLibrary(context: LocalToolContext, libraryId: unknown, write: boolean) {

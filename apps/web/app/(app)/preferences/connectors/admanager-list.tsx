@@ -34,7 +34,7 @@ import {
 } from '@renkei/connector-admanager/pure';
 import { sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { inputClass } from '../admin/admanager/instance-config-fields';
+import { inputClass } from '../../admin/admanager/instance-config-fields';
 import { buttonClass } from '@renkei/ui';
 
 export interface AdManagerConnectionView {

@@ -4,7 +4,7 @@
  *
  * Who sees which lines — a person without a grant sees their own activity
  * (lines tagged with their subject) rather than a refusal, and nobody
- * else's — is app/(app)/logs/actions.test.ts on Postgres, and what
+ * else's — is app/(app)/activity/log/actions.test.ts on Postgres, and what
  * /api/logs/client accepts is its route test. Kept here: a request that
  * fails in the browser is reported to /api/logs/client with the status and
  * the server's reason, end to end, and the page at phone width.
@@ -62,7 +62,7 @@ test('at phone width the Activity page still opens for a person without Jira', a
   person: _person,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/logs');
+  await page.goto('/activity/log');
   await expect(page.getByRole('main').getByRole('heading', { name: 'Activity' })).toBeVisible();
   await expect(page.getByRole('main').getByText('Connect Jira to see your activity')).toHaveCount(
     0

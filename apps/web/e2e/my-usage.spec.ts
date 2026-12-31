@@ -7,7 +7,7 @@
  *
  * That the report is the session's alone — another person's millions of
  * tokens reach no figure, no name and no ranking, even for an operator —
- * is app/(app)/utilization/actions.test.ts on Postgres.
+ * is app/(app)/activity/actions.test.ts on Postgres.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -48,9 +48,13 @@ test('my usage charts my own buckets', async ({ page, person: _person }, testInf
       modelId
     );
 
-    await page.goto('/utilization');
+    await page.goto('/activity');
     const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { name: 'My usage' })).toBeVisible();
+    // Usage is the tab Activity opens on.
+    await expect(main.getByRole('heading', { name: 'Activity', level: 1 })).toBeVisible();
+    await expect(
+      main.getByRole('navigation', { name: 'Activity' }).getByRole('link', { name: 'Usage' })
+    ).toHaveAttribute('aria-current', 'page');
 
     // The org page's buckets, for me: the surface split, calendar, models, agents and tools.
     await expect(main.getByRole('heading', { name: 'Tokens by surface' })).toBeVisible();

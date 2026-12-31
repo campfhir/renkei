@@ -184,7 +184,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
   const cards = page.locator('[data-coach="card-salesforce"]').filter({ visible: true });
   // The connectors page reads the config through a cache of its own (a
   // minute in production; zero in the suite, playwright.config.ts).
-  await page.goto('/connectors');
+  await page.goto('/preferences/connectors');
   await expect(cards).toHaveCount(2);
   const production = cards.filter({
     has: page.getByRole('heading', { name: /Salesforce · Production/ }),
@@ -353,7 +353,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
     await removeModel(page.request, modelId);
   }
 
-  await page.goto('/connectors');
+  await page.goto('/preferences/connectors');
   await withDetails(page, uat);
   await uat.getByRole('button', { name: 'Disconnect Salesforce · UAT' }).click();
   await expect(uat.getByText(/Your other Salesforce connections are not affected/)).toBeVisible();

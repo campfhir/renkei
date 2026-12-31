@@ -16,7 +16,7 @@ import { Badge, Button, cardClass } from '@renkei/ui';
 import ConnectorIcon from '@/components/connector-icon';
 import type { OfferRequest } from '@/lib/chat/connector-offer';
 import { returnCookie } from '@/lib/connectors/connect-return';
-import { addRequestOf } from '../../connectors/connect-offers.model';
+import { addRequestOf } from '../../preferences/connectors/connect-offers.model';
 import {
   actionLabel,
   connectStep,

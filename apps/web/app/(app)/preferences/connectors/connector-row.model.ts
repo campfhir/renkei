@@ -10,7 +10,7 @@ export interface RowDetails {
   chosen: boolean | null;
   /** Something on the row is added but not connected. */
   needsSetup: boolean;
-  /** The address names this row (`/connectors#connector-<key>`). */
+  /** The address names this row (`/preferences/connectors#connector-<key>`). */
   addressed: boolean;
   /** A tour is on screen: what it points at has to be there. */
   touring: boolean;

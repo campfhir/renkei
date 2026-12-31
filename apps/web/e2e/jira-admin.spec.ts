@@ -105,7 +105,7 @@ test('jira administration: register the app, connect with narrowed classic scope
 
     // --- The person connects it from its card. ---
     await addConnectors(page.request, ['jira-admin']);
-    await page.goto(`/connectors`);
+    await page.goto(`/preferences/connectors`);
     const jiraPanel = page.locator('[data-coach="card-jira"]').filter({ visible: true });
     await expect(jiraPanel.getByText('Connected', { exact: true })).toBeVisible();
     await withDetails(page, jiraPanel);

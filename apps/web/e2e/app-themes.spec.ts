@@ -79,7 +79,7 @@ test('a person picks a theme, a font and a spacing, sees each at once, and keeps
   const saved = page.waitForRequest(
     (request) => request.method() === 'PATCH' && request.url().endsWith('/api/preferences')
   );
-  await main.getByRole('button', { name: 'Save' }).click();
+  await main.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await saved).postDataJSON()).toEqual({
     theme: { appTheme: 'slate', appFont: 'geist', appDensity: 'compact' },
   });
@@ -116,12 +116,12 @@ const PAGES: readonly { name: string; path: string; shows?: string }[] = [
   { name: 'notifications', path: '/preferences/notifications' },
   { name: 'agents', path: '/agents' },
   { name: 'agent-new', path: '/agents/new' },
-  { name: 'connectors', path: '/connectors' },
+  { name: 'connectors', path: '/preferences/connectors' },
   { name: 'library', path: '/library' },
   { name: 'files', path: '/files' },
   { name: 'projects', path: '/projects' },
-  { name: 'logs', path: '/logs' },
-  { name: 'usage', path: '/utilization' },
+  { name: 'logs', path: '/activity/log' },
+  { name: 'usage', path: '/activity' },
   { name: 'admin-settings', path: '/admin/settings/general' },
   { name: 'admin-models', path: '/admin/llm-models' },
   { name: 'admin-connectors', path: '/admin/connectors' },

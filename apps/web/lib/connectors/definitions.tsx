@@ -15,7 +15,7 @@
  * Plus instances are registered one at a time on their own pages).
  *
  * User cards are deliberately NOT bound here: they are suite cards with
- * server-built props, wired by `suite` in `(app)/connectors/page.tsx`.
+ * server-built props, wired by `suite` in `(app)/preferences/connectors/page.tsx`.
  * Binding them by reference would be a fiction the page could not use.
  */
 

@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { getThemePrefs } from '@renkei/user-prefs';
-import { UTILIZATION_PERIODS } from '@/app/(app)/utilization/window';
+import { UTILIZATION_PERIODS } from '@/app/(app)/activity/window';
 import { ROLE_OPERATOR, ROLE_USER } from '@/lib/access';
 import { isRecord } from '@renkei/guards';
 import { grantResourceAccess } from '../access';
@@ -183,7 +183,7 @@ describe('finding the deferred tools', () => {
 describe('renkei_link', () => {
   it('builds every link on the address the person reached the app at', async () => {
     const { text } = await call('renkei_link', { to: 'my usage' });
-    expect(text).toContain(`[My usage](${ORIGIN}/utilization)`);
+    expect(text).toContain(`[Usage](${ORIGIN}/activity)`);
     expect(text).not.toMatch(/\]\(\//);
   });
 
@@ -207,7 +207,7 @@ describe('renkei_link', () => {
     const made = await call('renkei_create_prompt_library', { name: 'Quarterly reviews' });
     const libraryId = idAfter(made.text, 'library id');
     const mine = await call('renkei_link', { to: 'quarterly' });
-    expect(mine.text).toContain(`${ORIGIN}/chat/prompts/${libraryId}`);
+    expect(mine.text).toContain(`${ORIGIN}/preferences/prompts/${libraryId}`);
     const theirs = await call('renkei_link', { to: 'quarterly' }, contextFor('grace'));
     expect(theirs.isError).toBe(true);
   });
@@ -245,7 +245,7 @@ describe('usage', () => {
     expect(isError).toBe(false);
     expect(text).toContain('the last 7 days');
     expect(text).toContain('No tokens were spent.');
-    expect(text).toContain(`${ORIGIN}/utilization`);
+    expect(text).toContain(`${ORIGIN}/activity`);
   });
 
   it('refuses the organization’s numbers to a turn without the operator role, whatever was offered', async () => {

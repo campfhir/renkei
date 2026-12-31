@@ -10,7 +10,7 @@ import UtilizationViewer from './utilization-viewer';
  * shape. The subject is decided inside the action from the session.
  */
 export default async function UtilizationPage() {
-  await requireAuth(`/utilization`);
+  await requireAuth(`/activity`);
 
   // The first render has no browser to ask, so it uses the zone the
   // viewer's proxy or CDN forwards when one does; the client re-fetches in
