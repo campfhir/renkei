@@ -91,10 +91,10 @@ test('Approve all confirms every waiting card, and the model answers once', asyn
     await expect(page.getByText(LLM_STUB_REPLY)).toHaveCount(1);
 
     // The decisions that opened no turn take no room: the reply to the
-    // last one sits a gap under the cards, not three.
-    const lastCard = await main.locator('iframe[title="Preview card"]').last().boundingBox();
+    // last one sits one gap under the reply before it, not three.
+    const before = await main.getByRole('button', { name: 'Copy' }).first().boundingBox();
     const reply = await page.getByText(LLM_STUB_REPLY).first().boundingBox();
-    expect((reply?.y ?? 0) - ((lastCard?.y ?? 0) + (lastCard?.height ?? 0))).toBeLessThan(60);
+    expect((reply?.y ?? 0) - ((before?.y ?? 0) + (before?.height ?? 0))).toBeLessThan(40);
   } finally {
     if (modelId) await removeModel(page.request, modelId);
   }
