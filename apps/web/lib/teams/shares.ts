@@ -27,7 +27,7 @@ import { revokeKey, shareKey } from '@/lib/chat/chat-keys';
 import { isUuid } from '@/lib/uuid';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
-import { isAdmin, type Actor, type Done, type Refused } from './service';
+import { type Actor, type Done, type Refused } from './service';
 
 const KINDS: readonly TeamShareKind[] = ['agent', 'chat', 'space', 'prompt_library', 'artifact'];
 
@@ -99,12 +99,11 @@ async function owns(actor: Actor, kind: TeamShareKind, resourceId: string): Prom
   return (await getDataStore().resourceGrants.ownerOf(kind, resourceId)) === actor.subject;
 }
 
-/** The teams the actor may share with: the ones they are on; for an administrator, every team. */
+/** The teams the actor may share with: the ones they are on, an administrator like anyone. */
 async function shareableTeams(
   actor: Actor
 ): Promise<{ id: string; name: string; members: number }[]> {
   const store = getDataStore().teams;
-  if (isAdmin(actor)) return store.listAll();
   return (await store.listForSubject(actor.subject))
     .filter((team) => team.status === 'active')
     .map((team) => ({ id: team.id, name: team.name, members: team.members }));

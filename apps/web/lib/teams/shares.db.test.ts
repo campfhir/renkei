@@ -151,7 +151,7 @@ describe('sharing with a team', () => {
     expect(await role(cat, space)).toBe('editor');
   });
 
-  it('only the owner shares, and with a team they are on; an administrator with any', async () => {
+  it('only the owner shares, and with a team they are on, an administrator like anyone', async () => {
     const [ann, bob, dee] = [await person('Ann'), await person('Bob'), await person('Dee')];
     const team = await teamOf(ann, bob);
     const [annSpace, deeSpace] = [await spaceOf(ann), await spaceOf(dee)];
@@ -166,10 +166,11 @@ describe('sharing with a team', () => {
 
     const admin = await person('Root', [ROLE_USER, ROLE_OPERATOR]);
     const adminSpace = await spaceOf(admin);
-    expect(await shareWithTeam(admin, team, 'space', adminSpace, {})).toEqual({
-      ok: true,
-      granted: 2,
+    expect(await shareWithTeam(admin, team, 'space', adminSpace, {})).toMatchObject({
+      status: 403,
     });
+    const offered = await listTeamShares(admin, 'space', adminSpace);
+    expect(offered.ok && offered.teams).toEqual([]);
   });
 
   it('a chat and a file are shared to read; a bot’s terms are checked', () => {
