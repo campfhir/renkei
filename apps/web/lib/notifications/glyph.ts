@@ -41,6 +41,7 @@ const BY_KIND: Record<string, NotificationGlyph> = {
   agent_shared: SHARED,
   artifact_shared: SHARED,
   artifact_transferred: SHARED,
+  team_invite: { icon: 'share', tone: 'amber', title: 'You are asked to join a team' },
   artifact_copied: { icon: 'copy', tone: 'blue', title: 'Copied a file of yours' },
   chat_permission: {
     icon: 'approval',

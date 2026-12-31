@@ -49,6 +49,30 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-31',
     entries: [
       {
+        kind: 'added',
+        title: 'Suggested prompts in the composer',
+        detail:
+          'Chats and spaces now offer up to three prompts to send next, drawn from the conversation so far.',
+      },
+      {
+        kind: 'added',
+        title: 'About you',
+        detail:
+          'Tell Renkei about yourself on Preferences › Profile, or let a chat ask you with a short form. Your chats and bots carry it, except temporary chats.',
+      },
+      {
+        kind: 'added',
+        title: 'Teams',
+        detail:
+          "Form a team in Preferences › Teams and ask people in as members or leaders; they join when they accept. Leaders write a team context that members' chats and bots carry, and Profile shows what yours carry with room for notes of your own.",
+      },
+      {
+        kind: 'added',
+        title: 'Share with a team',
+        detail:
+          'A bot, chat, space, prompt library or file can be shared with a team you are on, and everyone on it gets access. People who join later get it too, and lose it when they leave.',
+      },
+      {
         kind: 'fixed',
         title: 'Library search ranks what holds your words first',
         detail:

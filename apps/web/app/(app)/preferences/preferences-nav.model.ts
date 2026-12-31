@@ -24,6 +24,7 @@ export type PreferencesSectionId =
   | 'code'
   | 'notifications'
   | 'profile'
+  | 'teams'
   | 'time-zone'
   | 'security'
   | 'data';
@@ -41,6 +42,7 @@ export type PreferencesIcon =
   | 'bell'
   | 'lock'
   | 'person'
+  | 'people'
   | 'clock'
   | 'download';
 
@@ -105,7 +107,18 @@ export const PREFERENCES_GROUPS: readonly PreferencesGroup[] = [
   {
     label: 'Account',
     sections: [
-      { id: 'profile', label: 'Profile', icon: 'person', blurb: 'Your photo and name' },
+      {
+        id: 'profile',
+        label: 'Profile',
+        icon: 'person',
+        blurb: 'Your photo, name and what chats know about you',
+      },
+      {
+        id: 'teams',
+        label: 'Teams',
+        icon: 'people',
+        blurb: 'Who you work with, and what chats know of each team',
+      },
       { id: 'time-zone', label: 'Time zone', icon: 'clock', blurb: 'The clock Renkei goes by' },
       { id: 'security', label: 'Security', icon: 'lock', blurb: 'Your encryption key' },
       { id: 'data', label: 'Your data', icon: 'download', blurb: 'Export or import' },
@@ -183,6 +196,7 @@ export function sectionSummaries(state: SectionState): Record<PreferencesSection
     models: blurb('models'),
     notifications: blurb('notifications'),
     profile: blurb('profile'),
+    teams: blurb('teams'),
     'time-zone': state.timeZone,
     security: blurb('security'),
     data: blurb('data'),

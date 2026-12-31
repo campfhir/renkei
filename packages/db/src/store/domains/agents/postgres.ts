@@ -338,6 +338,8 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
             expires_at: grant.expiresAt,
             access: grant.access,
             changes: grant.changes,
+            // Given by name now, whatever team it first came through.
+            team_id: null,
           })
         )
         .execute();

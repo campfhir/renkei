@@ -19,6 +19,7 @@ import {
   useEffect,
   useReducer,
   useRef,
+  useState,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -68,6 +69,7 @@ import {
   sendButton,
   sendStep,
   stagingRow,
+  suggestionRow,
   type ComposerAction,
   type ComposerSubmit,
   type DropDestination,
@@ -105,6 +107,8 @@ export interface DictationSetup {
 export type { ComposerSubmit, QueuedComposerItem };
 
 const MAX_ROWS = 5;
+/** No suggestions: one list, so a composer given none does not see a new one each render. */
+const NO_SUGGESTIONS: readonly string[] = [];
 
 /** What waits behind the running reply, as a strip across the top of the box. */
 const QUEUE_STRIP =
@@ -154,6 +158,8 @@ export default function Composer({
   editing,
   offered = null,
   filled = null,
+  suggestions = NO_SUGGESTIONS,
+  onSuggestion,
   onText,
   idlePlaceholder,
   onCancelEdit,
@@ -227,6 +233,15 @@ export default function Composer({
    * finish: the caret goes after them. A new object each time.
    */
   filled?: { text: string } | null;
+  /**
+   * Prompts suggested over the box, up to three: what the person might ask
+   * next (in a chat, from the conversation so far; on Home, from the
+   * briefing). A press puts one in the box. When they show is the model's
+   * (`suggestionRow`).
+   */
+  suggestions?: readonly string[];
+  /** Told which suggestion was pressed, after it went into the box. */
+  onSuggestion?: (text: string) => void;
   /** Told what the box holds each time it changes. */
   onText?: (text: string) => void;
   /** What the empty box says while nothing is going on. */
@@ -393,11 +408,27 @@ export default function Composer({
     dispatch({ type: 'typed', text: filled.text });
     textareaRef.current?.focus();
   }, [filled]);
+  // A suggestion pressed is put in the box the same way.
+  const [picked, setPicked] = useState<{ text: string } | null>(null);
+  const pickSuggestion = (prompt: string) => {
+    dispatch({ type: 'suggestionPicked', text: prompt });
+    setPicked({ text: prompt });
+    textareaRef.current?.focus();
+    onSuggestion?.(prompt);
+  };
   useEffect(() => {
-    if (!filled || placed.current === filled || text !== filled.text) return;
-    placed.current = filled;
-    textareaRef.current?.setSelectionRange(text.length, text.length);
-  }, [filled, text]);
+    for (const put of [filled, picked]) {
+      if (!put || placed.current === put || text !== put.text) continue;
+      placed.current = put;
+      textareaRef.current?.setSelectionRange(text.length, text.length);
+    }
+  }, [filled, picked, text]);
+  const suggested = suggestionRow(state, {
+    suggestions,
+    running,
+    editing: editing !== null,
+    disabled,
+  });
   useEffect(() => onText?.(text), [onText, text]);
 
   // Editing starts with the old text in the box and the cursor at its end.
@@ -690,7 +721,31 @@ export default function Composer({
           ? ''
           : 'border-t border-gray-200 bg-gray-50 px-4 py-3 dark:border-gray-800 dark:bg-gray-900/60'
       }`}
+      onFocus={() => dispatch({ type: 'boxEntered' })}
+      onBlur={(event) => {
+        // Moving between the box, a suggestion and Send is not leaving.
+        if (!event.currentTarget.contains(event.relatedTarget)) dispatch({ type: 'boxLeft' });
+      }}
     >
+      {suggested ? (
+        <div
+          className={`mb-2 flex-wrap gap-2 ${suggested.when === 'always' ? 'flex' : 'hidden sm:flex'}`}
+          aria-label="Suggestions"
+        >
+          {suggested.prompts.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              // The press keeps the box's focus, so a phone's keyboard stays up.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => pickSuggestion(prompt)}
+              className={`${chipClass()} max-w-full`}
+            >
+              <span className="block truncate">{prompt}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       {editing ? (
         <div className="mb-2 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
           <Icon path={ICONS.pencil} className="h-3.5 w-3.5 shrink-0" />

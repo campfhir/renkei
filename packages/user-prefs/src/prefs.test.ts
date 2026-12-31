@@ -15,6 +15,8 @@ import {
   parseCodeModelPrefs,
   parseImagePatch,
   parseCoachMarkPatch,
+  parseSuggestionPatch,
+  parseSuggestionPrefs,
   parseChatArchivePatch,
   parseCodeEditorPatch,
   parseCodeEditorPrefs,
@@ -514,6 +516,23 @@ describe('parseImagePrefs', () => {
 
   it('is no preference by default', () => {
     expect(DEFAULT_IMAGE_PREFS).toEqual({ modelId: null });
+  });
+});
+
+describe('parseSuggestionPrefs', () => {
+  it('is on unless it was turned off', () => {
+    expect(parseSuggestionPrefs(undefined)).toEqual({ enabled: true });
+    expect(parseSuggestionPrefs({})).toEqual({ enabled: true });
+    expect(parseSuggestionPrefs({ enabled: 'no' })).toEqual({ enabled: true });
+    expect(parseSuggestionPrefs({ enabled: false })).toEqual({ enabled: false });
+  });
+
+  it('a patch changes the switch and refuses an empty one', () => {
+    expect(parseSuggestionPatch({ enabled: false })).toEqual({
+      ok: true,
+      patch: { enabled: false },
+    });
+    expect(parseSuggestionPatch({})).toEqual({ ok: false, error: 'Nothing to change.' });
   });
 });
 

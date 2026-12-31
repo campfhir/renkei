@@ -10,6 +10,8 @@
     "./runs": "./src/runs.ts",
     "./event-fanout": "./src/event-fanout.ts",
     "./memory": "./src/memory.ts",
+    "./person-context": "./src/person-context.ts",
+    "./team-context": "./src/team-context.ts",
     "./run-prompts": "./src/run-prompts.ts"
   },
   "scripts": {

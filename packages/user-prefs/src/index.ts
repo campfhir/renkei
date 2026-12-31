@@ -41,6 +41,10 @@ import {
   parseCodeModelPrefs,
   type CodeModelPrefs,
   CHAT_ARCHIVE_KEY,
+  SUGGESTIONS_KEY,
+  DEFAULT_SUGGESTION_PREFS,
+  parseSuggestionPrefs,
+  type SuggestionPrefs,
   DEFAULT_CHAT_ARCHIVE_PREFS,
   parseChatArchivePrefs,
   type ChatArchivePrefs,
@@ -517,6 +521,40 @@ export async function patchCoachMarkPrefs(
   patch: Partial<CoachMarkPrefs>
 ): Promise<Result<void, 'DB_ERROR'>> {
   return mergePrefs(subject, COACH_MARKS_KEY, patch, coachMarkCache);
+}
+
+const suggestionCache = new Map<string, { value: SuggestionPrefs; expiresAt: number }>();
+
+/**
+ * Whether this person's chats suggest prompts. Same cache and `fresh`
+ * discipline as the image preference. Never fails loudly: a database
+ * problem reads as the default, on.
+ */
+export async function getSuggestionPrefs(
+  subject: string,
+  options: { fresh?: boolean } = {}
+): Promise<SuggestionPrefs> {
+  const key = cacheKey(subject);
+  const cached = suggestionCache.get(key);
+  if (!options.fresh && cached && cached.expiresAt > Date.now()) return cached.value;
+
+  const rowResult = await wrapAsync(
+    () => getDataStore().userPreferences.get(subject, SUGGESTIONS_KEY),
+    'DB_ERROR' as const
+  );
+  if (!rowResult.ok) return DEFAULT_SUGGESTION_PREFS;
+
+  const value = parseSuggestionPrefs(rowResult.val);
+  suggestionCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+  return value;
+}
+
+/** Change this person's suggestion preference: the fields given, nothing else (see mergePrefs). */
+export async function patchSuggestionPrefs(
+  subject: string,
+  patch: Partial<SuggestionPrefs>
+): Promise<Result<void, 'DB_ERROR'>> {
+  return mergePrefs(subject, SUGGESTIONS_KEY, patch, suggestionCache);
 }
 
 const chatArchiveCache = new Map<string, { value: ChatArchivePrefs; expiresAt: number }>();

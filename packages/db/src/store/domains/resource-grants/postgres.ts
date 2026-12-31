@@ -66,7 +66,7 @@ export function postgresResourceGrants(db: () => Kysely<DB>): ResourceGrantStore
         .onConflict((oc) =>
           oc
             .columns(['resource_kind', 'resource_id', 'grantee_subject'])
-            .doUpdateSet({ role: grant.role, expires_at: grant.expiresAt })
+            .doUpdateSet({ role: grant.role, expires_at: grant.expiresAt, team_id: null })
         )
         .execute();
     },

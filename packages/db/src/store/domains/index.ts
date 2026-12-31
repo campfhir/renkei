@@ -57,6 +57,8 @@ import { ciTargets } from './ci-targets';
 import { chatModels } from './chat-models';
 import { actionableItems } from './actionable-items';
 import { firstRun } from './first-run';
+import { personContext } from './person-context';
+import { teams } from './teams';
 import { oauthConsents } from './oauth-consents';
 import { deviceKeyRequests } from './device-key-requests';
 import { cliSignIns } from './cli-sign-ins';
@@ -165,6 +167,8 @@ export const DOMAINS = {
   chatModels,
   actionableItems,
   firstRun,
+  personContext,
+  teams,
   oauthConsents,
   deviceKeyRequests,
   cliSignIns,

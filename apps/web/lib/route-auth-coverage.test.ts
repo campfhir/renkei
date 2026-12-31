@@ -50,6 +50,9 @@ const SESSION_GUARDS = [
   'branchContext',
   // lib/projects/route-support.ts: chatRequestContext plus the caller's role on the project.
   'projectRequest',
+  // lib/teams/route-support.ts: getSessionFromRequest for the teams routes; what the caller's
+  // standing on the team allows is checked with each call (lib/teams/service.ts).
+  'signedIn',
   // lib/code/local/pane-route.ts: chatRequestContext for a local chat's code pane; the chat's
   // ownership is checked with each call (lib/code/local/pane.ts).
   'paneRequest',

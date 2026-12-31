@@ -35,6 +35,7 @@ import { createOptimizationSweep, OPTIMIZATION_SWEEP_INTERVAL_MS } from './optim
 import { createScheduleSweep } from './schedule-sweep';
 import { createBriefingSweep, BRIEFING_SWEEP_MS } from './briefing-sweep';
 import { createRatingsDigestSweep, RATINGS_DIGEST_SWEEP_MS } from './ratings-digest-sweep';
+import { createTeamSummarySweep, TEAM_SUMMARY_SWEEP_MS } from './team-summary-sweep';
 import { createApprovalSweep, APPROVAL_SWEEP_MS } from './approval-sweep';
 import { createDeadRunSweep, DEAD_RUN_SWEEP_MS } from './dead-run-sweep';
 import {
@@ -112,6 +113,15 @@ async function main(): Promise<void> {
       'worker-agents/ratings-digest',
       RATINGS_DIGEST_SWEEP_MS,
       createRatingsDigestSweep()
+    ),
+    // What each person carries of their teams, rewritten for those whose
+    // teams changed before the hour; an advisory lock holds it to one replica.
+    schedulePeriodicSweep(
+      logger,
+      'team summaries',
+      'worker-agents/team-summary-sweep',
+      TEAM_SUMMARY_SWEEP_MS,
+      createTeamSummarySweep()
     ),
     // Approval timeouts + heals: card claims are optimistically locked and
     // duplicate resume enqueues replay harmlessly.

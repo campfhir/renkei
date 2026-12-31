@@ -224,6 +224,31 @@ export const chatThreadScenarios: Scenario<DataStore>[] = [
     },
   },
   {
+    method: 'chatThreads.getSuggestions',
+    name: 'saved or none',
+    fixture: {
+      ...fixture,
+      chat_suggestions: [{ chat_id: CHAT.annA, after_seq: 4, content: 'sealed-prompts' }],
+    },
+    run: async (store) => [
+      await store.chatThreads.getSuggestions(CHAT.annA),
+      await store.chatThreads.getSuggestions(CHAT.annB),
+    ],
+  },
+  {
+    method: 'chatThreads.saveSuggestions',
+    name: 'insert then replace',
+    fixture,
+    run: async (store) => {
+      await store.chatThreads.saveSuggestions(CHAT.annB, 2, 'one');
+      await store.chatThreads.saveSuggestions(CHAT.annB, 6, 'two');
+      return [
+        await store.chatThreads.getSuggestions(CHAT.annB),
+        await store.chatThreads.getSuggestions(CHAT.annA),
+      ];
+    },
+  },
+  {
     method: 'chatThreads.deleteDraft',
     name: 'gone, others kept',
     fixture: {

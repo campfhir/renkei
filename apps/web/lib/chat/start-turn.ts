@@ -140,6 +140,10 @@ import {
 } from './turn-runner';
 import { chatLocalTools } from './chat-local-tools';
 import { autoTitleChat } from './chat-title-tools';
+import { SET_MY_CONTEXT_TOOL } from '@/lib/context/tool-names';
+import { claimAboutSurvey } from '@/lib/context/person';
+import { aboutPersonForPrompt } from '@renkei/agents/person-context';
+import { teamsForPrompt } from '@renkei/agents/team-context';
 import { agentAsksBrief } from './agent-asks';
 import { chatBotTools } from './agent-ask-tool';
 import { CHAT_ASK_AGENT_TOOL } from './agent-ask-view';
@@ -1451,6 +1455,16 @@ async function turnPrompt(
   const connectBrief = localTools.has(LINK_TOOL)
     ? await connectBriefFor(input.session.subject)
     : null;
+  // The one reply that asks the person about themselves (person-context.ts):
+  // a regular chat's, counted by its prompts, and only where the form and
+  // the tool that keeps the answers are both there to call.
+  const aboutPersonSurvey =
+    !context.context.space &&
+    !input.chat.temporary &&
+    !input.voice &&
+    localTools.has(ASK_FORM_TOOL) &&
+    localTools.has(SET_MY_CONTEXT_TOOL) &&
+    (await claimAboutSurvey(input.session.subject));
   const sectionsWith = (summary: string | null) =>
     buildSystemSections({
       personName: person?.displayName ?? person?.email ?? null,
@@ -1459,6 +1473,9 @@ async function turnPrompt(
         ? { ...context.context.space, code: code?.prompt ?? null }
         : null,
       userMemoryText: context.context.userMemoryText,
+      aboutPersonText: context.context.aboutPersonText,
+      teamsText: context.context.teamsText,
+      aboutPersonSurvey,
       chatSummary: summary,
       chatFiles: context.context.chatFiles,
       hasTools: surface.tools.length > 0 || localTools.defs().length > 0,
@@ -1891,6 +1908,8 @@ export async function chatPromptContext(
 ): Promise<{
   space: Parameters<typeof buildSystemSections>[0]['space'];
   userMemoryText: Parameters<typeof buildSystemSections>[0]['userMemoryText'];
+  aboutPersonText: string | null;
+  teamsText: string | null;
   chatFiles: Parameters<typeof buildSystemSections>[0]['chatFiles'];
 }> {
   const [chatFiles, spaceFiles] = await Promise.all([
@@ -1935,6 +1954,10 @@ export async function chatPromptContext(
     // A temporary chat is told nothing it was not told in it (temporary.ts).
     userMemoryText:
       space || chat.temporary ? null : renderUserMemory(await readUserMemory(chat.ownerSubject)),
+    // What the person told Renkei about themselves goes with them into
+    // every chat, a space's too; a temporary chat is told nothing.
+    aboutPersonText: chat.temporary ? null : await aboutPersonForPrompt(chat.ownerSubject),
+    teamsText: chat.temporary ? null : await teamsForPrompt(chat.ownerSubject),
     // A chat upload kept for the space is both the chat's and the
     // space's; it is listed once, where every chat in the space sees it.
     chatFiles: chatFiles.filter((row) => !spaceFiles.some((held) => held.id === row.id)).map(shape),

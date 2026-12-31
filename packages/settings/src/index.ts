@@ -418,6 +418,12 @@ export interface OrgSettings {
    */
   admanagerProductName: string;
   /**
+   * What the model is told when it writes the one summary of a person's
+   * teams that their chats and bots carry (@renkei/agents/team-context).
+   * '' is the built-in wording.
+   */
+  teamContextPrompt: string;
+  /**
    * The host name code-space previews are served on, e.g.
    * `preview.example.com`: a separate origin from the app's, so a preview's
    * own HTML and script never run where the app's session is. The
@@ -586,6 +592,7 @@ export const DEFAULT_ORG_SETTINGS: OrgSettings = {
   sandboxArchiveRetentionDays: 90,
   sandboxWorkspacesDebug: false,
   admanagerProductName: 'Renkei',
+  teamContextPrompt: '',
   codePreviewHost: '',
   tokenLimitWeekly: 0,
   tokenLimitMonthly: 0,
@@ -803,6 +810,7 @@ export async function getOrgSettings(): Promise<Result<OrgSettings, 'DB_ERROR'>>
       stored.get('admanager_product_name'),
       d.admanagerProductName
     ),
+    teamContextPrompt: coerceString(stored.get('team_context_prompt'), d.teamContextPrompt),
     codePreviewHost: coerceString(stored.get('code_preview_host'), d.codePreviewHost).toLowerCase(),
     tokenLimitWeekly: Number(coerce(stored.get('token_limit_weekly'), d.tokenLimitWeekly)),
     tokenLimitMonthly: Number(coerce(stored.get('token_limit_monthly'), d.tokenLimitMonthly)),
@@ -927,6 +935,7 @@ export async function setOrgSettings(
     ['sandbox_archive_retention_days', updates.sandboxArchiveRetentionDays],
     ['sandbox_workspaces_debug', updates.sandboxWorkspacesDebug],
     ['admanager_product_name', updates.admanagerProductName],
+    ['team_context_prompt', updates.teamContextPrompt],
     ['code_preview_host', updates.codePreviewHost],
     ['token_limit_weekly', updates.tokenLimitWeekly],
     ['token_limit_monthly', updates.tokenLimitMonthly],

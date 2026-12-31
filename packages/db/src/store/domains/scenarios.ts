@@ -56,6 +56,8 @@ import { ciTargetScenarios } from './ci-targets/scenarios';
 import { chatModelScenarios } from './chat-models/scenarios';
 import { actionableItemScenarios } from './actionable-items/scenarios';
 import { firstRunScenarios } from './first-run/scenarios';
+import { personContextScenarios } from './person-context/scenarios';
+import { teamScenarios } from './teams/scenarios';
 import { oauthConsentScenarios } from './oauth-consents/scenarios';
 import { deviceKeyRequestScenarios } from './device-key-requests/scenarios';
 import { cliSignInScenarios } from './cli-sign-ins/scenarios';
@@ -167,6 +169,8 @@ export const SCENARIOS: Scenario<DataStore>[] = [
   ...chatModelScenarios,
   ...actionableItemScenarios,
   ...firstRunScenarios,
+  ...personContextScenarios,
+  ...teamScenarios,
   ...oauthConsentScenarios,
   ...deviceKeyRequestScenarios,
   ...cliSignInScenarios,

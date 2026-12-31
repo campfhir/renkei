@@ -1,5 +1,649 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
+exports[`scenarios: t-z teams.activeSubjects: who is in, in order 1`] = `
+[
+  [
+    "ann",
+    "bob",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.contextsFor: the teams a person is in, each with its context and who is in it; not ones they are only asked into 1`] = `
+[
+  [
+    {
+      "context": null,
+      "contextVersion": 0,
+      "members": [
+        {
+          "name": "Ann Lee",
+          "role": "leader",
+          "subject": "ann",
+        },
+        {
+          "name": "bob@example.test",
+          "role": "leader",
+          "subject": "bob",
+        },
+      ],
+      "name": "design",
+      "teamId": "00000000-0000-4000-8000-00000000de51",
+    },
+    {
+      "context": "sealed-finance",
+      "contextVersion": 2,
+      "members": [
+        {
+          "name": "Ann Lee",
+          "role": "leader",
+          "subject": "ann",
+        },
+        {
+          "name": "bob@example.test",
+          "role": "member",
+          "subject": "bob",
+        },
+      ],
+      "name": "Finance",
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.create: its maker leads it; a name is one team’s, however capitalized 1`] = `
+[
+  "Payroll",
+  null,
+  {
+    "context": null,
+    "contextUpdatedBy": null,
+    "contextVersion": 0,
+    "createdBy": "bob",
+    "id": "00000000-0000-4000-8000-0000000000aa",
+    "name": "Payroll",
+  },
+  [
+    "bob: leader, active, by bob",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.delete: the team and its members go 1`] = `
+[
+  true,
+  false,
+  null,
+  [
+    {
+      "id": "00000000-0000-4000-8000-00000000de51",
+      "invitedBy": "ann",
+      "members": 2,
+      "name": "design",
+      "role": "leader",
+      "status": "active",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.get: a team with a context, one without, none 1`] = `
+[
+  {
+    "context": "sealed-finance",
+    "contextUpdatedBy": "ann",
+    "contextVersion": 2,
+    "createdAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "createdBy": "ann",
+    "id": "00000000-0000-4000-8000-00000000f1a0",
+    "name": "Finance",
+    "updatedAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+  },
+  {
+    "context": null,
+    "contextUpdatedBy": null,
+    "contextVersion": 0,
+    "createdAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "createdBy": "ann",
+    "id": "00000000-0000-4000-8000-00000000de51",
+    "name": "design",
+    "updatedAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: t-z teams.grantSharesTo: a joiner is granted what the team is shared, but not what they own or already hold 1`] = `
+[
+  [
+    {
+      "kind": "prompt_library",
+      "ownerSubject": "bob",
+      "resourceId": "00000000-0000-4000-8000-0000000000d0",
+    },
+    {
+      "kind": "space",
+      "ownerSubject": "ann",
+      "resourceId": "00000000-0000-4000-8000-0000000000c0",
+    },
+  ],
+  [],
+  [
+    {
+      "kind": "prompt_library",
+      "ownerSubject": "bob",
+      "resourceId": "00000000-0000-4000-8000-0000000000d0",
+    },
+  ],
+  [
+    "bob: space c0 viewer",
+    "cat: space c0 viewer",
+    "cat: prompt_library d0 editor",
+    "dan: space c0 viewer",
+    "dan: prompt_library d0 editor",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.invite: someone new and someone who left are asked, as a member or a leader; someone in or asked is not asked twice 1`] = `
+[
+  "invited",
+  "invited",
+  "invited",
+  "already",
+  "already",
+  [
+    "zed: member, invited, by bob",
+    "dan: member, invited, by bob",
+    "eve: leader, invited, by bob",
+    "bob: member, active, by ann",
+    "cat: member, invited, by ann",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.listAll: every team by name, counting who is in 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-00000000de51",
+    "members": 2,
+    "name": "design",
+  },
+  {
+    "id": "00000000-0000-4000-8000-00000000f1a0",
+    "members": 2,
+    "name": "Finance",
+  },
+]
+`;
+
+exports[`scenarios: t-z teams.listForSubject: in and asked into, by name; not one declined or left 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-00000000de51",
+      "invitedBy": "ann",
+      "members": 2,
+      "name": "design",
+      "role": "leader",
+      "status": "active",
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000000f1a0",
+      "invitedBy": "ann",
+      "members": 2,
+      "name": "Finance",
+      "role": "leader",
+      "status": "active",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-00000000f1a0",
+      "invitedBy": "ann",
+      "members": 2,
+      "name": "Finance",
+      "role": "member",
+      "status": "invited",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-00000000de51",
+      "invitedBy": "ann",
+      "members": 2,
+      "name": "design",
+      "role": "member",
+      "status": "invited",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.members: leaders first, then those in and asked; not those gone 1`] = `
+[
+  [
+    {
+      "invitedAt": {
+        "$date": "2026-12-01T09:00:00.000Z",
+      },
+      "invitedBy": "ann",
+      "respondedAt": {
+        "$date": "2026-12-01T09:00:00.000Z",
+      },
+      "role": "leader",
+      "status": "active",
+      "subject": "ann",
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+    },
+    {
+      "invitedAt": {
+        "$date": "2026-12-01T09:00:00.000Z",
+      },
+      "invitedBy": "ann",
+      "respondedAt": {
+        "$date": "2026-12-01T09:00:00.000Z",
+      },
+      "role": "member",
+      "status": "active",
+      "subject": "bob",
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+    },
+    {
+      "invitedAt": {
+        "$date": "2026-12-01T09:00:00.000Z",
+      },
+      "invitedBy": "ann",
+      "respondedAt": null,
+      "role": "member",
+      "status": "invited",
+      "subject": "cat",
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.membership: one person’s row, whatever its status 1`] = `
+[
+  {
+    "invitedAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "invitedBy": "ann",
+    "respondedAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "role": "member",
+    "status": "left",
+    "subject": "dan",
+    "teamId": "00000000-0000-4000-8000-00000000f1a0",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: t-z teams.removeMember: a member leaves, an invitation is taken back; the only leader stays 1`] = `
+[
+  "removed",
+  "removed",
+  "last_leader",
+  "missing",
+  "removed",
+  "last_leader",
+  [
+    "ann: leader, active, by ann",
+    "bob: member, left, by ann",
+    "cat: member, left, by ann",
+  ],
+  [
+    "ann: member, left, by ann",
+    "bob: leader, active, by ann",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.rename: renamed, refused another team’s name, no such team 1`] = `
+[
+  "renamed",
+  "taken",
+  "missing",
+  "Product design",
+]
+`;
+
+exports[`scenarios: t-z teams.respond: asked: in or declined; not asked: nothing 1`] = `
+[
+  true,
+  true,
+  false,
+  false,
+  [
+    "cat: member, active, by ann",
+  ],
+  [
+    "dan: member, declined, by ann",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.revokeSharesFrom: a leaver loses what the team gave them, not what they were given by name 1`] = `
+[
+  [
+    {
+      "kind": "space",
+      "ownerSubject": "ann",
+      "resourceId": "00000000-0000-4000-8000-0000000000c0",
+    },
+  ],
+  [],
+  [
+    "dan: space c0 viewer",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.saveContext: each change is a new version; cleared is still a change 1`] = `
+[
+  3,
+  1,
+  2,
+  null,
+  {
+    "context": "sealed-finance-3",
+    "contextUpdatedBy": "bob",
+    "contextVersion": 3,
+    "createdBy": "ann",
+    "id": "00000000-0000-4000-8000-00000000f1a0",
+    "name": "Finance",
+  },
+  {
+    "context": null,
+    "contextUpdatedBy": "ann",
+    "contextVersion": 2,
+    "createdBy": "ann",
+    "id": "00000000-0000-4000-8000-00000000de51",
+    "name": "design",
+  },
+]
+`;
+
+exports[`scenarios: t-z teams.saveSummary: kept and current again, unless it was marked again while it was written 1`] = `
+[
+  true,
+  false,
+  false,
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "notes": null,
+    "staleSince": null,
+    "summary": "sealed-ann-2",
+  },
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "notes": null,
+    "staleSince": {
+      "$date": "2026-12-01T08:10:00.000Z",
+    },
+    "summary": "sealed-cat",
+  },
+]
+`;
+
+exports[`scenarios: t-z teams.saveSummaryNotes: kept beside the summary, which is then due; cleared; kept for someone with no summary yet 1`] = `
+[
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "notes": "sealed-notes",
+    "staleSince": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "summary": "sealed-bob",
+  },
+  {
+    "builtAt": null,
+    "notes": "sealed-zed-notes",
+    "staleSince": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "summary": null,
+  },
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "notes": null,
+    "staleSince": {
+      "$date": "2026-12-01T10:00:00.000Z",
+    },
+    "summary": "sealed-bob",
+  },
+]
+`;
+
+exports[`scenarios: t-z teams.setRole: a member leads; the only leader is not made a member; someone only asked is not led 1`] = `
+[
+  "last_leader",
+  "changed",
+  "changed",
+  "missing",
+  [
+    "ann: member, active, by ann",
+    "bob: leader, active, by ann",
+    "cat: member, invited, by ann",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.shareWith: every member but the owner is granted; a grant already held is kept; new terms reach the team’s grants 1`] = `
+[
+  [
+    "bob",
+  ],
+  [],
+  [
+    "bob: bot ask/deny",
+    "bob: space c0 editor",
+    "dan: space c0 viewer",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.sharesOf: the teams a thing is shared with 1`] = `
+[
+  [
+    {
+      "access": "viewer",
+      "changes": null,
+      "members": 2,
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+      "teamName": "Finance",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.sharesWith: everything a team is shared 1`] = `
+[
+  [
+    {
+      "access": "editor",
+      "changes": null,
+      "kind": "prompt_library",
+      "ownerSubject": "bob",
+      "resourceId": "00000000-0000-4000-8000-0000000000d0",
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+    },
+    {
+      "access": "viewer",
+      "changes": null,
+      "kind": "space",
+      "ownerSubject": "ann",
+      "resourceId": "00000000-0000-4000-8000-0000000000c0",
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.staleSummaries: those due since before the hour, longest first, up to the limit 1`] = `
+[
+  [
+    {
+      "staleSince": {
+        "$date": "2026-12-01T08:10:00.000Z",
+      },
+      "subject": "cat",
+    },
+    {
+      "staleSince": {
+        "$date": "2026-12-01T08:40:00.000Z",
+      },
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "staleSince": {
+        "$date": "2026-12-01T08:10:00.000Z",
+      },
+      "subject": "cat",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.summariesStaleForTeam: every active member is marked, and nobody only asked or gone 1`] = `
+[
+  2,
+  0,
+  [
+    {
+      "staleSince": {
+        "$date": "2026-12-01T08:10:00.000Z",
+      },
+      "subject": "cat",
+    },
+    {
+      "staleSince": {
+        "$date": "2026-12-01T09:20:00.000Z",
+      },
+      "subject": "ann",
+    },
+    {
+      "staleSince": {
+        "$date": "2026-12-01T09:20:00.000Z",
+      },
+      "subject": "bob",
+    },
+  ],
+  2,
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "notes": null,
+    "staleSince": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "summary": null,
+  },
+]
+`;
+
+exports[`scenarios: t-z teams.summaryOf: a person’s summary, or null when they never had one 1`] = `
+[
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "notes": null,
+    "staleSince": {
+      "$date": "2026-12-01T08:40:00.000Z",
+    },
+    "summary": "sealed-ann",
+  },
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "notes": null,
+    "staleSince": null,
+    "summary": "sealed-bob",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: t-z teams.summaryStaleFor: one person is marked, with or without a summary so far 1`] = `
+[
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "notes": null,
+    "staleSince": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "summary": "sealed-bob",
+  },
+  {
+    "builtAt": null,
+    "notes": null,
+    "staleSince": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "summary": null,
+  },
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "notes": null,
+    "staleSince": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "summary": null,
+  },
+]
+`;
+
+exports[`scenarios: t-z teams.unshare: the share and the grants it made go; a grant given by name stays 1`] = `
+[
+  [
+    "bob",
+  ],
+  null,
+  [
+    "dan: space c0 viewer",
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: t-z tokenLimits.activeBoosts: still running at the instant, oldest grant first, ties by id; one person or all 1`] = `
 [
   [

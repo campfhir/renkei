@@ -3,7 +3,8 @@
 /**
  * One sharing dialog for chats, spaces and prompt libraries: who has
  * access, add a person (with a role where the resource has roles, and an
- * optional expiry), revoke. People come from the tenant directory. There
+ * optional expiry), revoke; or share with a whole team
+ * (components/team-sharing.tsx). People come from the tenant directory. There
  * is no "publish to the organization": a space's content is under a key
  * wrapped to the people invited (docs/delegate-key-design.md, decision 1),
  * and no tenant-wide key exists to publish under.
@@ -12,6 +13,7 @@
 import { useCallback, useEffect, useReducer } from 'react';
 import { useRouter } from 'next/navigation';
 import Modal from '@/components/modal';
+import TeamSharing from '@/components/team-sharing';
 import LocalTime from '@/components/local-time';
 import { PersonCombobox } from '@/components/person-combobox';
 import { chatClient } from '@/lib/chat/client';
@@ -138,6 +140,8 @@ export default function ShareModal({
             </button>
           </div>
         </div>
+
+        <TeamSharing kind={kind} resourceId={resourceId} onChanged={() => void load()} />
 
         <div>
           <p className="mb-1 text-xs font-medium text-gray-500">Who has access</p>

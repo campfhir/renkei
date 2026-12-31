@@ -775,29 +775,6 @@ export default function HomeBriefing({
               {state.problem}
             </Notice>
           ) : null}
-          {/*
-            On a phone the suggestions wait until the person is in the box
-            (`suggestionsShown`). A press on one keeps the box's focus, so
-            the keyboard stays up and the words land where the caret is.
-          */}
-          {written && suggestions !== 'never' ? (
-            <div
-              className={`mb-2 flex-wrap gap-2 ${suggestions === 'always' ? 'flex' : 'hidden sm:flex'}`}
-              aria-label="Things to ask"
-            >
-              {written.prompts.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => dispatch({ type: 'suggested', text: prompt })}
-                  className={`${chipClass()} max-w-full`}
-                >
-                  <span className="block truncate">{prompt}</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
           {/* The chat tour is the chat page's: its marks do not come here. */}
           <CoachAnchorContext.Provider value={null}>
             <Composer
@@ -822,6 +799,9 @@ export default function HomeBriefing({
               editing={null}
               onCancelEdit={() => {}}
               filled={state.filled}
+              // The briefing's suggestions, over the box like a chat's (composer.model.ts).
+              suggestions={written && suggestions !== 'never' ? written.prompts : undefined}
+              onSuggestion={(text) => dispatch({ type: 'suggested', text })}
               onText={onText}
               idlePlaceholder={
                 face === 'briefing' ? 'Ask about your day, or anything else' : 'Ask anything'

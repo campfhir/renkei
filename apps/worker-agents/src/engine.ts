@@ -34,6 +34,8 @@
  * the same run fail loudly instead of acting twice.
  */
 
+import { aboutPersonForPrompt } from '@renkei/agents/person-context';
+import { teamsForPrompt } from '@renkei/agents/team-context';
 import { randomUUID } from 'node:crypto';
 import { agentAttrs, agentAttrsFor, getDataStore, type AgentFields } from '@renkei/db';
 import type { AgentRunExecutionRecord, Json } from '@renkei/db';
@@ -899,7 +901,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         : [];
       const missing = runTools.filter((name) => !toolsByName.has(name));
 
-      const context = await loadRunContext(run.agentId);
+      const context = await loadRunContext(run.agentId, run.ownerSubject);
       // Who this run may hand part of its task to (teammates.ts).
       // Nobody, for a person it may only look things up for: a teammate
       // could change what this bot may not.
@@ -1068,7 +1070,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
     offered: LlmToolDef[];
     /** Selected tools the owner no longer has — told to the agent once. */
     missing: string[];
-    context: { memoryText: string; knowledgeText: string };
+    context: {
+      memoryText: string;
+      knowledgeText: string;
+      ownerText: string;
+      ownerTeamsText: string;
+    };
     /** The bots this run may hand work to, and the chat its task came from. */
     team: RunTeam;
     notifier: Notifier;
@@ -1377,6 +1384,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
           teammatesText: teammatesText(this.input.team.teammates),
           knowledgeText: this.input.context.knowledgeText,
           memoryText: this.input.context.memoryText,
+          ownerText: this.input.context.ownerText,
+          ownerTeamsText: this.input.context.ownerTeamsText,
         }
       );
     }
@@ -3084,10 +3093,19 @@ export function createAgentRunHandler(deps: EngineDeps) {
     return Boolean(row?.cancelRequestedAt);
   }
 
-  /** Memory + knowledge notes, rendered and bounded; '' halves on failure. */
+  /**
+   * Memory + knowledge notes, rendered and bounded, and what the bot's
+   * owner has told Renkei about themselves; '' parts on failure.
+   */
   async function loadRunContext(
-    agentId: string
-  ): Promise<{ memoryText: string; knowledgeText: string }> {
+    agentId: string,
+    ownerSubject: string
+  ): Promise<{
+    memoryText: string;
+    knowledgeText: string;
+    ownerText: string;
+    ownerTeamsText: string;
+  }> {
     let memoryText = '';
     let knowledgeText = '';
     try {
@@ -3114,7 +3132,10 @@ export function createAgentRunHandler(deps: EngineDeps) {
         }
       );
     }
-    return { memoryText, knowledgeText };
+    // Never throws: a document that will not open is left out.
+    const ownerText = (await aboutPersonForPrompt(ownerSubject)) ?? '';
+    const ownerTeamsText = (await teamsForPrompt(ownerSubject)) ?? '';
+    return { memoryText, knowledgeText, ownerText, ownerTeamsText };
   }
 
   /**

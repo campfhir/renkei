@@ -22,6 +22,8 @@
       "@/*": ["./*"],
       "@renkei/agents": ["../../packages/agents/src/index.ts"],
       "@renkei/agents/runs": ["../../packages/agents/src/runs.ts"],
+      "@renkei/agents/person-context": ["../../packages/agents/src/person-context.ts"],
+      "@renkei/agents/team-context": ["../../packages/agents/src/team-context.ts"],
       "@renkei/agent-llm": ["../../packages/agent-llm/src/index.ts"],
       "@renkei/db": ["../../packages/db/src/index.ts"],
       "@renkei/crypto": ["../../packages/crypto/src/index.ts"],

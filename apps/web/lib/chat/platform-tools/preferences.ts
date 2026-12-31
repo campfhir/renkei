@@ -288,6 +288,16 @@ export function preferenceTools(): LocalTool[] {
                 },
               },
             },
+            suggestions: {
+              type: 'object',
+              description: 'The prompts a chat suggests over its message box.',
+              properties: {
+                enabled: {
+                  type: 'boolean',
+                  description: 'Whether chats suggest what to ask next.',
+                },
+              },
+            },
             account: {
               type: 'object',
               description: 'Where the person is.',

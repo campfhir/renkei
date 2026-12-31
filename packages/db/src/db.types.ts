@@ -84,6 +84,7 @@ export interface AgentAccessGrants {
   grantee_subject: string;
   id: Generated<string>;
   owner_subject: string;
+  team_id: string | null;
 }
 
 export interface AgentActionBatches {
@@ -560,6 +561,13 @@ export interface ChatAgentAsks {
 }
 
 export interface ChatDrafts {
+  chat_id: string;
+  content: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ChatSuggestions {
+  after_seq: number;
   chat_id: string;
   content: string;
   updated_at: Generated<Timestamp>;
@@ -1655,6 +1663,56 @@ export interface PersonPhotos {
   updated_at: Generated<Timestamp>;
 }
 
+export interface PersonContexts {
+  condensed: string | null;
+  condensed_version: number | null;
+  content: string | null;
+  prompts_seen: Generated<number>;
+  subject: string;
+  survey_state: Generated<string>;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface PersonTeamSummaries {
+  built_at: Timestamp | null;
+  notes: string | null;
+  stale_since: Timestamp | null;
+  subject: string;
+  summary: string | null;
+}
+
+export interface TeamShares {
+  access: string;
+  changes: string | null;
+  created_at: Generated<Timestamp>;
+  owner_subject: string;
+  resource_id: string;
+  resource_kind: string;
+  team_id: string;
+}
+
+export interface TeamMembers {
+  invited_at: Generated<Timestamp>;
+  invited_by: string;
+  responded_at: Timestamp | null;
+  role: Generated<string>;
+  status: string;
+  subject: string;
+  team_id: string;
+}
+
+export interface Teams {
+  context: string | null;
+  context_updated_by: string | null;
+  context_version: Generated<number>;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  id: string;
+  name: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface PhiAccessEvents {
   action: string;
   agent_id: string | null;
@@ -2045,6 +2103,7 @@ export interface ResourceAccessGrants {
   resource_id: string;
   resource_kind: string;
   role: Generated<string>;
+  team_id: string | null;
 }
 
 export interface ResourceKeyGrants {
@@ -2512,6 +2571,7 @@ export interface DB {
   briefings: Briefings;
   chat_agent_asks: ChatAgentAsks;
   chat_drafts: ChatDrafts;
+  chat_suggestions: ChatSuggestions;
   chat_members: ChatMembers;
   chat_messages: ChatMessages;
   chat_presence: ChatPresence;
@@ -2595,6 +2655,11 @@ export interface DB {
   organization_accounts: OrganizationAccounts;
   pending_oidc_signin: PendingOidcSignin;
   person_photos: PersonPhotos;
+  person_contexts: PersonContexts;
+  person_team_summaries: PersonTeamSummaries;
+  team_members: TeamMembers;
+  team_shares: TeamShares;
+  teams: Teams;
   phi_access_events: PhiAccessEvents;
   platform_audit_log: PlatformAuditLog;
   platform_settings: PlatformSettings;

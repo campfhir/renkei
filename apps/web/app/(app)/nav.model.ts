@@ -37,6 +37,7 @@ export type NavIcon =
   | 'chart'
   | 'activity'
   | 'building'
+  | 'people'
   | 'info';
 
 export interface NavPlace {

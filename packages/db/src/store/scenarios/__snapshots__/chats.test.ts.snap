@@ -1405,6 +1405,16 @@ exports[`scenarios: chats chatThreads.getSubagentRunByCall: with the model's lab
 ]
 `;
 
+exports[`scenarios: chats chatThreads.getSuggestions: saved or none 1`] = `
+[
+  {
+    "afterSeq": 4,
+    "sealed": "sealed-prompts",
+  },
+  null,
+]
+`;
+
 exports[`scenarios: chats chatThreads.getToolPermission: the ask as stored, or null 1`] = `
 [
   {
@@ -2281,6 +2291,16 @@ exports[`scenarios: chats chatThreads.saveQueue: insert and replace 1`] = `
     },
   ],
   [],
+]
+`;
+
+exports[`scenarios: chats chatThreads.saveSuggestions: insert then replace 1`] = `
+[
+  {
+    "afterSeq": 6,
+    "sealed": "two",
+  },
+  null,
 ]
 `;
 

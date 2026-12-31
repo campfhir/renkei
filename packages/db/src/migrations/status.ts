@@ -292,6 +292,12 @@ export const EXPECTED_MIGRATIONS = [
   '266-artifact-sources',
   '267-knowledge-scope-key',
   '268-content-watch-drive-type',
+  '269-chat-suggestions',
+  '270-person-context',
+  '271-teams',
+  '272-team-shares',
+  '273-team-summaries',
+  '274-team-summary-notes',
 ];
 
 export interface MigrationStatus {

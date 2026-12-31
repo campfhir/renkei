@@ -439,7 +439,8 @@ export async function recordAgentRunOutcome(
 }
 
 /** What the platform does for a bot without anyone being charged for it. */
-export type BackgroundPurpose = 'agent_description' | 'agent_draft' | 'agent_memory';
+export type BackgroundPurpose =
+  'agent_description' | 'agent_draft' | 'agent_memory' | 'team_context';
 
 export interface RecordLlmCallInput {
   /** Whose spend it is: the run's owner, or the person the call served. */
@@ -480,6 +481,15 @@ export interface RecordLlmCallInput {
    * `compaction`: a chat's older messages folded into its summary
    * (apps/web/lib/chat/compaction.ts), one row per model call, attributed
    * to the chat's owner.
+   * `suggestions`: the prompts a chat suggests over its box
+   * (apps/web/lib/chat/suggested-prompts.ts), attributed to the chat's
+   * owner and, like a briefing, never counted against their limits.
+   * `user_context`: a shorter version written of what a person told Renkei
+   * about themselves (apps/web/lib/context/condense.ts), attributed to
+   * them and never counted against their limits.
+   * `team_context`: a shorter version written of a team's context for its
+   * members' prompts (apps/web/lib/teams/context.ts). The organization's,
+   * by `recordBackgroundCall`, and never metered.
    */
   purpose:
     | 'run'
@@ -487,6 +497,8 @@ export interface RecordLlmCallInput {
     | 'chat'
     | 'context_window'
     | 'compaction'
+    | 'suggestions'
+    | 'user_context'
     | 'artifact_digest'
     | 'instructions_refine'
     | 'prompt_refine'

@@ -100,6 +100,10 @@ export interface ChatThreadStore extends ChatTurnEngineStore {
   /** Insert or replace the draft (sealed). */
   saveDraft(chatId: string, sealed: string): Promise<void>;
   deleteDraft(chatId: string): Promise<void>;
+  /** The chat's suggested prompts (sealed) and the message they were written after, or null. */
+  getSuggestions(chatId: string): Promise<{ afterSeq: number; sealed: string } | null>;
+  /** Insert or replace the chat's suggested prompts (sealed). */
+  saveSuggestions(chatId: string, afterSeq: number, sealed: string): Promise<void>;
   /** The composer's queue as stored (JSON), or null when there is none. */
   getQueue(chatId: string): Promise<unknown>;
   /** Insert or replace the queue (JSON-serializable). */

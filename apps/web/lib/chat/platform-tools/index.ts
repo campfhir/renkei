@@ -9,8 +9,9 @@
  *
  * - **Offered on every turn**: a link to anywhere in the app
  *   (navigation.ts), the person's own usage (usage.ts), reading and
- *   changing their preferences (preferences.ts), and their Home briefing
- *   (briefing.ts). Small, and the ones a person asks for in passing.
+ *   changing their preferences (preferences.ts), their Home briefing
+ *   (briefing.ts), what they have told Renkei about themselves
+ *   (my-context.ts), and their teams and each team's context (teams.ts). Small, and the ones a person asks for in passing.
  * - **Behind find_tools** (`deferred`): the organization's usage, for
  *   operators; listing the person's spaces and making a chat space or
  *   a code space (spaces.ts); and
@@ -21,7 +22,8 @@
  * A tool that could only fail is not built: organization usage without
  * the operator role, a code space without code workspaces and a git
  * host connection that can clone, push and open pull requests, the
- * briefing outside a regular chat or for someone who has none.
+ * briefing outside a regular chat or for someone who has none, the
+ * person's own context in a space or a temporary chat.
  */
 
 import { sandboxWorkspacesEnabled } from '@renkei/sandbox-client';
@@ -30,6 +32,8 @@ import { CODE_HOSTS } from '@/lib/code/create-space';
 import { briefingOn } from '@/lib/briefing/read';
 import type { LocalTool, LocalToolContext } from '../local-tools';
 import { myBriefingTool } from './briefing';
+import { myContextTools } from './my-context';
+import { teamTools } from './teams';
 import { navigationTools } from './navigation';
 import { preferenceTools } from './preferences';
 import { spaceTool, codeSpaceTool, listSpacesTool, type CodeHost } from './spaces';
@@ -46,6 +50,8 @@ export interface PlatformToolOptions {
   codeHosts: readonly CodeHost[];
   /** A regular chat of someone who has a Home briefing. */
   briefing: boolean;
+  /** A regular chat: the person's own context document, and their teams', can be read and changed from it. */
+  myContext?: boolean;
 }
 
 /** The tools for these options — pure, for the turn and for the catalog of names alike. */
@@ -56,6 +62,7 @@ export function platformToolsFor(options: PlatformToolOptions): LocalTool[] {
     myToolUsageTool(),
     ...preferenceTools(),
     ...(options.briefing ? [myBriefingTool()] : []),
+    ...(options.myContext ? [...myContextTools(), ...teamTools()] : []),
     ...(options.operator ? [orgUsageTool(), orgToolUsageTool()] : []),
     listSpacesTool(),
     spaceTool(),
@@ -101,5 +108,6 @@ export async function platformTools(
     operator: isOperator(context),
     codeHosts: await codeHostsFor(context.subject),
     briefing: await briefingFor(context),
+    myContext: !context.spaceId && !context.temporary,
   });
 }

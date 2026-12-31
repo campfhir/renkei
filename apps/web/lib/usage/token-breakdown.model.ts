@@ -20,7 +20,16 @@ import type { TokenKindCounts } from './token-kinds.model';
 
 /** The rows of calls counted whole: no request of theirs was split into parts. */
 export type WholeRowKey =
-  'compaction' | 'briefings' | 'projects' | 'ci' | 'botMaintenance' | 'knowledge' | 'other';
+  | 'compaction'
+  | 'briefings'
+  | 'suggestions'
+  | 'context'
+  | 'projects'
+  | 'ci'
+  | 'botMaintenance'
+  | 'teamContext'
+  | 'knowledge'
+  | 'other';
 
 export type BreakdownRowKey =
   | 'platform'
@@ -110,6 +119,18 @@ const WHOLE_ROWS: { key: WholeRowKey; label: string; hint: string; purposes: str
     purposes: ['briefing'],
   },
   {
+    key: 'suggestions',
+    label: 'Suggestions',
+    hint: 'Writing the prompts a chat suggests over its message box.',
+    purposes: ['suggestions'],
+  },
+  {
+    key: 'context',
+    label: 'Context',
+    hint: 'Shortening what you told Renkei about yourself, for your chats to carry.',
+    purposes: ['user_context'],
+  },
+  {
     key: 'projects',
     label: 'Projects',
     hint: 'Choosing a bot for a deliverable, drafting updates and describing files.',
@@ -126,6 +147,12 @@ const WHOLE_ROWS: { key: WholeRowKey; label: string; hint: string; purposes: str
     label: 'Bot maintenance',
     hint: "Drafting bots, writing their descriptions and folding their memory. The organization's, not a person's.",
     purposes: ['agent_description', 'agent_draft', 'agent_memory'],
+  },
+  {
+    key: 'teamContext',
+    label: 'Team context',
+    hint: "Summarizing each person's teams for their chats and bots to carry. The organization's, not a person's.",
+    purposes: ['team_context'],
   },
   {
     key: 'knowledge',

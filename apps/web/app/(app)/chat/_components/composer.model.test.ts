@@ -21,6 +21,7 @@ import {
   filesChosen,
   hasDraft,
   initialComposer,
+  suggestionRow,
   insertPrompt,
   needsOcr,
   ocrBatches,
@@ -173,6 +174,56 @@ describe('the box', () => {
     ]);
     expect(sent.text).toBe('');
     expect(sent.attachments).toEqual([]);
+  });
+});
+
+describe('suggested prompts', () => {
+  const idle = { running: false, editing: false, disabled: false };
+  const three = ['Summarise it', 'Draft the reply', 'What is still open?'];
+
+  it('show over an empty box, at most three, without blanks or repeats', () => {
+    const row = suggestionRow(initialComposer(undefined), {
+      ...idle,
+      suggestions: [' Summarise it ', '', 'Summarise it', 'Draft the reply', 'One', 'Two'],
+    });
+    expect(row?.prompts).toEqual(['Summarise it', 'Draft the reply', 'One']);
+  });
+
+  it('with none to suggest there is no row', () => {
+    expect(suggestionRow(initialComposer(undefined), { ...idle, suggestions: [] })).toBeNull();
+  });
+
+  it('on a phone they wait until the person is in the box, and go again when they leave it', () => {
+    const context = { ...idle, suggestions: three };
+    expect(suggestionRow(initialComposer(undefined), context)?.when).toBe('wide');
+    const inBox = run([{ type: 'boxEntered' }]);
+    expect(suggestionRow(inBox, context)?.when).toBe('always');
+    expect(suggestionRow(run([{ type: 'boxLeft' }], inBox), context)?.when).toBe('wide');
+  });
+
+  it('a press puts the prompt in the box, not off to the chat, and the row goes', () => {
+    const picked = run([{ type: 'suggestionPicked', text: 'Draft the reply' }]);
+    expect(picked.text).toBe('Draft the reply');
+    expect(suggestionRow(picked, { ...idle, suggestions: three })).toBeNull();
+  });
+
+  it('go once something is typed, and come back when the box is emptied', () => {
+    const context = { ...idle, suggestions: three };
+    const typed = run([{ type: 'typed', text: 'Actually' }]);
+    expect(suggestionRow(typed, context)).toBeNull();
+    expect(suggestionRow(run([{ type: 'typed', text: '' }], typed), context)).not.toBeNull();
+  });
+
+  it('are not shown while a reply runs, an earlier message is rewritten or nothing can be typed', () => {
+    const state = initialComposer(undefined);
+    expect(suggestionRow(state, { ...idle, suggestions: three, running: true })).toBeNull();
+    expect(suggestionRow(state, { ...idle, suggestions: three, editing: true })).toBeNull();
+    expect(suggestionRow(state, { ...idle, suggestions: three, disabled: true })).toBeNull();
+  });
+
+  it('are not shown during dictation', () => {
+    const dictating = run([{ type: 'dictationStarted' }]);
+    expect(suggestionRow(dictating, { ...idle, suggestions: three })).toBeNull();
   });
 });
 
