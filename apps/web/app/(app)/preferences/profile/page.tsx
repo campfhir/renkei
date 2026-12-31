@@ -1,22 +1,28 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
-import { cardClass } from '@renkei/ui';
+import { PERSON_CONTEXT_MAX_CHARS, readPersonContext } from '@renkei/agents/person-context';
+import { Notice, cardClass } from '@renkei/ui';
 import FaceButton from '@/components/face-button';
 import PersonFace from '@/components/person-face';
 import { getIdentityDisplay } from '@/lib/identity';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { PreferencesSectionBody } from '../section-body';
+import AboutForm from '../about-form';
 
 /**
  * Preferences › Profile: how the person appears to colleagues. Their name
  * and email come from sign-in and are shown, not edited; the photo is
- * theirs to choose.
+ * theirs to choose. Under them, what they have told Renkei about
+ * themselves (about-form.tsx), which their chats and bots read.
  */
 export default async function ProfilePage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/preferences/profile`));
-  const identity = await getIdentityDisplay(session.subject);
+  const [identity, about] = await Promise.all([
+    getIdentityDisplay(session.subject),
+    readPersonContext(session.subject),
+  ]);
   const name = identity?.displayName ?? identity?.email ?? session.subject;
   return (
     <PreferencesSectionBody
@@ -62,6 +68,12 @@ export default async function ProfilePage(): Promise<React.ReactNode> {
           These come from how you sign in, and are changed there.
         </p>
       </section>
+
+      {about.unavailable ? (
+        <Notice tone="warning">What you told Renkei about yourself could not be opened.</Notice>
+      ) : (
+        <AboutForm initial={about.markdown} maxChars={PERSON_CONTEXT_MAX_CHARS} />
+      )}
     </PreferencesSectionBody>
   );
 }

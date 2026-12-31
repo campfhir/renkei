@@ -1662,6 +1662,17 @@ export interface PersonPhotos {
   updated_at: Generated<Timestamp>;
 }
 
+export interface PersonContexts {
+  condensed: string | null;
+  condensed_version: number | null;
+  content: string | null;
+  prompts_seen: Generated<number>;
+  subject: string;
+  survey_state: Generated<string>;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface PhiAccessEvents {
   action: string;
   agent_id: string | null;
@@ -2603,6 +2614,7 @@ export interface DB {
   organization_accounts: OrganizationAccounts;
   pending_oidc_signin: PendingOidcSignin;
   person_photos: PersonPhotos;
+  person_contexts: PersonContexts;
   phi_access_events: PhiAccessEvents;
   platform_audit_log: PlatformAuditLog;
   platform_settings: PlatformSettings;

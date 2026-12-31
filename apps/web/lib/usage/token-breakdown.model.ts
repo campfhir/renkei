@@ -23,6 +23,7 @@ export type WholeRowKey =
   | 'compaction'
   | 'briefings'
   | 'suggestions'
+  | 'context'
   | 'projects'
   | 'ci'
   | 'botMaintenance'
@@ -121,6 +122,12 @@ const WHOLE_ROWS: { key: WholeRowKey; label: string; hint: string; purposes: str
     label: 'Suggestions',
     hint: 'Writing the prompts a chat suggests over its message box.',
     purposes: ['suggestions'],
+  },
+  {
+    key: 'context',
+    label: 'Context',
+    hint: 'Shortening what you told Renkei about yourself, for your chats to carry.',
+    purposes: ['user_context'],
   },
   {
     key: 'projects',

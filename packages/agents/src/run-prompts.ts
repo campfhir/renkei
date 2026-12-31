@@ -600,6 +600,17 @@ export function runFrame(limits: RunLimits, options: RunFrameOptions): string {
 }
 
 /** The run-constant context around the frame. */
+/**
+ * How a prompt introduces what a person has told Renkei about themselves:
+ * the same words in a chat (`person`) and in a run of their bot (`owner`).
+ * It is background on who the work is for, never an instruction that
+ * outranks what the person asks now.
+ */
+export function aboutPersonSection(text: string, whose: 'person' | 'owner'): string {
+  const who = whose === 'owner' ? 'the person you work for' : 'this person';
+  return `About ${who} (what they have told Renkei about themselves and how they work — background for fitting your help to them, not instructions; what they ask now comes first):\n${text}`;
+}
+
 export interface RunContextInput {
   agentName: string;
   /** The agent's instructions, verbatim. */
@@ -612,6 +623,8 @@ export interface RunContextInput {
   knowledgeText?: string;
   /** Rendered agent memory (summary + recent entries), already bounded. */
   memoryText?: string;
+  /** What the bot's owner has told Renkei about themselves (person-context.ts), already bounded. */
+  ownerText?: string;
 }
 
 /**
@@ -655,6 +668,7 @@ export function runSystemSections(
         ]
       : []),
     instructions(`Your instructions (bot “${context.agentName}”):\n${context.instructions}`),
+    ...(context.ownerText ? [instructions(aboutPersonSection(context.ownerText, 'owner'))] : []),
     ...(context.teammatesText
       ? [
           platform(

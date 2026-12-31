@@ -483,6 +483,9 @@ export interface RecordLlmCallInput {
    * `suggestions`: the prompts a chat suggests over its box
    * (apps/web/lib/chat/suggested-prompts.ts), attributed to the chat's
    * owner and, like a briefing, never counted against their limits.
+   * `user_context`: a shorter version written of what a person told Renkei
+   * about themselves (apps/web/lib/context/condense.ts), attributed to
+   * them and never counted against their limits.
    */
   purpose:
     | 'run'
@@ -491,6 +494,7 @@ export interface RecordLlmCallInput {
     | 'context_window'
     | 'compaction'
     | 'suggestions'
+    | 'user_context'
     | 'artifact_digest'
     | 'instructions_refine'
     | 'prompt_refine'

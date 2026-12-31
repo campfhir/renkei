@@ -293,6 +293,7 @@ export const EXPECTED_MIGRATIONS = [
   '267-knowledge-scope-key',
   '268-content-watch-drive-type',
   '269-chat-suggestions',
+  '270-person-context',
 ];
 
 export interface MigrationStatus {

@@ -1186,3 +1186,49 @@ describe('buildSystemPrompt’s code brief', () => {
     expect(prompt).toContain('run side by side, up to four at once');
   });
 });
+
+describe('what the person told Renkei about themselves', () => {
+  const base = {
+    personName: 'Dana',
+    orgName: null,
+    space: null,
+    userMemoryText: null,
+    chatSummary: null,
+    chatFiles: [],
+    hasTools: true,
+    hasDiscoverableTools: false,
+    hasKnowledge: false,
+    hasSandbox: false,
+    filesAllowed: false,
+    now: new Date('2026-09-04T10:00:00Z'),
+  };
+
+  it('is carried as background, apart from memory', () => {
+    const prompt = buildSystemPrompt({
+      ...base,
+      userMemoryText: '- [2026-09-01 10:00] Prefers tables',
+      aboutPersonText: 'Runs finance operations. Wants the numbers first.',
+    });
+    expect(prompt).toContain('About this person');
+    expect(prompt).toContain('Runs finance operations.');
+    expect(prompt).toContain('what they ask now comes first');
+    expect(prompt).toContain('Prefers tables');
+  });
+
+  it('goes with them into a space, where their memory does not', () => {
+    const prompt = buildSystemPrompt({
+      ...base,
+      space: { name: 'Launch', instructions: null, memoryText: null, files: [] },
+      aboutPersonText: 'Runs finance operations.',
+    });
+    expect(prompt).toContain('Runs finance operations.');
+  });
+
+  it('with nothing told, nothing is said; the one ask names the form and the tool that keeps it', () => {
+    expect(buildSystemPrompt(base)).not.toContain('About this person');
+    expect(buildSystemPrompt(base)).not.toContain('renkei_set_my_context');
+    const asking = buildSystemPrompt({ ...base, aboutPersonSurvey: true });
+    expect(asking).toContain('chat_ask_form');
+    expect(asking).toContain('renkei_set_my_context');
+  });
+});

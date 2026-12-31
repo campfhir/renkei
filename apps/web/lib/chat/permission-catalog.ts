@@ -73,7 +73,12 @@ export function chatOwnActTools(reads = false): ActToolEntry[] {
     ),
     // Listed whether or not this person has a git host connected: the catalog is of tools that exist.
     ...actNamesOf(
-      platformToolsFor({ operator: false, codeHosts: CODE_HOSTS, briefing: true }),
+      platformToolsFor({
+        operator: false,
+        codeHosts: CODE_HOSTS,
+        briefing: true,
+        myContext: true,
+      }),
       reads
     ),
   ]);

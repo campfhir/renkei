@@ -3514,6 +3514,100 @@ exports[`scenarios: m-r pendingSignins.findByState: a sign-in, a connect, and an
 ]
 `;
 
+exports[`scenarios: m-r personContext.claimSurvey: true once, on the third prompt; never for someone who has answered 1`] = `
+[
+  false,
+  true,
+  false,
+  false,
+  false,
+  {
+    "condensed": null,
+    "condensedVersion": null,
+    "content": null,
+    "subject": "bob",
+    "surveyState": "offered",
+    "version": 0,
+  },
+]
+`;
+
+exports[`scenarios: m-r personContext.get: a written document, a counted person, nobody 1`] = `
+[
+  {
+    "condensed": "sealed-short-ann",
+    "condensedVersion": 1,
+    "content": "sealed-about-ann",
+    "subject": "ann",
+    "surveyState": "answered",
+    "updatedAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "version": 2,
+  },
+  {
+    "condensed": null,
+    "condensedVersion": null,
+    "content": null,
+    "subject": "bob",
+    "surveyState": "pending",
+    "updatedAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "version": 0,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r personContext.saveCondensed: kept for the version it was written from, refused for an older one 1`] = `
+[
+  false,
+  true,
+  false,
+  {
+    "condensed": "sealed-short-ann-2",
+    "condensedVersion": 2,
+    "content": "sealed-about-ann",
+    "subject": "ann",
+    "surveyState": "answered",
+    "version": 2,
+  },
+]
+`;
+
+exports[`scenarios: m-r personContext.saveContent: a first document, a changed one, a cleared one 1`] = `
+[
+  1,
+  3,
+  1,
+  {
+    "condensed": null,
+    "condensedVersion": null,
+    "content": "sealed-about-cat",
+    "subject": "cat",
+    "surveyState": "answered",
+    "version": 1,
+  },
+  {
+    "condensed": "sealed-short-ann",
+    "condensedVersion": 1,
+    "content": "sealed-about-ann-2",
+    "subject": "ann",
+    "surveyState": "answered",
+    "version": 3,
+  },
+  {
+    "condensed": null,
+    "condensedVersion": null,
+    "content": null,
+    "subject": "bob",
+    "surveyState": "answered",
+    "version": 1,
+  },
+]
+`;
+
 exports[`scenarios: m-r personalAccount.grantScopes: own grants of the asked providers, ordered 1`] = `
 [
   [

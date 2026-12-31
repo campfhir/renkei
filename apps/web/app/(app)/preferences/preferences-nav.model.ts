@@ -105,7 +105,12 @@ export const PREFERENCES_GROUPS: readonly PreferencesGroup[] = [
   {
     label: 'Account',
     sections: [
-      { id: 'profile', label: 'Profile', icon: 'person', blurb: 'Your photo and name' },
+      {
+        id: 'profile',
+        label: 'Profile',
+        icon: 'person',
+        blurb: 'Your photo, name and what chats know about you',
+      },
       { id: 'time-zone', label: 'Time zone', icon: 'clock', blurb: 'The clock Renkei goes by' },
       { id: 'security', label: 'Security', icon: 'lock', blurb: 'Your encryption key' },
       { id: 'data', label: 'Your data', icon: 'download', blurb: 'Export or import' },

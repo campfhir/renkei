@@ -89,6 +89,7 @@ export type * from './domains/ci-targets';
 export type * from './domains/chat-models';
 export type * from './domains/actionable-items';
 export type * from './domains/first-run';
+export type * from './domains/person-context';
 export type * from './domains/oauth-consents';
 export type * from './domains/device-key-requests';
 export type * from './domains/cli-sign-ins';
