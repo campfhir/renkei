@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The prompts a chat suggests over its box, asked of the server each time
+ * The prompts a chat suggests after its last reply, asked of the server each time
  * the chat comes to rest on a reply: when it is opened, and when a turn
  * ends. While a reply runs there are none, and an answer that arrives
  * after the chat has moved on is dropped. A chat nothing has been said in

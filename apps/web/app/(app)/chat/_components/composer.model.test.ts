@@ -201,6 +201,11 @@ describe('suggested prompts', () => {
     expect(suggestionRow(run([{ type: 'boxLeft' }], inBox), context)?.when).toBe('wide');
   });
 
+  it('at the foot of a thread they do not wait for the box, on a phone either', () => {
+    const context = { ...idle, suggestions: three, inThread: true };
+    expect(suggestionRow(initialComposer(undefined), context)?.when).toBe('always');
+  });
+
   it('a press puts the prompt in the box, not off to the chat, and the row goes', () => {
     const picked = run([{ type: 'suggestionPicked', text: 'Draft the reply' }]);
     expect(picked.text).toBe('Draft the reply');

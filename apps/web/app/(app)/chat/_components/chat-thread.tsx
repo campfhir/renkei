@@ -309,7 +309,8 @@ export default function ChatThread({
     setAddressRequest((current) => ({ agent, nonce: (current?.nonce ?? 0) + 1 }));
   }, []);
   const running = activeTurnId !== null;
-  // What to ask next, over the box (lib/chat/suggested-prompts.ts).
+  // What to ask next, at the foot of the thread (lib/chat/suggested-prompts.ts).
+  const [threadFoot, setThreadFoot] = useState<HTMLDivElement | null>(null);
   const suggestions = useChatSuggestions({
     chatId: chat.id,
     enabled: isOwner && !sending,
@@ -1762,6 +1763,7 @@ export default function ChatThread({
                 subagents={subagents}
                 artifacts={state.artifacts}
                 overlay={backgroundShown ? threadOverlay : null}
+                footRef={setThreadFoot}
                 onShowSubagent={setSubagent}
                 canStopSubagents={isOwner}
                 onReplyToAgent={agentsOffered ? addressAgent : null}
@@ -1877,6 +1879,7 @@ export default function ChatThread({
                   editing={editing ? { text: promptTextOf(editing) } : null}
                   offered={offered}
                   suggestions={suggestions}
+                  suggestionsIn={threadFoot}
                   onCancelEdit={() => sendDispatch({ type: 'editCancelled' })}
                   space={
                     chat.spaceId ? { id: chat.spaceId, name: chat.spaceName ?? 'this space' } : null
