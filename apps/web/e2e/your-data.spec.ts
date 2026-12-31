@@ -53,7 +53,7 @@ test('pasted memories import, show on the memory page, and leave in the download
 
   // ── On the memory page ──
   await section.getByRole('link', { name: 'See your memory' }).click();
-  await expect(page).toHaveURL(/\/chat\/memory$/);
+  await expect(page).toHaveURL(/\/preferences\/memory$/);
   const main = page.getByRole('main');
   await expect(main.getByText('Lives in Denver').filter({ visible: true })).toBeVisible();
   await expect(main.getByText('Prefers metric units').filter({ visible: true })).toBeVisible();
