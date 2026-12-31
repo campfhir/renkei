@@ -1,7 +1,5 @@
 import {
-  canCreate,
   canSavePrompt,
-  createRequest,
   initTeams,
   memberCount,
   nothingYet,
@@ -50,32 +48,6 @@ describe('Teams', () => {
     ]);
     expect(state.invitations).toHaveLength(1);
     expect(state.problem).toBe('You have not been asked to join.');
-  });
-
-  it('Create is off until the team has a name, and sends it trimmed', () => {
-    const opened = run([{ type: 'newOpened' }]);
-    expect(canCreate(opened)).toBe(false);
-    expect(canCreate(run([{ type: 'typed', text: '   ' }], opened))).toBe(false);
-    const named = run([{ type: 'typed', text: '  Payroll ' }], opened);
-    expect(canCreate(named)).toBe(true);
-    expect(createRequest(named)).toEqual({ name: 'Payroll' });
-    expect(canCreate(run([{ type: 'typed', text: 'x'.repeat(61) }], opened))).toBe(false);
-  });
-
-  it('a refused name keeps the dialog open with what was typed', () => {
-    const state = run([
-      { type: 'newOpened' },
-      { type: 'typed', text: 'Finance' },
-      { type: 'dialogSent' },
-      { type: 'dialogFailed', problem: 'There is already a team of that name.' },
-    ]);
-    expect(state.dialog).toMatchObject({
-      kind: 'new',
-      name: 'Finance',
-      busy: false,
-      problem: 'There is already a team of that name.',
-    });
-    expect(canCreate(state)).toBe(true);
   });
 
   it('the organization’s wording is an administrator’s: nobody else opens it', () => {

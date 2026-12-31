@@ -391,6 +391,7 @@ exports[`scenarios: t-z teams.saveSummary: kept and current again, unless it was
     "builtAt": {
       "$date": "2026-12-01T09:20:00.000Z",
     },
+    "notes": null,
     "staleSince": null,
     "summary": "sealed-ann-2",
   },
@@ -398,10 +399,44 @@ exports[`scenarios: t-z teams.saveSummary: kept and current again, unless it was
     "builtAt": {
       "$date": "2026-12-01T09:20:00.000Z",
     },
+    "notes": null,
     "staleSince": {
       "$date": "2026-12-01T08:10:00.000Z",
     },
     "summary": "sealed-cat",
+  },
+]
+`;
+
+exports[`scenarios: t-z teams.saveSummaryNotes: kept beside the summary, which is then due; cleared; kept for someone with no summary yet 1`] = `
+[
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "notes": "sealed-notes",
+    "staleSince": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "summary": "sealed-bob",
+  },
+  {
+    "builtAt": null,
+    "notes": "sealed-zed-notes",
+    "staleSince": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "summary": null,
+  },
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "notes": null,
+    "staleSince": {
+      "$date": "2026-12-01T10:00:00.000Z",
+    },
+    "summary": "sealed-bob",
   },
 ]
 `;
@@ -530,6 +565,7 @@ exports[`scenarios: t-z teams.summariesStaleForTeam: every active member is mark
     "builtAt": {
       "$date": "2026-12-01T09:00:00.000Z",
     },
+    "notes": null,
     "staleSince": {
       "$date": "2026-12-01T09:20:00.000Z",
     },
@@ -544,6 +580,7 @@ exports[`scenarios: t-z teams.summaryOf: a person’s summary, or null when they
     "builtAt": {
       "$date": "2026-12-01T09:00:00.000Z",
     },
+    "notes": null,
     "staleSince": {
       "$date": "2026-12-01T08:40:00.000Z",
     },
@@ -553,6 +590,7 @@ exports[`scenarios: t-z teams.summaryOf: a person’s summary, or null when they
     "builtAt": {
       "$date": "2026-12-01T09:00:00.000Z",
     },
+    "notes": null,
     "staleSince": null,
     "summary": "sealed-bob",
   },
@@ -566,6 +604,7 @@ exports[`scenarios: t-z teams.summaryStaleFor: one person is marked, with or wit
     "builtAt": {
       "$date": "2026-12-01T09:00:00.000Z",
     },
+    "notes": null,
     "staleSince": {
       "$date": "2026-12-01T09:20:00.000Z",
     },
@@ -573,6 +612,7 @@ exports[`scenarios: t-z teams.summaryStaleFor: one person is marked, with or wit
   },
   {
     "builtAt": null,
+    "notes": null,
     "staleSince": {
       "$date": "2026-12-01T09:20:00.000Z",
     },
@@ -582,6 +622,7 @@ exports[`scenarios: t-z teams.summaryStaleFor: one person is marked, with or wit
     "builtAt": {
       "$date": "2026-12-01T09:00:00.000Z",
     },
+    "notes": null,
     "staleSince": {
       "$date": "2026-12-01T09:20:00.000Z",
     },

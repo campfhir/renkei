@@ -7,17 +7,12 @@
 
 import { useReducer } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Badge, Button, Input, Notice, Textarea, cardClass } from '@renkei/ui';
-import { recordOrNull } from '@renkei/guards';
+import { Badge, Button, Notice, Textarea, buttonClass, cardClass } from '@renkei/ui';
 import Modal from '@/components/modal';
 import { sendTeams as send } from '@/lib/teams/client';
 import {
   PROMPT_MAX,
-  TEAM_NAME_MAX,
-  canCreate,
   canSavePrompt,
-  createRequest,
   initTeams,
   memberCount,
   nothingYet,
@@ -65,7 +60,6 @@ export default function TeamsScreen(props: {
   prompt: string | null;
 }) {
   const [state, dispatch] = useReducer(teamsReducer, props, initTeams);
-  const router = useRouter();
   const dialog = state.dialog;
 
   async function answer(teamId: string, accept: boolean) {
@@ -73,14 +67,6 @@ export default function TeamsScreen(props: {
     const result = await send(`/api/teams/${teamId}/invitation`, 'POST', { accept });
     if (result.ok) dispatch({ type: 'answered', teamId, accept });
     else dispatch({ type: 'answerFailed', problem: refusalWords(result.body) });
-  }
-
-  async function create() {
-    dispatch({ type: 'dialogSent' });
-    const result = await send('/api/teams', 'POST', createRequest(state));
-    const id = recordOrNull(result.body)?.id;
-    if (result.ok && typeof id === 'string') router.push(`/preferences/teams/${id}`);
-    else dispatch({ type: 'dialogFailed', problem: refusalWords(result.body) });
   }
 
   async function savePrompt() {
@@ -100,7 +86,9 @@ export default function TeamsScreen(props: {
             Context prompt
           </Button>
         ) : null}
-        <Button onClick={() => dispatch({ type: 'newOpened' })}>New team</Button>
+        <Link href="/preferences/teams/new" className={buttonClass()}>
+          New team
+        </Link>
       </header>
 
       {state.problem ? <Notice tone="error">{state.problem}</Notice> : null}
@@ -139,36 +127,6 @@ export default function TeamsScreen(props: {
       <TeamList label="Other teams" teams={state.others} />
       {nothingYet(state) ? (
         <p className="text-sm text-gray-500 dark:text-gray-400">No teams yet.</p>
-      ) : null}
-
-      {dialog?.kind === 'new' ? (
-        <Modal title="New team" size="sm" onClose={() => dispatch({ type: 'dialogClosed' })}>
-          <form
-            className="space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (canCreate(state)) void create();
-            }}
-          >
-            <Input
-              aria-label="Team name"
-              placeholder="Team name"
-              autoFocus
-              maxLength={TEAM_NAME_MAX}
-              value={dialog.name}
-              onChange={(event) => dispatch({ type: 'typed', text: event.target.value })}
-              className="w-full"
-            />
-            {dialog.problem ? (
-              <p className="text-sm text-red-600 dark:text-red-400">{dialog.problem}</p>
-            ) : null}
-            <div className="flex justify-end">
-              <Button type="submit" disabled={!canCreate(state)}>
-                Create
-              </Button>
-            </div>
-          </form>
-        </Modal>
       ) : null}
 
       {dialog?.kind === 'prompt' ? (

@@ -63,6 +63,8 @@ export interface TeamSummaryRecord {
   builtAt: Date | null;
   /** Since when it is due a rewrite; null when it is current. */
   staleSince: Date | null;
+  /** The person's own notes on it, sealed; null when they have none. */
+  notes: string | null;
 }
 
 /** A thing a team is shared, as a grant names it. */
@@ -195,4 +197,6 @@ export interface TeamStore {
     now: Date
   ): Promise<boolean>;
   summaryOf(subject: string): Promise<TeamSummaryRecord | null>;
+  /** Keep a person's own notes on their summary (null clears them); the summary is due a rewrite. */
+  saveSummaryNotes(subject: string, sealed: string | null, now: Date): Promise<void>;
 }

@@ -322,12 +322,24 @@ export function postgresTeams(db: () => Kysely<DB>): TeamStore {
     async summaryOf(subject) {
       const row = await db()
         .selectFrom('person_team_summaries')
-        .select(['summary', 'built_at', 'stale_since'])
+        .select(['summary', 'built_at', 'stale_since', 'notes'])
         .where('subject', '=', subject)
         .executeTakeFirst();
       return row
-        ? { summary: row.summary, builtAt: row.built_at, staleSince: row.stale_since }
+        ? {
+            summary: row.summary,
+            builtAt: row.built_at,
+            staleSince: row.stale_since,
+            notes: row.notes,
+          }
         : null;
+    },
+    async saveSummaryNotes(subject, sealed, now) {
+      await db()
+        .insertInto('person_team_summaries')
+        .values({ subject, notes: sealed, stale_since: now })
+        .onConflict((oc) => oc.column('subject').doUpdateSet({ notes: sealed, stale_since: now }))
+        .execute();
     },
     async sharesWith(teamId) {
       const rows = await db()

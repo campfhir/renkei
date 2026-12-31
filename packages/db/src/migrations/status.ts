@@ -297,6 +297,7 @@ export const EXPECTED_MIGRATIONS = [
   '271-teams',
   '272-team-shares',
   '273-team-summaries',
+  '274-team-summary-notes',
 ];
 
 export interface MigrationStatus {

@@ -25,6 +25,8 @@ import { CONTEXT_INJECT_MAX_CHARS, cleanContextMarkdown } from './person-context
 
 /** The longest context a team can keep. */
 export const TEAM_CONTEXT_MAX_CHARS = 20_000;
+/** The longest a person's own notes on their teams may be. */
+export const TEAM_NOTES_MAX_CHARS = 2_000;
 /** The longest a person's summary of all their teams may be. */
 export const TEAM_SUMMARY_MAX_CHARS = 1_500;
 
@@ -37,12 +39,15 @@ export const DEFAULT_TEAM_SUMMARY_PROMPT =
   'it wants work written and handed over, and its standing do’s and don’ts. Say which team a point is about ' +
   'where it matters, and say once what several teams share. Name who the person works with: each colleague once, ' +
   'with the teams they share, even when they are on several of them, and who leads each team; leave the person ' +
-  'out of their own list. Drop history, pleasantries and anything said twice. ' +
+  'out of their own list. The person’s own notes may follow the teams: where they correct or add to what a ' +
+  'team says, write the summary their way; do not repeat the notes themselves, the assistant is given them as ' +
+  'written. Drop history, pleasantries and anything said twice. ' +
   'Keep the teams’ own terms. Write plain short lines or bullets, in the language of the documents, under ' +
   `${TEAM_SUMMARY_MAX_CHARS} characters. Reply with the summary only.`;
 
 const purpose = (teamId: string) => aadFor('team-context', teamId);
 const summaryPurpose = (subject: string) => aadFor('team-summary', subject);
+const notesPurpose = (subject: string) => aadFor('team-notes', subject);
 
 export interface TeamContext {
   /** The context as written; '' when there is none. */
@@ -164,7 +169,10 @@ export async function buildTeamSummary(
     return 'empty';
   }
   const short = contexts.length <= TEAM_SUMMARY_MAX_CHARS;
-  const summary = short ? contexts : await summarize(contexts);
+  const notes = short ? '' : openNotes(subject, (await store.summaryOf(subject))?.notes ?? null);
+  const summary = short
+    ? contexts
+    : await summarize(notes ? `${contexts}\n\nThe person’s own notes:\n${notes}` : contexts);
   if (!summary) return 'deferred';
   const sealed = sealAs(summaryPurpose(subject), clip(summary, TEAM_SUMMARY_MAX_CHARS));
   if (sealed === null) return 'deferred';
@@ -172,23 +180,59 @@ export async function buildTeamSummary(
   return short ? 'copied' : 'written';
 }
 
+function openNotes(subject: string, sealed: string | null): string {
+  return sealed ? (openAs(notesPurpose(subject), sealed) ?? '').trim() : '';
+}
+
+export interface TeamsCarried {
+  /** What their prompts carry of their teams: the summary, or before one is written the teams' own words. */
+  summary: string | null;
+  /** Their own notes on it; '' when they have none. */
+  notes: string;
+}
+
+/** What a person's prompts carry of their teams, and their own notes on it, apart. */
+export async function teamsCarried(subject: string): Promise<TeamsCarried> {
+  const row = await getDataStore().teams.summaryOf(subject);
+  const notes = openNotes(subject, row?.notes ?? null);
+  if (row?.summary) {
+    const summary = openAs(summaryPurpose(subject), row.summary);
+    if (summary?.trim()) return { summary: summary.trim(), notes };
+  }
+  // Written, current, and empty: their teams say nothing.
+  if (row?.builtAt && !row.staleSince) return { summary: null, notes };
+  const contexts = await contextsOf(subject);
+  return { summary: contexts ? clip(contexts, CONTEXT_INJECT_MAX_CHARS) : null, notes };
+}
+
+/**
+ * Replace a person's notes on their teams ('' clears them); their summary
+ * is then due a rewrite. Null when they could not be sealed; nothing is
+ * kept then.
+ */
+export async function writeTeamNotes(subject: string, raw: string): Promise<string | null> {
+  const notes = cleanContextMarkdown(raw, TEAM_NOTES_MAX_CHARS);
+  const sealed = notes ? sealAs(notesPurpose(subject), notes) : null;
+  if (notes && sealed === null) return null;
+  await getDataStore().teams.saveSummaryNotes(subject, sealed, new Date());
+  return notes;
+}
+
 /**
  * What a chat or a bot run is told about the teams the person it works for
- * is on: their summary; before one is written, the opening of their teams'
- * contexts. Null when no team of theirs says anything. Never throws: what
- * will not open is left out, and the turn goes on without it.
+ * is on: their summary (before one is written, the opening of their teams'
+ * contexts), then their own notes on it as they wrote them. Null when
+ * there is neither. Never throws: what will not open is left out, and the
+ * turn goes on without it.
  */
 export async function teamsForPrompt(subject: string): Promise<string | null> {
   try {
-    const row = await getDataStore().teams.summaryOf(subject);
-    if (row?.summary) {
-      const summary = openAs(summaryPurpose(subject), row.summary);
-      if (summary?.trim()) return summary.trim();
-    }
-    // Written, current, and empty: their teams say nothing.
-    if (row?.builtAt && !row.staleSince) return null;
-    const contexts = await contextsOf(subject);
-    return contexts ? clip(contexts, CONTEXT_INJECT_MAX_CHARS) : null;
+    const { summary, notes } = await teamsCarried(subject);
+    const parts = [
+      ...(summary ? [summary] : []),
+      ...(notes ? [`Their own notes on their teams, in their words:\n${notes}`] : []),
+    ];
+    return parts.length > 0 ? parts.join('\n\n') : null;
   } catch {
     return null;
   }

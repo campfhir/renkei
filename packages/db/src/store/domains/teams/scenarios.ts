@@ -336,6 +336,18 @@ export const teamScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'teams.saveSummaryNotes',
+    name: 'kept beside the summary, which is then due; cleared; kept for someone with no summary yet',
+    fixture: summaries,
+    run: async (store) => {
+      await store.teams.saveSummaryNotes('bob', 'sealed-notes', LATER);
+      await store.teams.saveSummaryNotes('zed', 'sealed-zed-notes', LATER);
+      const kept = [await store.teams.summaryOf('bob'), await store.teams.summaryOf('zed')];
+      await store.teams.saveSummaryNotes('bob', null, NEXT_HOUR);
+      return [...kept, await store.teams.summaryOf('bob')];
+    },
+  },
+  {
     method: 'teams.sharesWith',
     name: 'everything a team is shared',
     fixture,

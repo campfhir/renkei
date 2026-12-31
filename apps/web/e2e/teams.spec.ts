@@ -17,6 +17,7 @@ import { createAgent } from './support/agents';
 import { upload } from './support/digests';
 import { createPerson } from './support/person';
 import { choosePerson } from './support/people';
+import { reviewShot } from './support/screens';
 import { hydrated } from './support/settle';
 
 test('teams: form one, ask someone in, write its context', async ({ page, person, request }) => {
@@ -244,4 +245,87 @@ test('teams: a file is shared with a team from its Share dialog', async ({
     headers: colleague.headers,
   });
   expect(theirs.status()).toBe(200);
+});
+
+test('teams: Profile shows what chats know of your teams, with notes of your own', async ({
+  page,
+  person: _person,
+}) => {
+  const tag = `${test.info().project.name}-${randomUUID().slice(0, 6)}`;
+  const made = await page.request.post('/api/teams', { data: { name: `Ledger ${tag}` } });
+  const teamId = recordOrNull(await made.json())?.id;
+  if (typeof teamId !== 'string') throw new Error('POST /api/teams answered no id');
+  await page.request.put(`/api/teams/${teamId}/context`, {
+    data: { markdown: '# What we do\nWe close the books.' },
+  });
+
+  await page.goto('/preferences/profile');
+  await hydrated(page);
+  const card = page.getByRole('main').getByRole('region', { name: 'Your teams' });
+  // What the chats carry, to read and not to edit.
+  const carried = card.getByLabel('What chats know of your teams');
+  await expect(carried).toContainText(`Team “Ledger ${tag}”`);
+  await expect(carried).toContainText('We close the books.');
+  await expect(carried).not.toBeEditable();
+
+  const save = card.getByRole('button', { name: 'Save notes' });
+  await expect(save).toBeDisabled();
+  await card.getByRole('textbox', { name: 'Your notes' }).fill('I only cover payroll.');
+  const saved = page.waitForRequest(
+    (sent) => sent.method() === 'PUT' && sent.url().endsWith('/api/preferences/team-notes')
+  );
+  await save.click();
+  expect((await saved).postDataJSON()).toEqual({ markdown: 'I only cover payroll.' });
+  await expect(card.getByText('Saved.')).toBeVisible();
+
+  await page.reload();
+  await hydrated(page);
+  await expect(card.getByRole('textbox', { name: 'Your notes' })).toHaveValue(
+    'I only cover payroll.'
+  );
+  await reviewShot(page, { path: 'test-results/profile-your-teams.png', fullPage: true });
+});
+
+test('teams: a new team is named on its own page, and renamed in the same box', async ({
+  page,
+  person: _person,
+}) => {
+  const tag = `${test.info().project.name}-${randomUUID().slice(0, 6)}`;
+  await page.goto('/preferences/teams');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await main.getByRole('link', { name: 'New team' }).click();
+  await expect(page).toHaveURL(/\/preferences\/teams\/new$/);
+  await hydrated(page);
+  // No dialog: the page's own header holds the name.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const name = main.getByRole('textbox', { name: 'Team name' });
+  await expect(name).toBeFocused();
+  await expect(main.getByRole('button', { name: 'Create' })).toBeDisabled();
+  await reviewShot(page, { path: 'test-results/team-new.png' });
+
+  await name.fill(`Night shift ${tag}`);
+  const made = page.waitForResponse(
+    (answer) => answer.request().method() === 'POST' && answer.url().endsWith('/api/teams')
+  );
+  await name.press('Enter');
+  expect((await made).request().postDataJSON()).toEqual({ name: `Night shift ${tag}` });
+  // Kept: its own page, with people to ask in.
+  await expect(page).toHaveURL(/\/preferences\/teams\/(?!new)[^/]+$/);
+  await expect(main.getByRole('heading', { name: `Night shift ${tag}` })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'People' })).toBeVisible();
+
+  await hydrated(page);
+  await main.getByRole('button', { name: 'Rename' }).click();
+  await expect(name).toHaveValue(`Night shift ${tag}`);
+  await reviewShot(page, { path: 'test-results/team-rename.png' });
+  await name.fill(`Late shift ${tag}`);
+  const renamed = page.waitForResponse(
+    (answer) => answer.request().method() === 'PATCH' && /\/api\/teams\/[^/]+$/.test(answer.url())
+  );
+  await main.getByRole('button', { name: 'Save' }).click();
+  expect((await renamed).ok()).toBe(true);
+  await expect(main.getByRole('heading', { name: `Late shift ${tag}` })).toBeVisible();
+  await page.reload();
+  await expect(main.getByRole('heading', { name: `Late shift ${tag}` })).toBeVisible();
 });

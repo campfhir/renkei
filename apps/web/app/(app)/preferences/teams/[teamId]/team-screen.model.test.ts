@@ -1,13 +1,11 @@
 import {
   canInvite,
-  canRename,
   canSaveContext,
   chatOpener,
   contextRequest,
   initTeam,
   inviteRequest,
   pickable,
-  renameRequest,
   roomLeft,
   rowActions,
   teamReducer,
@@ -149,18 +147,6 @@ describe('a team', () => {
       pick: 'dan',
       busy: null,
       problem: 'They are already on the team, or already asked.',
-    });
-  });
-
-  it('Rename is for a different name, and sends it trimmed', () => {
-    const opened = run([{ type: 'dialogOpened', kind: 'rename' }]);
-    expect(canRename(opened)).toBe(false);
-    const typed = run([{ type: 'dialogTyped', text: ' Finance ops ' }], opened);
-    expect(canRename(typed)).toBe(true);
-    expect(renameRequest(typed)).toEqual({ name: 'Finance ops' });
-    expect(run([{ type: 'renamed', name: 'Finance ops' }], typed)).toMatchObject({
-      name: 'Finance ops',
-      dialog: null,
     });
   });
 

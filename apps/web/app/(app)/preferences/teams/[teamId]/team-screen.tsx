@@ -9,18 +9,17 @@
 import { useReducer } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Input, Notice, Textarea, cardClass, fieldClass } from '@renkei/ui';
+import { Badge, Button, Notice, Textarea, cardClass, fieldClass } from '@renkei/ui';
 import Modal from '@/components/modal';
 import { sendTeams as send } from '@/lib/teams/client';
+import TeamName from '../team-name';
 import PersonFace from '@/components/person-face';
 import { PersonCombobox } from '@/components/person-combobox';
 import { chatClient } from '@/lib/chat/client';
 import type { PickablePerson } from '@/lib/person-combobox.model';
 import {
   ROW_ACTION_LABEL,
-  TEAM_NAME_MAX,
   canInvite,
-  canRename,
   canSaveContext,
   chatOpener,
   contextRequest,
@@ -28,7 +27,6 @@ import {
   inviteRequest,
   pickable,
   refusalWords,
-  renameRequest,
   roomLeft,
   rowActions,
   teamReducer,
@@ -110,15 +108,6 @@ export default function TeamScreen(props: {
       }
     );
 
-  const rename = () => {
-    const request = renameRequest(state);
-    void act(
-      'rename',
-      () => send(base, 'PATCH', request),
-      () => dispatch({ type: 'renamed', name: request.name })
-    );
-  };
-
   const saveContext = () => {
     const request = contextRequest(state);
     void act(
@@ -150,16 +139,19 @@ export default function TeamScreen(props: {
           >
             Teams
           </Link>
-          <h2 className="truncate text-lg font-semibold">{state.name}</h2>
+          <div className="flex">
+            <TeamName
+              name={state.name}
+              canEdit={state.canManage}
+              onSave={async (request) => {
+                const result = await send(base, 'PATCH', request);
+                if (!result.ok) return { problem: refusalWords(result.body) };
+                dispatch({ type: 'renamed', name: request.name });
+                return { name: request.name };
+              }}
+            />
+          </div>
         </div>
-        {state.canManage ? (
-          <Button
-            variant="secondary"
-            onClick={() => dispatch({ type: 'dialogOpened', kind: 'rename' })}
-          >
-            Rename
-          </Button>
-        ) : null}
         {state.canLeave ? (
           <Button
             variant="secondary"
@@ -306,35 +298,6 @@ export default function TeamScreen(props: {
               </div>
             ) : null}
           </div>
-        </Modal>
-      ) : null}
-
-      {dialog?.kind === 'rename' ? (
-        <Modal title="Rename team" size="sm" onClose={() => dispatch({ type: 'dialogClosed' })}>
-          <form
-            className="space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (canRename(state)) rename();
-            }}
-          >
-            <Input
-              aria-label="Team name"
-              autoFocus
-              maxLength={TEAM_NAME_MAX}
-              value={dialog.text}
-              onChange={(event) => dispatch({ type: 'dialogTyped', text: event.target.value })}
-              className="w-full"
-            />
-            {state.problem ? (
-              <p className="text-sm text-red-600 dark:text-red-400">{state.problem}</p>
-            ) : null}
-            <div className="flex justify-end">
-              <Button type="submit" disabled={!canRename(state)}>
-                Rename
-              </Button>
-            </div>
-          </form>
         </Modal>
       ) : null}
 

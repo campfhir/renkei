@@ -1,9 +1,9 @@
 /**
  * Teams (teams-screen.tsx): the teams a person is on, the ones they are
- * asked into, and forming a new one; for an administrator, every other
+ * asked into; for an administrator, every other
  * team and the wording the organization summarizes a person's teams with. What
- * the screen decides — where an answered invitation goes, when Create and
- * Save are on, what they send, what a refusal leaves — is here, and tested
+ * the screen decides — where an answered invitation goes, when Save
+ * is on, what it sends, what a refusal leaves — is here, and tested
  * in teams-screen.model.test.ts.
  */
 
@@ -24,9 +24,7 @@ export interface InvitationRow {
   invitedBy: string;
 }
 
-type Dialog =
-  | { kind: 'new'; name: string; busy: boolean; problem: string | null }
-  | { kind: 'prompt'; text: string; busy: boolean; problem: string | null };
+type Dialog = { kind: 'prompt'; text: string; busy: boolean; problem: string | null };
 
 export interface TeamsState {
   teams: TeamRow[];
@@ -41,7 +39,6 @@ export interface TeamsState {
 }
 
 export type TeamsAction =
-  | { type: 'newOpened' }
   | { type: 'promptOpened' }
   | { type: 'typed'; text: string }
   | { type: 'dialogSent' }
@@ -52,7 +49,6 @@ export type TeamsAction =
   | { type: 'answered'; teamId: string; accept: boolean }
   | { type: 'answerFailed'; problem: string };
 
-export const TEAM_NAME_MAX = 60;
 export const PROMPT_MAX = 4_000;
 
 export function initTeams(input: {
@@ -69,8 +65,6 @@ const byName = (a: TeamRow, b: TeamRow) =>
 
 export function teamsReducer(state: TeamsState, action: TeamsAction): TeamsState {
   switch (action.type) {
-    case 'newOpened':
-      return { ...state, dialog: { kind: 'new', name: '', busy: false, problem: null } };
     case 'promptOpened':
       if (state.prompt === null) return state;
       return {
@@ -78,10 +72,9 @@ export function teamsReducer(state: TeamsState, action: TeamsAction): TeamsState
         dialog: { kind: 'prompt', text: state.prompt, busy: false, problem: null },
       };
     case 'typed':
-      if (!state.dialog) return state;
-      return state.dialog.kind === 'new'
-        ? { ...state, dialog: { ...state.dialog, name: action.text, problem: null } }
-        : { ...state, dialog: { ...state.dialog, text: action.text, problem: null } };
+      return state.dialog
+        ? { ...state, dialog: { ...state.dialog, text: action.text, problem: null } }
+        : state;
     case 'dialogSent':
       return state.dialog ? { ...state, dialog: { ...state.dialog, busy: true } } : state;
     case 'dialogFailed':
@@ -117,18 +110,6 @@ export function teamsReducer(state: TeamsState, action: TeamsAction): TeamsState
     case 'answerFailed':
       return { ...state, answering: null, problem: action.problem };
   }
-}
-
-export function canCreate(state: TeamsState): boolean {
-  const dialog = state.dialog;
-  if (dialog?.kind !== 'new' || dialog.busy) return false;
-  const name = dialog.name.trim();
-  return name.length > 0 && name.length <= TEAM_NAME_MAX;
-}
-
-/** What Create POSTs to /api/teams. */
-export function createRequest(state: TeamsState): { name: string } {
-  return { name: state.dialog?.kind === 'new' ? state.dialog.name.trim() : '' };
 }
 
 export function canSavePrompt(state: TeamsState): boolean {

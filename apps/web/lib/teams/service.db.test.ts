@@ -10,7 +10,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
-import { buildTeamSummary, readTeamContext, teamsForPrompt } from '@renkei/agents/team-context';
+import {
+  buildTeamSummary,
+  readTeamContext,
+  teamsCarried,
+  teamsForPrompt,
+  writeTeamNotes,
+} from '@renkei/agents/team-context';
 import { ROLE_OPERATOR, ROLE_USER } from '@/lib/access';
 import { upsertIdentity } from '@/lib/identity';
 import { createLocalToolSet, type LocalToolContext } from '@/lib/chat/local-tools';
@@ -277,6 +283,45 @@ describe('teams of people', () => {
       await removeFromTeam(bob, team.id, bob.subject);
       expect(await teamsForPrompt(bob.subject)).toBeNull();
       expect(await buildTeamSummary(bob.subject, await due(), new Date(), summarize)).toBe('empty');
+    });
+
+    it('a person’s own notes go into their prompts as written, and into the next rewrite', async () => {
+      const { ann, bob, team } = await staffed();
+      await writeContextOfTeam(ann, team.id, `We close the books. ${'Detail. '.repeat(250)}`);
+      const summarize = jest.fn(async (_contexts: string) => 'Closes the books.');
+      const due = async () => {
+        const since = (await getDataStore().teams.summaryOf(bob.subject))?.staleSince;
+        if (!since) throw new Error('not due');
+        return since;
+      };
+      await buildTeamSummary(bob.subject, await due(), new Date(), summarize);
+      expect(await teamsForPrompt(bob.subject)).toBe('Closes the books.');
+
+      expect(await writeTeamNotes(bob.subject, '  I only cover payroll.\r\n')).toBe(
+        'I only cover payroll.'
+      );
+      // Kept sealed, shown apart from the summary, and carried as written.
+      const row = await getDataStore().teams.summaryOf(bob.subject);
+      expect(row?.notes).not.toContain('payroll');
+      expect(await teamsCarried(bob.subject)).toEqual({
+        summary: 'Closes the books.',
+        notes: 'I only cover payroll.',
+      });
+      expect(await teamsForPrompt(bob.subject)).toBe(
+        'Closes the books.\n\nTheir own notes on their teams, in their words:\nI only cover payroll.'
+      );
+      // Nobody else carries them.
+      expect(await teamsForPrompt(ann.subject)).not.toContain('payroll');
+
+      // Saving them made the summary due, and the rewrite reads them.
+      await buildTeamSummary(bob.subject, await due(), new Date(), summarize);
+      expect(summarize.mock.calls.at(-1)?.[0]).toContain(
+        'The person’s own notes:\nI only cover payroll.'
+      );
+
+      // Cleared, they are gone from the prompt.
+      expect(await writeTeamNotes(bob.subject, '')).toBe('');
+      expect(await teamsForPrompt(bob.subject)).toBe('Closes the books.');
     });
 
     describe('from a chat', () => {

@@ -31,10 +31,7 @@ export default function PreferencesFrame({ children }: { children: ReactNode }) 
   return (
     <div className="mx-auto max-w-6xl">
       <header className={atList ? 'mb-6' : 'mb-6 hidden lg:block'}>
-        <h1 className="mb-1 text-xl font-bold">Preferences</h1>
-        <p className="text-sm text-gray-600 dark:text-gray-400">
-          Yours alone. Nobody else sees these.
-        </p>
+        <h1 className="text-xl font-bold">Preferences</h1>
       </header>
       {atList ? null : (
         <Link

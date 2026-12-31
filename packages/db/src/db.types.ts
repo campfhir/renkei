@@ -1676,6 +1676,7 @@ export interface PersonContexts {
 
 export interface PersonTeamSummaries {
   built_at: Timestamp | null;
+  notes: string | null;
   stale_since: Timestamp | null;
   subject: string;
   summary: string | null;

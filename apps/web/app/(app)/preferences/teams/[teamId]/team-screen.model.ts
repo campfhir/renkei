@@ -18,11 +18,7 @@ export interface TeamMember {
   status: 'invited' | 'active';
 }
 
-type Dialog =
-  | { kind: 'rename'; text: string }
-  | { kind: 'context'; text: string }
-  | { kind: 'delete' }
-  | { kind: 'leave' };
+type Dialog = { kind: 'context'; text: string } | { kind: 'delete' } | { kind: 'leave' };
 
 export interface TeamState {
   id: string;
@@ -63,8 +59,6 @@ export type TeamAction =
   | { type: 'contextStored'; markdown: string }
   | { type: 'chatAsked' }
   | { type: 'chatFailed' };
-
-export const TEAM_NAME_MAX = 60;
 
 export function initTeam(input: {
   id: string;
@@ -143,21 +137,18 @@ export function teamReducer(state: TeamState, action: TeamAction): TeamState {
         members: state.members.filter((row) => row.subject !== action.subject),
       };
     case 'dialogOpened':
-      if (action.kind === 'rename') {
-        return { ...state, problem: null, dialog: { kind: 'rename', text: state.name } };
-      }
       if (action.kind === 'context') {
         return { ...state, problem: null, dialog: { kind: 'context', text: state.context } };
       }
       return { ...state, problem: null, dialog: { kind: action.kind } };
     case 'dialogTyped':
-      return state.dialog?.kind === 'rename' || state.dialog?.kind === 'context'
+      return state.dialog?.kind === 'context'
         ? { ...state, problem: null, dialog: { ...state.dialog, text: action.text } }
         : state;
     case 'dialogClosed':
       return { ...state, dialog: null, problem: null };
     case 'renamed':
-      return { ...state, busy: null, name: action.name, dialog: null };
+      return { ...state, name: action.name };
     case 'contextStored':
       return { ...state, busy: null, context: action.markdown, dialog: null };
     case 'chatAsked':
@@ -211,18 +202,6 @@ export const ROW_ACTION_LABEL: Record<RowAction, string> = {
   withdraw: 'Cancel',
 };
 
-export function canRename(state: TeamState): boolean {
-  if (state.dialog?.kind !== 'rename' || state.busy !== null) return false;
-  const name = state.dialog.text.trim();
-  return name.length > 0 && name.length <= TEAM_NAME_MAX && name !== state.name;
-}
-
-/** What Rename PATCHes to /api/teams/<id>. */
-export function renameRequest(state: TeamState): { name: string } {
-  return { name: state.dialog?.kind === 'rename' ? state.dialog.text.trim() : state.name };
-}
-
-/** A leader saves a context that differs from the kept one and fits. */
 export function canSaveContext(state: TeamState): boolean {
   if (!state.canManage || state.dialog?.kind !== 'context' || state.busy !== null) return false;
   const text = state.dialog.text;

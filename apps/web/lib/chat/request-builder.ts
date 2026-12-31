@@ -594,10 +594,14 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
       `Memory (notes kept about this person across their chats, newest last):\n${input.userMemoryText}`
     );
   }
+  // What the person and their teams say of themselves changes rarely (a
+  // team summary at most hourly), so it is part of what holds: sent with
+  // each request, as a system prompt must be, but read from the provider's
+  // cache after a chat's first turn rather than written again.
   if (input.aboutPersonText) {
-    changing('instructions', aboutPersonSection(input.aboutPersonText, 'person'));
+    add('instructions', aboutPersonSection(input.aboutPersonText, 'person'));
   }
-  if (input.teamsText) changing('instructions', teamsSection(input.teamsText, 'person'));
+  if (input.teamsText) add('instructions', teamsSection(input.teamsText, 'person'));
   if (input.aboutPersonSurvey) changing('platform', ABOUT_SURVEY_BRIEF);
   if (input.canRemember) {
     platform(memoryBrief(input.space !== null));
