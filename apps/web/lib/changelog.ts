@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-31',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Library search ranks what holds your words first',
+        detail:
+          'A search now lists the items that contain every word you typed before anything found by meaning alone, and when nothing has every word it looks for items with most of them. Results found by meaning alone are listed only when they are a close match; the rest sit behind the weaker-matches link. Each row says whether every word or only some of your words appear. Mail, calendar, Teams and SharePoint are asked without filler words such as "and".',
+      },
+      {
         kind: 'changed',
         title: 'Library: Meetings and Messages',
         detail:

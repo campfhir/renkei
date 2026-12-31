@@ -23,6 +23,7 @@ import { graphRequest, sharepointRefId } from '@renkei/connector-microsoft';
 import { htmlToText } from '@renkei/email-sanitizer';
 import { delegateGrants, grantFetch, type AuthedFetch } from '@renkei/delegate-client';
 import { isRecord, isString, recordOrNull } from '@renkei/guards';
+import { withoutFiller } from './query-words';
 
 /**
  * What is asked live. `microsoft` is files (OneDrive and SharePoint);
@@ -322,7 +323,12 @@ async function askMicrosoft(
       method: 'POST',
       body: JSON.stringify({
         requests: [
-          { entityTypes: ['driveItem'], query: { queryString: query }, from: 0, size: limit },
+          {
+            entityTypes: ['driveItem'],
+            query: { queryString: withoutFiller(query) },
+            from: 0,
+            size: limit,
+          },
         ],
       }),
       lane: 'interactive',
@@ -354,7 +360,15 @@ async function askOutlook(
   const answer = await graphRequest(grant.auth, '/search/query', {
     method: 'POST',
     body: JSON.stringify({
-      requests: [{ entityTypes: [entity], query: { queryString: query }, from: 0, size: limit }],
+      // Graph reads every word as one to find: "and" would have to be in the item.
+      requests: [
+        {
+          entityTypes: [entity],
+          query: { queryString: withoutFiller(query) },
+          from: 0,
+          size: limit,
+        },
+      ],
     }),
     lane: 'interactive',
     timeoutMs: LIVE_BUDGET_MS,

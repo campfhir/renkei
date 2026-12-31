@@ -48,6 +48,7 @@ function hit(overrides: Partial<KnowledgeSearchHit> = {}): KnowledgeSearchHit {
     distance: 0.2,
     score: 0.9,
     matched: 'both',
+    words: 'all',
     keywords: [],
     relevance: 'strong',
     sourceAt: '2026-11-12T09:00:00.000Z',
@@ -61,6 +62,7 @@ const PAGE = hit({
   content: 'If the tunnel fails right after a password change, re-enroll the device.',
   metadata: { title: 'Remote access runbook', space: 'Engineering Handbook' },
   matched: 'semantic',
+  words: 'none',
   relevance: 'good',
   score: 0.7,
 });
@@ -71,6 +73,7 @@ const NOTE = hit({
   content: 'Re-enrolled the device, VPN came back straight away.',
   metadata: { title: 'Fix for Dr. Patel’s laptop' },
   matched: 'semantic',
+  words: 'none',
   relevance: 'possible',
   score: 0.5,
   sourceAt: null,
@@ -151,7 +154,7 @@ describe('the list', () => {
     const second = hit({ refId: 'SUP-2291#0002', content: 'Resolution: re-enroll.', score: 0.95 });
     const rows = resultRows(answered(answer({ hits: [hit(), second, PAGE] })));
     expect(rows).toHaveLength(2);
-    expect(rows[0].match).toBe('Strong match · your words appear · 2 passages');
+    expect(rows[0].match).toBe('Strong match · every word appears · 2 passages');
     expect(rows[0].excerpt.map((part) => part.text).join('')).toBe('Resolution: re-enroll.');
   });
 
@@ -169,7 +172,7 @@ describe('the list', () => {
 
   it('a row says how good the match is, and that the words appear only when they do', () => {
     const [issue, page, note] = resultRows(answered());
-    expect(issue.match).toBe('Strong match · your words appear');
+    expect(issue.match).toBe('Strong match · every word appears');
     expect(page.match).toBe('Good match');
     expect(note.match).toBe('Possible match');
   });

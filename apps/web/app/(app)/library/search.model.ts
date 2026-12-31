@@ -9,6 +9,7 @@
  */
 
 import { isRecord } from '@renkei/guards';
+import { isFiller } from '@/lib/library/query-words';
 import { parseBlocks, withoutEchoedTitle } from './content-blocks';
 import { detailRows, type DetailRow } from './detail-rows';
 import type { LiveHit, LiveSourceAnswer, LiveSourceId } from '@/lib/library/live-search';
@@ -32,6 +33,8 @@ export interface KnowledgeSearchHit {
   score: number;
   /** Which retrieval arm(s) found it; `lexical` means the words matched, not the vector. */
   matched: 'semantic' | 'lexical' | 'both' | 'none';
+  /** How many of the query's words it holds: all, at least half, or none (found by meaning). */
+  words: 'all' | 'some' | 'none';
   /** The item's LLM-extracted search terms; empty when enrichment did not run for it. */
   keywords: string[];
   /**
@@ -389,32 +392,6 @@ export function groupByDocument(hits: readonly KnowledgeSearchHit[]): DocumentGr
 
 // ——— highlights ———
 
-/** Words the search itself drops: marking them would light up every passage. */
-const FILLER = new Set([
-  'and',
-  'are',
-  'but',
-  'for',
-  'from',
-  'has',
-  'have',
-  'not',
-  'that',
-  'the',
-  'this',
-  'was',
-  'were',
-  'what',
-  'when',
-  'where',
-  'which',
-  'who',
-  'will',
-  'with',
-  'you',
-  'your',
-]);
-
 /** Query words worth marking: short and filler words would light up everything. */
 export function highlightTerms(query: string): string[] {
   return [
@@ -422,7 +399,7 @@ export function highlightTerms(query: string): string[] {
       query
         .toLowerCase()
         .split(/[^\p{L}\p{N}]+/u)
-        .filter((term) => term.length > 2 && !FILLER.has(term))
+        .filter((term) => term.length > 2 && !isFiller(term))
     ),
   ];
 }
@@ -486,7 +463,7 @@ export interface ResultRow {
   date: string | null;
   title: string;
   excerpt: TextPart[];
-  /** "Strong match · your words appear · 3 passages" */
+  /** "Strong match · every word appears · 3 passages" */
   match: string;
   open: boolean;
 }
@@ -496,9 +473,12 @@ function rowOf(group: DocumentGroup, terms: readonly string[], open: string | nu
   const provider = sourceOf(hit);
   const title = titleOf(hit);
   const passages = group.others.length + 1;
-  const worded = [hit, ...group.others].some(
-    (each) => each.matched === 'lexical' || each.matched === 'both'
-  );
+  const passagesOf = [hit, ...group.others];
+  const worded = passagesOf.some((each) => each.words === 'all')
+    ? 'every word appears'
+    : passagesOf.some((each) => each.words === 'some')
+      ? 'some of your words appear'
+      : '';
   return {
     key: group.key,
     source: provider.label,
@@ -507,11 +487,7 @@ function rowOf(group: DocumentGroup, terms: readonly string[], open: string | nu
     date: dateOf(hit),
     title,
     excerpt: markedParts(excerptOf(hit, title, terms), terms),
-    match: [
-      RELEVANCE[hit.relevance],
-      worded ? 'your words appear' : '',
-      passages > 1 ? `${passages} passages` : '',
-    ]
+    match: [RELEVANCE[hit.relevance], worded, passages > 1 ? `${passages} passages` : '']
       .filter(Boolean)
       .join(' · '),
     open: group.key === open,

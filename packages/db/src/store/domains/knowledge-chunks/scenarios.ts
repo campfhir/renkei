@@ -245,6 +245,42 @@ export const knowledgeChunkScenarios: Scenario<DataStore>[] = [
     },
   },
   {
+    method: 'knowledgeChunks.searchHybrid',
+    name: 'every word of the query outranks the nearest vector; most of the words only when none has all',
+    fixture: {
+      knowledge_chunks: [
+        // Nearest to the query's vector, and none of its words.
+        chunk(61, 'sharepoint', 'schedule#0001', [1, 0, 0], {
+          searchText: "'escort':1 'schedul':2 'wanda':3",
+        }),
+        // Far from it, and every word.
+        chunk(62, 'jira', 'ENG-8', [0, 1, 0], {
+          searchText: "'toni':1 'liang':2 'pto':3 'holiday':4 'schedul':5",
+        }),
+        // One word of four.
+        chunk(63, 'webex', 'room/msg-1', [0.8, 0.2, 0], { searchText: "'pto':1 'tuesday':2" }),
+        // Two of four.
+        chunk(64, 'confluence', 'page-9', [0, 0, 1], { searchText: "'toni':1 'liang':2" }),
+      ],
+    },
+    run: async (store) => {
+      const found = async (text: string) =>
+        (
+          await store.knowledgeChunks.searchHybrid(none, { ...search, vector: [1, 0, 0], text })
+        ).map((row) => ({
+          refId: row.refId,
+          lexicalHit: row.lexicalHit,
+          everyWord: row.everyWord,
+        }));
+      return {
+        everyWord: await found('Tony Liang PTO and holiday'),
+        mostWords: await found('Tony Liang vacation holiday'),
+        oneWord: await found('wanda'),
+        fillerOnly: await found('and the'),
+      };
+    },
+  },
+  {
     method: 'knowledgeChunks.upsert',
     name: 'insert, then replace in place by (provider, ref id)',
     fixture,
