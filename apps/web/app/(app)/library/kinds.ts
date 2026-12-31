@@ -25,12 +25,12 @@ export interface LibraryKind {
 }
 
 export const LIBRARY_KINDS: readonly LibraryKind[] = [
-  // A file is a file wherever it is kept: a library, a OneDrive, an
-  // upload or something a chat made. The row says which.
+  // A file is a file wherever it is kept: a library, a OneDrive, a
+  // network share, an upload or something a chat made. The row says which.
   {
     id: 'files',
     label: 'Files',
-    sources: ['sharepoint', 'onedrive', 'files'],
+    sources: ['sharepoint', 'onedrive', 'files', 'shares'],
     live: ['microsoft'],
     place: 'row',
   },

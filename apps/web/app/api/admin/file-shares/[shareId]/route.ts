@@ -6,6 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { deleteShare, getShare, updateShare } from '@renkei/connector-fileshares';
+import { SHARE_KNOWLEDGE_PROVIDER, deleteChunksByMetadata } from '@renkei/knowledge';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { parseSharePayload } from '@/lib/file-shares/parse';
@@ -92,6 +93,10 @@ export async function DELETE(
   const name = share.ok && share.val ? share.val.summary.name : shareId;
 
   const deleted = await deleteShare(shareId);
+  // Its files leave the index with it; the worker's sweep only knows shares that exist.
+  if (deleted.ok && deleted.val) {
+    await deleteChunksByMetadata(SHARE_KNOWLEDGE_PROVIDER, 'scopeKey', shareId);
+  }
   if (!deleted.ok) {
     logger.error('{actor} deleted the file share "{name}", but it was not deleted: {error}', {
       component: 'api/admin/file-shares',

@@ -118,7 +118,7 @@ describe('what is sent', () => {
       query: 'vpn',
       k: 20,
       filters: {
-        sources: ['sharepoint', 'onedrive', 'files'],
+        sources: ['sharepoint', 'onedrive', 'files', 'shares'],
         after: '2026-10-21T12:00:00.000Z',
       },
     });
@@ -609,6 +609,35 @@ describe('the document opened', () => {
       href: '/chat/artifacts?artifact=7b0c1d6e-0000-4000-8000-000000000001',
     });
     expect(opened?.foot).toBe('Found by its name and summary.');
+  });
+
+  it('a file on a network share says its share and folder, and opens from the share', () => {
+    const share = '7b0c1d6e-0000-4000-8000-000000000002';
+    const file = hit({
+      provider: 'fileshare',
+      refId: `${share}:/plans/q1.docx`,
+      metadata: {
+        kind: 'file',
+        title: 'q1.docx',
+        shareName: 'Team',
+        folder: '/plans',
+        url: `/api/fileshares/${share}/file?path=%2Fplans%2Fq1.docx`,
+      },
+    });
+    const state = answered(answer({ hits: [file] }));
+    const [row] = resultRows(state);
+    expect(row).toMatchObject({
+      source: 'Network share',
+      title: 'q1.docx',
+      where: 'Team · /plans',
+    });
+    expect(kindTabs(state).find((tab) => tab.id === 'files')?.count).toBe(1);
+    const opened = openDocument(fold([{ type: 'opened', key: row.key }], state));
+    expect(opened?.link).toEqual({
+      label: 'Open file',
+      href: `/api/fileshares/${share}/file?path=%2Fplans%2Fq1.docx`,
+    });
+    expect(opened?.foot).toBe('Found by its name and folder.');
   });
 
   it('a new answer closes a document open over the old one', () => {

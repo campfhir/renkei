@@ -241,6 +241,7 @@ const PROVIDER: Record<string, { label: string; tone: SourceTone; option: string
   mail: { label: 'Mail', tone: 'blue', option: 'mail' },
   event: { label: 'Calendar', tone: 'blue', option: 'events' },
   artifact: { label: 'File', tone: 'orange', option: 'files' },
+  fileshare: { label: 'Network share', tone: 'orange', option: 'shares' },
 };
 
 export type SourceTone = 'purple' | 'blue' | 'teal' | 'indigo' | 'green' | 'orange' | 'neutral';
@@ -296,6 +297,8 @@ function whereOf(hit: KnowledgeSearchHit): string {
         return ['My notes'];
       case 'artifact':
         return ['My files'];
+      case 'fileshare':
+        return [str(meta.shareName), str(meta.folder)];
       default:
         return [];
     }
@@ -334,10 +337,15 @@ const RELEVANCE: Record<KnowledgeSearchHit['relevance'], string> = {
 // ——— documents ———
 
 /** What Renkei itself holds has no tool to open it in or to check it against. */
-const OPEN_OWN: Record<string, string> = { note: 'Open note', artifact: 'Open file' };
+const OPEN_OWN: Record<string, string> = {
+  note: 'Open note',
+  artifact: 'Open file',
+  fileshare: 'Open file',
+};
 const OWN_FOOT: Record<string, string> = {
   note: 'Your own note.',
   artifact: 'Found by its name and summary.',
+  fileshare: 'Found by its name and folder.',
 };
 
 /** One document, with every passage of it that matched. */

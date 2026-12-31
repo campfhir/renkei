@@ -1228,6 +1228,19 @@ exports[`scenarios: d-l fabricOperations.progress: running only 1`] = `
 ]
 `;
 
+exports[`scenarios: d-l fileShares.connectedSubjects: by subject, capped, none for a share nobody connected 1`] = `
+[
+  [
+    "ann",
+    "bob",
+  ],
+  [
+    "ann",
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: d-l fileShares.connectionExposures: enabled shares only, by share id 1`] = `
 [
   [
@@ -2909,6 +2922,25 @@ exports[`scenarios: d-l knowledgeChunks.rewriteChunk: title merged into metadata
     },
   ],
 }
+`;
+
+exports[`scenarios: d-l knowledgeChunks.scopeStamps: one scope of one provider, by ref id, a missing stamp null 1`] = `
+[
+  [
+    {
+      "refId": "ENG-1",
+      "stamp": "12",
+    },
+  ],
+  [
+    {
+      "refId": "ENG-1",
+      "stamp": null,
+    },
+  ],
+  [],
+  [],
+]
 `;
 
 exports[`scenarios: d-l knowledgeChunks.searchHybrid: semantic arm ranked by cosine distance, fused, filtered 1`] = `

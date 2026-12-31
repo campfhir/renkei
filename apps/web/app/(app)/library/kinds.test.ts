@@ -32,8 +32,9 @@ describe('the Library’s kinds', () => {
     expect(liveOfKinds(['conversations'])).toEqual([]);
   });
 
-  it('a file is a file wherever it is kept: a library, a OneDrive or an upload', () => {
-    expect(['sharepoint', 'onedrive', 'files'].map(kindOfSource)).toEqual([
+  it('a file is a file wherever it is kept: a library, a OneDrive, a network share or an upload', () => {
+    expect(['sharepoint', 'onedrive', 'files', 'shares'].map(kindOfSource)).toEqual([
+      'files',
       'files',
       'files',
       'files',

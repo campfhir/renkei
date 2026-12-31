@@ -51,6 +51,7 @@ jest.mock('@renkei/knowledge', () => ({
     ['subject', 'topic', 'title'].map((key) => metadata[key]).find((v) => typeof v === 'string') ??
     '',
   NOTE_KNOWLEDGE_PROVIDER: 'note',
+  SHARE_KNOWLEDGE_PROVIDER: 'fileshare',
   createNoteAccessVerifier: () => ({ provider: 'note' }),
   noteRefId: (owner: string, id: string) => `${owner.toLowerCase()}/${id}`,
   ingestObjectChunks: jest.fn(),

@@ -48,6 +48,8 @@ export interface FileShareStore {
     subject: string
   ): Promise<{ share: FileShareRecord; connection: FileShareConnectionRecord | null }[]>;
   getConnection(shareId: string, subject: string): Promise<FileShareConnectionRecord | null>;
+  /** Who has connected to a share, by subject, at most `limit`. */
+  connectedSubjects(shareId: string, limit: number): Promise<string[]>;
   /** Store or replace this person's connection to a share. */
   upsertConnection(
     shareId: string,

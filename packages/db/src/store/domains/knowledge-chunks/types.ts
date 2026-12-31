@@ -148,6 +148,16 @@ export interface KnowledgeChunkStore {
     scope: { key: string; value: string },
     epoch: { key: string; value: string }
   ): Promise<number>;
+  /**
+   * Every chunk the provider holds under one scope (`scope_key`), by ref
+   * id: its ref id and its `metadata ->> stampKey`, null where it has none.
+   * What a sweep compares a source's listing with.
+   */
+  scopeStamps(
+    provider: string,
+    scopeKey: string,
+    stampKey: string
+  ): Promise<{ refId: string; stamp: string | null }[]>;
   /** The metadata of the named objects' chunks (bare ref ids and their `#` chunks), by ref id. */
   objectMetadata(
     provider: string,

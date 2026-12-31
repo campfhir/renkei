@@ -27,6 +27,7 @@ import { createUploadSlotsSweep, UPLOAD_SLOTS_SWEEP_INTERVAL_MS } from './health
 import { createAgentFiringsSweep, AGENT_FIRINGS_SWEEP_INTERVAL_MS } from './health/agent-firings';
 import { createWebexSentSweep, WEBEX_SENT_SWEEP_INTERVAL_MS } from './health/webex-sent';
 import { sweepFileIndex, FILE_INDEX_SWEEP_INTERVAL_MS } from './health/file-index';
+import { sweepShareIndex, SHARE_INDEX_SWEEP_INTERVAL_MS } from './health/share-index';
 import { withSweepLock } from './health/sweep-lock';
 import {
   createFabricOperationsSweep,
@@ -142,6 +143,13 @@ async function main(): Promise<void> {
       'files/index-sweep',
       FILE_INDEX_SWEEP_INTERVAL_MS,
       withSweepLock('file-index', sweepFileIndex)
+    ),
+    // One runner per pass: a share is walked on people's own accounts, once.
+    schedulePeriodicSweep(
+      'share index',
+      'files/share-index-sweep',
+      SHARE_INDEX_SWEEP_INTERVAL_MS,
+      withSweepLock('share-index', sweepShareIndex)
     ),
     // Deletes are idempotent, but one runner per pass keeps the log line
     // per deleted grant single, so the advisory lock rides along.

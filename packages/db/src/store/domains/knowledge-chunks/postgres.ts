@@ -347,6 +347,17 @@ export function postgresKnowledgeChunks(db: () => Kysely<DB>): KnowledgeChunkSto
         .executeTakeFirst();
       return Number(result.numDeletedRows ?? 0);
     },
+    async scopeStamps(provider, scopeKey, stampKey) {
+      const rows = await db()
+        .selectFrom('knowledge_chunks')
+        .select(['ref_id', sql<string | null>`metadata ->> ${stampKey}`.as('stamp')])
+        .where('provider', '=', provider)
+        .where('scope_key', '=', scopeKey)
+        .orderBy('ref_id')
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => ({ refId: row.ref_id, stamp: row.stamp }));
+    },
     async objectMetadata(provider, refIds) {
       if (refIds.length === 0) return [];
       const patterns = refIds.map((refId) => `${escapeLike(refId)}#%`);
