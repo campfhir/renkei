@@ -480,6 +480,9 @@ export interface RecordLlmCallInput {
    * `compaction`: a chat's older messages folded into its summary
    * (apps/web/lib/chat/compaction.ts), one row per model call, attributed
    * to the chat's owner.
+   * `suggestions`: the prompts a chat suggests over its box
+   * (apps/web/lib/chat/suggested-prompts.ts), attributed to the chat's
+   * owner and, like a briefing, never counted against their limits.
    */
   purpose:
     | 'run'
@@ -487,6 +490,7 @@ export interface RecordLlmCallInput {
     | 'chat'
     | 'context_window'
     | 'compaction'
+    | 'suggestions'
     | 'artifact_digest'
     | 'instructions_refine'
     | 'prompt_refine'

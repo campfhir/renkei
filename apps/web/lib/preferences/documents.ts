@@ -6,7 +6,7 @@
  * checks as one made on the Preferences page.
  *
  * `notifications`, `theme`, `voice`, `image`, `chatModel`, `codeModel`,
- * `coachMarks`, `chatArchive`, `codeWatch`, `codeEditor`, `briefing` and `account` are
+ * `coachMarks`, `chatArchive`, `suggestions`, `codeWatch`, `codeEditor`, `briefing` and `account` are
  * independent documents. A patch changes some fields of any —
  * `{ theme: { mode: 'dark' } }` changes the mode and nothing else — merged
  * into what is stored in one atomic write per document. Every patch is read
@@ -26,6 +26,7 @@ import {
   getChatArchivePrefs,
   getChatModelPrefs,
   getCoachMarkPrefs,
+  getSuggestionPrefs,
   getCodeEditorPrefs,
   getCodeModelPrefs,
   getCodeWatchPrefs,
@@ -39,6 +40,7 @@ import {
   parseChatArchivePatch,
   parseChatModelPatch,
   parseCoachMarkPatch,
+  parseSuggestionPatch,
   parseCodeEditorPatch,
   parseCodeModelPatch,
   parseCodeWatchPatch,
@@ -51,6 +53,7 @@ import {
   patchChatArchivePrefs,
   patchChatModelPrefs,
   patchCoachMarkPrefs,
+  patchSuggestionPrefs,
   patchCodeEditorPrefs,
   patchCodeModelPrefs,
   patchCodeWatchPrefs,
@@ -72,6 +75,7 @@ export async function readAllPreferences(subject: string) {
     codeModel,
     coachMarks,
     chatArchive,
+    suggestions,
     codeWatch,
     codeEditor,
     briefing,
@@ -85,6 +89,7 @@ export async function readAllPreferences(subject: string) {
     getCodeModelPrefs(subject, { fresh: true }),
     getCoachMarkPrefs(subject, { fresh: true }),
     getChatArchivePrefs(subject, { fresh: true }),
+    getSuggestionPrefs(subject, { fresh: true }),
     getCodeWatchPrefs(subject, { fresh: true }),
     getCodeEditorPrefs(subject, { fresh: true }),
     getBriefingPrefs(subject, { fresh: true }),
@@ -99,6 +104,7 @@ export async function readAllPreferences(subject: string) {
     codeModel,
     coachMarks,
     chatArchive,
+    suggestions,
     codeWatch,
     codeEditor,
     briefing,
@@ -136,6 +142,7 @@ const DOCUMENTS: Record<string, (raw: unknown) => Prepared> = {
   codeModel: document(parseCodeModelPatch, patchCodeModelPrefs),
   coachMarks: document(parseCoachMarkPatch, patchCoachMarkPrefs),
   chatArchive: document(parseChatArchivePatch, patchChatArchivePrefs),
+  suggestions: document(parseSuggestionPatch, patchSuggestionPrefs),
   codeWatch: document(parseCodeWatchPatch, patchCodeWatchPrefs),
   codeEditor: document(parseCodeEditorPatch, patchCodeEditorPrefs),
   briefing: document(parseBriefingPatch, patchBriefingPrefs),

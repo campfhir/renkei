@@ -565,6 +565,13 @@ export interface ChatDrafts {
   updated_at: Generated<Timestamp>;
 }
 
+export interface ChatSuggestions {
+  after_seq: number;
+  chat_id: string;
+  content: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ChatMembers {
   added_by: string;
   agent_id: string;
@@ -2512,6 +2519,7 @@ export interface DB {
   briefings: Briefings;
   chat_agent_asks: ChatAgentAsks;
   chat_drafts: ChatDrafts;
+  chat_suggestions: ChatSuggestions;
   chat_members: ChatMembers;
   chat_messages: ChatMessages;
   chat_presence: ChatPresence;

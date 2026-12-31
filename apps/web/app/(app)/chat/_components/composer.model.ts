@@ -11,7 +11,8 @@
  * and what came back; what the composer decides from that — where a choice
  * of files goes, whether chips fold into a counter, what the button in the
  * send slot is and whether it is on, what Send does with files still being
- * placed, what the box says while idle, running or dictating — is here,
+ * placed, when the suggested prompts show over the box and what a press on
+ * one does, what the box says while idle, running or dictating — is here,
  * and tested in composer.model.test.ts.
  */
 
@@ -50,8 +51,13 @@ export interface NamedFile {
   name: string;
 }
 
+/** How many suggested prompts show over the box at most, wherever the composer stands. */
+export const MAX_SUGGESTIONS = 3;
+
 export interface ComposerState<F extends NamedFile = NamedFile> {
   text: string;
+  /** The person is in the box, or on something else of the composer's. */
+  focused: boolean;
   /** Uploaded and staged for the next Send. */
   attachments: AttachmentView[];
   /** Files sent to the server and not answered yet. */
@@ -95,6 +101,7 @@ export function initialComposer<F extends NamedFile = NamedFile>(
 ): ComposerState<F> {
   return {
     text: draft ?? '',
+    focused: false,
     attachments: [],
     uploading: 0,
     uploadTotal: 0,
@@ -122,6 +129,12 @@ export type ComposerAction<F extends NamedFile = NamedFile> =
   /** An earlier prompt is being rewritten: its text fills the box. */
   | { type: 'editStarted'; text: string }
   | { type: 'editCancelled' }
+  /** The keyboard came into the composer… */
+  | { type: 'boxEntered' }
+  /** …and left it for something outside. */
+  | { type: 'boxLeft' }
+  /** A suggested prompt pressed: it goes into the box, for the person to finish or send. */
+  | { type: 'suggestionPicked'; text: string }
   /** The caller took what was sent: the box and its files are cleared. */
   | { type: 'submitted' }
   // Files chosen — by the picker, a drop or a paste. Which of these three
@@ -218,6 +231,12 @@ export function composerReducer<F extends NamedFile>(
       return { ...state, text: action.text };
     case 'editCancelled':
       return { ...state, text: '' };
+    case 'boxEntered':
+      return state.focused ? state : { ...state, focused: true };
+    case 'boxLeft':
+      return state.focused ? { ...state, focused: false } : state;
+    case 'suggestionPicked':
+      return { ...state, text: action.text };
     case 'submitted':
       return withAttachments({ ...state, text: '' }, []);
     case 'destinationAsked':
@@ -491,6 +510,38 @@ export function sendButton(
  */
 export function stopBesideSend(state: ComposerState, context: { running: boolean }): boolean {
   return context.running && hasDraft(state);
+}
+
+/**
+ * The suggested prompts over the box: up to three, one line each, or none.
+ * They are for an empty box with nothing else going on: they go once
+ * something is typed or attached, while a reply runs, while an earlier
+ * message is being rewritten, during dictation and while the composer asks
+ * about files. On a wide window they are always there; on a phone they
+ * would take room from the page for something only of use to a person
+ * about to write, so there they wait until the person is in the box
+ * (`focused`).
+ */
+export interface SuggestionRow {
+  prompts: string[];
+  /** 'always': on any window. 'wide': hidden on a phone until the person is in the box. */
+  when: 'always' | 'wide';
+}
+
+export function suggestionRow(
+  state: ComposerState,
+  context: { suggestions: readonly string[]; running: boolean; editing: boolean; disabled: boolean }
+): SuggestionRow | null {
+  if (context.running || context.editing || context.disabled) return null;
+  if (hasDraft(state) || state.uploading > 0 || state.pendingBatch || state.dictating) return null;
+  const prompts: string[] = [];
+  for (const entry of context.suggestions) {
+    const prompt = entry.trim();
+    if (prompt && !prompts.includes(prompt)) prompts.push(prompt);
+    if (prompts.length === MAX_SUGGESTIONS) break;
+  }
+  if (prompts.length === 0) return null;
+  return { prompts, when: state.focused ? 'always' : 'wide' };
 }
 
 /** How long a problem floats above the box: long enough to read a line or two. */

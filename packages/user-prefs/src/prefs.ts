@@ -978,6 +978,29 @@ export function effectiveArchiveDays(
 }
 
 /**
+ * Whether a chat suggests what to ask next over its box. On by default; a
+ * person who finds the suggestions in the way turns them off, and no call
+ * to the model is made for them.
+ */
+export const SUGGESTIONS_KEY = 'suggestions';
+
+export interface SuggestionPrefs {
+  /** Chats suggest up to three prompts from the conversation so far. */
+  enabled: boolean;
+}
+
+export const DEFAULT_SUGGESTION_PREFS: SuggestionPrefs = { enabled: true };
+
+/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
+export function parseSuggestionPrefs(stored: unknown): SuggestionPrefs {
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
+    return DEFAULT_SUGGESTION_PREFS;
+  }
+  const raw: Record<string, unknown> = { ...stored };
+  return { enabled: boolOr(raw.enabled, DEFAULT_SUGGESTION_PREFS.enabled) };
+}
+
+/**
  * What Renkei holds about the person themselves (Preferences › Account).
  */
 export const ACCOUNT_KEY = 'account';
@@ -1235,6 +1258,16 @@ export function parseCodeModelPatch(raw: unknown): PrefsPatch<CodeModelPrefs> {
 /** Some tour preferences (see parsePrefsPatch). */
 export function parseCoachMarkPatch(raw: unknown): PrefsPatch<CoachMarkPrefs> {
   return parsePrefsPatch(raw, DEFAULT_COACH_MARK_PREFS, parseCoachMarkPrefs, 'tour preference');
+}
+
+/** Some suggestion preferences (see parsePrefsPatch). */
+export function parseSuggestionPatch(raw: unknown): PrefsPatch<SuggestionPrefs> {
+  return parsePrefsPatch(
+    raw,
+    DEFAULT_SUGGESTION_PREFS,
+    parseSuggestionPrefs,
+    'suggestion preference'
+  );
 }
 
 /** Some pull request watching preferences (see parsePrefsPatch). */

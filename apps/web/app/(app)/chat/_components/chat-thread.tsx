@@ -72,6 +72,7 @@ import { BranchPickerModal } from '../../code/_components/branch-switcher';
 import { DialogFooter } from './chat-nav';
 import { BackgroundActivity } from './background-activity';
 import Composer, { type ComposerSubmit } from './composer';
+import { useChatSuggestions } from './use-chat-suggestions';
 import {
   connectorsPatch,
   initialModelId,
@@ -308,6 +309,13 @@ export default function ChatThread({
     setAddressRequest((current) => ({ agent, nonce: (current?.nonce ?? 0) + 1 }));
   }, []);
   const running = activeTurnId !== null;
+  // What to ask next, over the box (lib/chat/suggested-prompts.ts).
+  const suggestions = useChatSuggestions({
+    chatId: chat.id,
+    enabled: isOwner && !sending,
+    running,
+    lastMessageId: state.messages[state.messages.length - 1]?.id ?? null,
+  });
   // The bots in this chat (chat-members.tsx): their faces in the header,
   // and — when the chat is a conversation with one bot — who the composer
   // keeps writing to.
@@ -1868,6 +1876,7 @@ export default function ChatThread({
                   onCompact={queueOrCompact}
                   editing={editing ? { text: promptTextOf(editing) } : null}
                   offered={offered}
+                  suggestions={suggestions}
                   onCancelEdit={() => sendDispatch({ type: 'editCancelled' })}
                   space={
                     chat.spaceId ? { id: chat.spaceId, name: chat.spaceName ?? 'this space' } : null

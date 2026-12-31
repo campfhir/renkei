@@ -109,6 +109,25 @@ export function postgresChatThreads(db: () => Kysely<DB>): ChatThreadStore {
     async deleteDraft(chatId) {
       await db().deleteFrom('chat_drafts').where('chat_id', '=', chatId).execute();
     },
+    async getSuggestions(chatId) {
+      const row = await db()
+        .selectFrom('chat_suggestions')
+        .select(['after_seq', 'content'])
+        .where('chat_id', '=', chatId)
+        .executeTakeFirst();
+      return row ? { afterSeq: row.after_seq, sealed: row.content } : null;
+    },
+    async saveSuggestions(chatId, afterSeq, sealed) {
+      await db()
+        .insertInto('chat_suggestions')
+        .values({ chat_id: chatId, after_seq: afterSeq, content: sealed })
+        .onConflict((oc) =>
+          oc
+            .column('chat_id')
+            .doUpdateSet({ after_seq: afterSeq, content: sealed, updated_at: new Date() })
+        )
+        .execute();
+    },
     async getQueue(chatId) {
       const row = await db()
         .selectFrom('chat_queued_sends')

@@ -20,7 +20,14 @@ import type { TokenKindCounts } from './token-kinds.model';
 
 /** The rows of calls counted whole: no request of theirs was split into parts. */
 export type WholeRowKey =
-  'compaction' | 'briefings' | 'projects' | 'ci' | 'botMaintenance' | 'knowledge' | 'other';
+  | 'compaction'
+  | 'briefings'
+  | 'suggestions'
+  | 'projects'
+  | 'ci'
+  | 'botMaintenance'
+  | 'knowledge'
+  | 'other';
 
 export type BreakdownRowKey =
   | 'platform'
@@ -108,6 +115,12 @@ const WHOLE_ROWS: { key: WholeRowKey; label: string; hint: string; purposes: str
     label: 'Briefings',
     hint: "Writing Home's briefing, and preparing it to be read aloud.",
     purposes: ['briefing'],
+  },
+  {
+    key: 'suggestions',
+    label: 'Suggestions',
+    hint: 'Writing the prompts a chat suggests over its message box.',
+    purposes: ['suggestions'],
   },
   {
     key: 'projects',

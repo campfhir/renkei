@@ -248,6 +248,10 @@ export const chatClient = {
       timeZone: browserTimeZone(),
     }),
 
+  /** The prompts the chat suggests after its last reply (suggested-prompts.ts); written on the first ask. */
+  getSuggestions: (chatId: string) =>
+    getJson<{ prompts: string[] }>(`${base()}/chats/${chatId}/suggestions`),
+
   /** Save the composer's unsent text; empty clears it. `keepalive` lets a save finish while the page unloads. */
   saveDraft: (chatId: string, text: string, keepalive = false) =>
     sendJsonFull(`${base()}/chats/${chatId}/draft`, 'PUT', { text }, keepalive),
