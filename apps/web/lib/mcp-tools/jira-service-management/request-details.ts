@@ -16,6 +16,7 @@ import { createUploadSlot } from '../upload-slots';
 // one question asked of two systems, and a caller reading both should not
 // have to notice which it is looking at.
 import { renderOptions } from '../jira/field-schema';
+import { resolveUserId } from '../jira/resolve-user';
 
 /** How many of a field's accepted values one line spells out. */
 const VALUES_SHOWN = 25;
@@ -401,7 +402,9 @@ export async function registerRequestDetailsTools(
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         issueKey: z.string().describe('Request key, e.g. SUP-1'),
-        accountId: z.string().describe('Account ID of user to add'),
+        accountId: z
+          .string()
+          .describe('The person to add: their email, their name, or their Atlassian accountId'),
       }),
     },
     async (args: Record<string, any>) => {
@@ -420,13 +423,17 @@ export async function registerRequestDetailsTools(
           };
         }
 
+        // The API takes only account ids; an email or a name is looked up.
+        const person = await resolveUserId(auth, String(accountId));
+        if (!person.ok) return errText(`Nobody was added to ${issueKey}: ${person.reason}.`);
+
         const response = await auth.fetch(
           serviceDeskScopes('jsm_add_request_participant', false),
           `/rest/servicedeskapi/request/${issueKey}/participant`,
           {
             method: 'POST',
             body: JSON.stringify({
-              accountIds: [accountId],
+              accountIds: [person.id],
             }),
           }
         );
@@ -453,7 +460,9 @@ export async function registerRequestDetailsTools(
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         issueKey: z.string().describe('Request key, e.g. SUP-1'),
-        accountId: z.string().describe('Account ID of user to remove'),
+        accountId: z
+          .string()
+          .describe('The person to remove: their email, their name, or their Atlassian accountId'),
       }),
     },
     async (args: Record<string, any>) => {
@@ -472,6 +481,9 @@ export async function registerRequestDetailsTools(
           };
         }
 
+        const person = await resolveUserId(auth, String(accountId));
+        if (!person.ok) return errText(`Nobody was removed from ${issueKey}: ${person.reason}.`);
+
         // The account id goes in the body, not the path: there is no
         // .../participant/{accountId} route, so the old form 404'd and the tool
         // still reported success because nothing checked the status.
@@ -480,7 +492,7 @@ export async function registerRequestDetailsTools(
           `/rest/servicedeskapi/request/${issueKey}/participant`,
           {
             method: 'DELETE',
-            body: JSON.stringify({ accountIds: [accountId] }),
+            body: JSON.stringify({ accountIds: [person.id] }),
           }
         );
         if (!response.ok) return errText(await describeJsmAuthFailure(response));

@@ -567,6 +567,9 @@ export function registerBulkTools(
         object: string;
         field: string;
         records: Record<string, unknown>[];
+        /** What the card calls the child object and its fields. */
+        label: string;
+        fieldLabel: (name: string) => string;
       }[] = [];
       for (const group of args.children) {
         const rel = (describe.childRelationships ?? []).find(
@@ -595,6 +598,8 @@ export function registerBulkTools(
           object: child.name,
           field: rel.field,
           records,
+          label: child.labelPlural ?? child.label,
+          fieldLabel: (name) => child.fields.find((f) => f.name === name)?.label ?? name,
         });
       }
       if (errors.length > 0) return errText(errors.join('\n'));
@@ -612,14 +617,14 @@ export function registerBulkTools(
         subtitle: `Salesforce · ${new URL(access.instanceUrl).hostname}`,
         person: { name: describe.label, detail: 'New record' },
         fields: Object.entries(parent.values).map(([key, value]) => ({
-          label: key,
+          label: describe.fields.find((f) => f.name === key)?.label ?? key,
           value: shown(value, names),
         })),
         groupLists: children.map((group) => ({
-          label: `${group.object} (${group.relationship})`,
+          label: group.label,
           groups: group.records.map((record) =>
             Object.entries(record)
-              .map(([key, value]) => `${key}: ${shown(value, names)}`)
+              .map(([key, value]) => `${group.fieldLabel(key)}: ${shown(value, names)}`)
               .join(', ')
           ),
           tone: 'add' as const,

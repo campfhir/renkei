@@ -9,13 +9,15 @@ jest.mock('@/lib/sandbox/service-client', () => ({ sbStatFile: jest.fn() }));
 
 const resolveRef = jest.fn();
 const resolveOwner = jest.fn();
+const resolveObject = jest.fn();
+const fieldOf = jest.fn();
 jest.mock('./records', () => ({
   resolveRef: (...a: unknown[]) => resolveRef(...a),
-  fieldOf: jest.fn(),
+  fieldOf: (...a: unknown[]) => fieldOf(...a),
 }));
 jest.mock('./schema', () => ({
   resolveOwner: (...a: unknown[]) => resolveOwner(...a),
-  resolveObject: jest.fn(),
+  resolveObject: (...a: unknown[]) => resolveObject(...a),
 }));
 jest.mock('./client', () => ({
   rec: (v: unknown) => (typeof v === 'object' && v !== null ? v : {}),
@@ -37,6 +39,8 @@ const auth = (resolved: unknown): SalesforceAuth =>
 beforeEach(() => {
   resolveRef.mockReset();
   resolveOwner.mockReset();
+  resolveObject.mockReset();
+  fieldOf.mockReset();
 });
 
 describe('Salesforce preview lookups', () => {
@@ -71,5 +75,24 @@ describe('Salesforce preview lookups', () => {
     expect(
       await lookupNames(failing, 'salesforce_add_note', { object: 'Account', record: ACCOUNT })
     ).toEqual({});
+  });
+
+  it('reads what the org calls an object and the fields a call writes', async () => {
+    const ctx = {} as MCPToolContext;
+    registerSalesforcePreviewLookups(ctx, auth(access));
+    resolveObject.mockResolvedValue({ name: 'PermissionSetAssignment', label: 'Assignment' });
+    fieldOf.mockImplementation((_describe: unknown, field: string) =>
+      field === 'AssigneeId'
+        ? { kind: 'found', value: { name: 'AssigneeId', label: 'Assignee' } }
+        : { kind: 'none' }
+    );
+    const names = await lookupNames(ctx, 'salesforce_create_record', {
+      object: 'PermissionSetAssignment',
+      fields: { AssigneeId: 'Ann Lee', Unknown__c: 'x' },
+    });
+    expect(names).toEqual({
+      'object:PermissionSetAssignment': 'Assignment',
+      'field:PermissionSetAssignment.AssigneeId': 'Assignee',
+    });
   });
 });

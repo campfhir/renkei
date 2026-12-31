@@ -6,9 +6,11 @@
  * (salesforce/bulk.ts), which resolve the records first.
  *
  * Builders do no I/O, so a card shows the record as the person named it and
- * the values as they were given — names, labels and lookups are resolved,
- * and every value checked against the org's describe, when the tool runs on
- * confirm. Which org the write lands in is on every card.
+ * the values as they were given — names and lookups are resolved, and every
+ * value checked against the org's describe, when the tool runs on confirm.
+ * An object or field is called what the org labels it (the lookup reads the
+ * label; without one the API name is read as words), never its API name.
+ * Which org the write lands in is on every card.
  */
 
 import type { Row } from '@/lib/mcp-widgets/src/act-card';
@@ -19,6 +21,35 @@ type Args = Record<string, unknown>;
 
 /** "Salesforce · UAT" — the org asked for, or the person's default org. */
 const where = (args: Args) => `Salesforce · ${text(args.org) || 'your org'}`;
+
+/**
+ * An API name read as words, for when the org's own label could not be read:
+ * `PermissionSetAssignment` is "Permission Set Assignment", `Visit_Note__c`
+ * is "Visit Note". Anything already written in words is left as it is.
+ */
+export function wordsOf(apiName: string): string {
+  const value = apiName.trim();
+  if (!value || /\s/.test(value)) return value;
+  return value
+    .replace(/^[A-Za-z0-9]+__(?=.+__[a-z]+$)/, '')
+    .replace(/__[a-z]+$/i, '')
+    .replace(/_+/g, ' ')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .trim();
+}
+
+/** An object as the org calls it ("Permission Set Assignment"), never its API name. */
+const objectLabel = (value: unknown, names: Names): string =>
+  named(names, 'object', value) || wordsOf(text(value));
+
+/** A field as the org labels it; a lookup's `AccountId` reads "Account" when the label is unknown. */
+function fieldLabel(object: unknown, field: string, names: Names): string {
+  const label = named(names, 'field', `${text(object)}.${field}`);
+  if (label) return label;
+  const words = wordsOf(field);
+  return words.replace(/ Id$/, '') || words;
+}
 
 /** Salesforce's own test for "this is an id, not a name" (15 or 18 characters). */
 const isId = (value: string) => /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(value);
@@ -34,7 +65,7 @@ function recordLabel(ref: string, names: Names): string {
 
 /** A { object?, record } reference in words: "Account Acme", never "Account 001…". */
 function recordName(value: Args, names: Names, object?: unknown): string {
-  const of = text(value.object ?? object);
+  const of = objectLabel(value.object ?? object, names);
   const label = recordLabel(text(value.record), names);
   if (!of) return label;
   return label === 'the record' ? `${of} record` : `${of} ${label}`;
@@ -43,11 +74,11 @@ function recordName(value: Args, names: Names, object?: unknown): string {
 /** The record's own name where there is one, else a generic phrase. */
 const recordTitle = (value: Args, names: Names, object?: unknown) =>
   recordLabel(text(value.record), names) === 'the record'
-    ? text(value.object ?? object) || 'Record'
+    ? objectLabel(value.object ?? object, names) || 'Record'
     : recordLabel(text(value.record), names);
 
-function fieldRows(value: unknown, names: Names = {}): Row[] {
-  return Object.entries(record(value)).map(([label, v]) => {
+function fieldRows(object: unknown, value: unknown, names: Names): Row[] {
+  return Object.entries(record(value)).map(([field, v]) => {
     // A lookup typed as an id reads as the record it points at.
     const shown =
       v === null
@@ -55,7 +86,7 @@ function fieldRows(value: unknown, names: Names = {}): Row[] {
         : typeof v === 'string' && isId(v.trim())
           ? recordLabel(v.trim(), names)
           : show(v);
-    return { label, value: shown, block: shown.length > 80 };
+    return { label: fieldLabel(object, field, names), value: shown, block: shown.length > 80 };
   });
 }
 
@@ -75,7 +106,7 @@ function personLabel(value: string, names: Names): string {
 
 export const SALESFORCE_PREVIEWS: Record<string, PreviewBuilder> = {
   salesforce_create_record: (args, names) => {
-    const object = text(args.object);
+    const object = objectLabel(args.object, names);
     const parent = record(args.parent);
     return {
       verb: 'Create',
@@ -98,7 +129,7 @@ export const SALESFORCE_PREVIEWS: Record<string, PreviewBuilder> = {
               ]
             : []),
           ...(text(parent.record) ? [{ label: 'Under', value: recordName(parent, names) }] : []),
-          ...fieldRows(args.fields, names),
+          ...fieldRows(args.object, args.fields, names),
         ],
         notes: [CHECKED, 'The org’s own automation may set more fields when it saves.'],
       },
@@ -113,8 +144,11 @@ export const SALESFORCE_PREVIEWS: Record<string, PreviewBuilder> = {
     confirmLabel: 'Update record',
     body: {
       kind: 'change',
-      subject: ref(recordTitle(args, names, args.object), text(args.object) || 'Record'),
-      rows: fieldRows(args.fields, names),
+      subject: ref(
+        recordTitle(args, names, args.object),
+        objectLabel(args.object, names) || 'Record'
+      ),
+      rows: fieldRows(args.object, args.fields, names),
       notes: [
         CHECKED,
         'Saved only if nobody changed the record since it is read; otherwise nothing is written.',
@@ -122,28 +156,31 @@ export const SALESFORCE_PREVIEWS: Record<string, PreviewBuilder> = {
     },
   }),
 
-  salesforce_upsert_record: (args, names) => ({
-    verb: 'Save',
-    icon: 'doc',
-    title: named(names, 'external', args.externalId)
-      ? `Create or update ${text(args.object) || 'the record'} ${named(names, 'external', args.externalId)}`
-      : `Create or update the ${text(args.object) || 'record'} matching its ${text(args.externalIdField) || 'external id'}`,
-    subtitle: where(args),
-    confirmLabel: 'Save record',
-    body: {
-      kind: 'change',
-      subject: ref(
-        named(names, 'external', args.externalId) ||
-          `${text(args.object) || 'Record'} matching its ${text(args.externalIdField) || 'external id'}`,
-        text(args.object) || 'Record'
-      ),
-      rows: fieldRows(args.fields, names),
-      notes: [
-        'Updates the record with that external id, or creates it when there is none.',
-        CHECKED,
-      ],
-    },
-  }),
+  salesforce_upsert_record: (args, names) => {
+    const object = objectLabel(args.object, names);
+    const existing = named(names, 'external', args.externalId);
+    const key = text(args.externalIdField)
+      ? fieldLabel(args.object, text(args.externalIdField), names)
+      : 'external id';
+    return {
+      verb: 'Save',
+      icon: 'doc',
+      title: existing
+        ? `Create or update ${object || 'the record'} ${existing}`
+        : `Create or update the ${object || 'record'} matching its ${key}`,
+      subtitle: where(args),
+      confirmLabel: 'Save record',
+      body: {
+        kind: 'change',
+        subject: ref(existing || `${object || 'Record'} matching its ${key}`, object || 'Record'),
+        rows: fieldRows(args.object, args.fields, names),
+        notes: [
+          'Updates the record with that external id, or creates it when there is none.',
+          CHECKED,
+        ],
+      },
+    };
+  },
 
   salesforce_relate_records: (args, names) => {
     const from = record(args.from);
@@ -157,9 +194,11 @@ export const SALESFORCE_PREVIEWS: Record<string, PreviewBuilder> = {
       body: {
         kind: 'link',
         mode: 'create',
-        from: ref(recordTitle(from, names), text(from.object) || 'Record'),
-        relation: text(args.junctionObject) ? `through ${text(args.junctionObject)}` : 'related to',
-        to: ref(recordTitle(to, names), text(to.object) || 'Record'),
+        from: ref(recordTitle(from, names), objectLabel(from.object, names) || 'Record'),
+        relation: text(args.junctionObject)
+          ? `through ${objectLabel(args.junctionObject, names)}`
+          : 'related to',
+        to: ref(recordTitle(to, names), objectLabel(to.object, names) || 'Record'),
       },
     };
   },
@@ -214,7 +253,7 @@ export const SALESFORCE_PREVIEWS: Record<string, PreviewBuilder> = {
     body: {
       kind: 'comment',
       mode: 'note',
-      on: ref(recordTitle(args, names, args.object), text(args.object) || 'Record'),
+      on: ref(recordTitle(args, names, args.object), objectLabel(args.object, names) || 'Record'),
       body: `${text(args.title)}\n\n${clip(text(args.text))}`,
     },
   }),

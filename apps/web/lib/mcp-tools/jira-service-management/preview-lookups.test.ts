@@ -47,6 +47,20 @@ describe('jsm preview lookups', () => {
     });
   });
 
+  it('asks the bulk read when one user cannot be read', async () => {
+    const { context } = setup({
+      '/rest/api/3/user/bulk?accountId=5b10a2844c20165700ede21g': {
+        values: [{ accountId: '5b10a2844c20165700ede21g', displayName: 'Ann Lee' }],
+      },
+    });
+    await expect(
+      lookupNames(context, 'jsm_add_request_participant', {
+        issueKey: 'SUP-1',
+        accountId: '5b10a2844c20165700ede21g',
+      })
+    ).resolves.toEqual({ [nameKey('user', '5b10a2844c20165700ede21g')]: 'Ann Lee' });
+  });
+
   it('does not look an email up', async () => {
     const { context, paths } = setup({});
     await lookupNames(context, 'jsm_remove_customer_from_servicedesk', {

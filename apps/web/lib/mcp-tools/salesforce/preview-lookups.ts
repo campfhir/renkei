@@ -1,8 +1,9 @@
 /**
  * The names behind the ids a Salesforce write's preview card carries (see
  * ../lookup.ts): a record named by id, an owner or assignee, a record id
- * typed into a lookup field, a record type, a staged file, and the record an
- * external id points at. A record the person named in words needs no lookup.
+ * typed into a lookup field, a record type, a staged file, the record an
+ * external id points at, and the org's own labels for the objects and fields
+ * a call names by API name. A record the person named in words needs no lookup.
  * Each lookup only reads, and a failure just leaves the name out — the card
  * then says "the record", never an id.
  *
@@ -103,10 +104,51 @@ export function registerSalesforcePreviewLookups(
     }
   };
 
+  /**
+   * object:<as typed> → the object's label, and field:<as typed>.<field> →
+   * the field's label for each field the call writes: what the org calls
+   * them, in place of `PermissionSetAssignment` and `AssigneeId`.
+   */
+  const labels = async (
+    access: SalesforceAccess,
+    objects: unknown[],
+    fieldsOf: Record<string, string[]> = {}
+  ): Promise<Names> => {
+    const out: Record<string, string> = {};
+    const typed = [...new Set(objects.map((value) => text(value)).filter(Boolean))];
+    await Promise.all(
+      typed.map(async (object) => {
+        try {
+          const describe = await resolveObject(context, access, object);
+          if (typeof describe === 'string') return;
+          if (describe.label) out[nameKey('object', object)] = describe.label;
+          for (const field of fieldsOf[object] ?? []) {
+            const found = fieldOf(describe, field);
+            if (found.kind === 'found' && found.value.label) {
+              out[nameKey('field', `${object}.${field}`)] = found.value.label;
+            }
+          }
+        } catch {
+          // The card reads the API name as words.
+        }
+      })
+    );
+    return out;
+  };
+
+  /** The fields a call writes on its object, and its external id field. */
+  const written = (args: Args): Record<string, string[]> => ({
+    [text(args.object)]: [
+      ...Object.keys(record(args.fields)),
+      ...(text(args.externalIdField) ? [text(args.externalIdField)] : []),
+    ],
+  });
+
   const merge = async (...parts: Promise<Names>[]): Promise<Names> =>
     Object.assign({}, ...(await Promise.all(parts)));
 
   const related = (args: Args): Ref[] => records(args.relatedTo).flatMap((entry) => refsOf(entry));
+  const relatedObjects = (args: Args) => records(args.relatedTo).map((entry) => entry.object);
 
   registerPreviewLookups(context, {
     salesforce_create_record: async (args) =>
@@ -114,18 +156,26 @@ export function registerSalesforcePreviewLookups(
         merge(
           recordNames(access, refsOf(args.parent)),
           fieldIdNames(access, args.fields),
-          recordTypeName(access, args.recordType)
+          recordTypeName(access, args.recordType),
+          labels(access, [args.object, record(args.parent).object], written(args))
         )
       ),
 
     salesforce_update_record: async (args) =>
       inOrg('salesforce_update_record', args, (access) =>
-        merge(recordNames(access, refsOf(args, args.object)), fieldIdNames(access, args.fields))
+        merge(
+          recordNames(access, refsOf(args, args.object)),
+          fieldIdNames(access, args.fields),
+          labels(access, [args.object], written(args))
+        )
       ),
 
     salesforce_upsert_record: async (args) =>
       inOrg('salesforce_upsert_record', args, async (access) => {
-        const names = await fieldIdNames(access, args.fields);
+        const names = await merge(
+          fieldIdNames(access, args.fields),
+          labels(access, [args.object], written(args))
+        );
         // The record an external id points at, by its own name, when it already exists.
         try {
           const describe = await resolveObject(context, access, text(args.object));
@@ -147,20 +197,29 @@ export function registerSalesforcePreviewLookups(
 
     salesforce_relate_records: async (args) =>
       inOrg('salesforce_relate_records', args, (access) =>
-        recordNames(access, [...refsOf(args.from), ...refsOf(args.to)])
+        merge(
+          recordNames(access, [...refsOf(args.from), ...refsOf(args.to)]),
+          labels(access, [record(args.from).object, record(args.to).object, args.junctionObject])
+        )
       ),
 
     salesforce_log_activity: async (args) =>
-      inOrg('salesforce_log_activity', args, (access) => recordNames(access, related(args))),
+      inOrg('salesforce_log_activity', args, (access) =>
+        merge(recordNames(access, related(args)), labels(access, relatedObjects(args)))
+      ),
 
     salesforce_create_task: async (args) =>
       inOrg('salesforce_create_task', args, (access) =>
-        merge(recordNames(access, related(args)), ownerName(access, args.assignee))
+        merge(
+          recordNames(access, related(args)),
+          ownerName(access, args.assignee),
+          labels(access, relatedObjects(args))
+        )
       ),
 
     salesforce_add_note: async (args) =>
       inOrg('salesforce_add_note', args, (access) =>
-        recordNames(access, refsOf(args, args.object))
+        merge(recordNames(access, refsOf(args, args.object)), labels(access, [args.object]))
       ),
 
     salesforce_attach_file: async (args) =>
@@ -180,7 +239,8 @@ export function registerSalesforcePreviewLookups(
             return {};
           }
         };
-        return merge(recordNames(access, refs), file());
+        const objects = [args.object, ...records(args.alsoOn).map((entry) => entry.object)];
+        return merge(recordNames(access, refs), file(), labels(access, objects));
       }),
   });
 }
