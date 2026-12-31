@@ -196,8 +196,8 @@ test('user: an ADManager Plus card offers the instance, and connecting fails clo
   const { id }: { id: string } = await created.json();
   await addConnectors(page.request, [`admanager:${id}`]);
 
-  await page.goto(`/connectors`);
-  await expect(page.getByRole('heading', { name: 'Connect what you use' })).toBeVisible();
+  await page.goto(`/preferences/connectors`);
+  await expect(page.getByRole('heading', { name: 'Connectors', exact: true })).toBeVisible();
   // Each server is a row of its own; this test's is the one with its name.
   const card = page
     .getByRole('main')
@@ -249,7 +249,7 @@ test('user: each server is a connector of its own — removing one leaves the ot
   }
   await addConnectors(page.request, [`admanager:${ids.prod}`, `admanager:${ids.test}`]);
 
-  await page.goto('/connectors');
+  await page.goto('/preferences/connectors');
   await hydrated(page);
   const main = page.getByRole('main');
   const prod = main.locator(`[id="connector-admanager:${ids.prod}"]`);

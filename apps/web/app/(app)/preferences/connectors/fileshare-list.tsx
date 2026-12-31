@@ -20,7 +20,7 @@
 import { useState } from 'react';
 import { sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { inputClass } from '../admin/file-shares/share-config-fields';
+import { inputClass } from '../../admin/file-shares/share-config-fields';
 import { buttonClass } from '@renkei/ui';
 
 export interface ShareConnectionView {

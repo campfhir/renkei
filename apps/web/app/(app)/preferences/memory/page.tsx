@@ -2,15 +2,12 @@ import { redirect } from 'next/navigation';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { readUserMemory } from '@/lib/chat/user-memory';
-import MemoryIndex from '../_components/memory-index';
+import MemoryIndex from '../../chat/_components/memory-index';
 
-/**
- * Memory: alongside Spaces and Prompt libraries under Chat, not tucked
- * inside Preferences — it is what chats do, not a setting about them.
- */
-export default async function ChatMemoryPage() {
+/** Preferences › Memory: what chats have kept about the person, to edit or forget. */
+export default async function MemoryPage() {
   const session = await getSessionFromCookies();
-  if (!session) redirect(signInUrl(`/chat/memory`));
+  if (!session) redirect(signInUrl(`/preferences/memory`));
   const memory = await readUserMemory(session.subject, {
     maxEntries: 300,
   });

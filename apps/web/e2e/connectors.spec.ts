@@ -5,7 +5,7 @@
  * Where its rules went:
  *   - which cards the page draws, their order, which sit under "Needs
  *     setup" and when the rest are headed "Connected", what each card hosts
- *     and is handed: app/(app)/connectors/connectors-page.model.test.ts;
+ *     and is handed: app/(app)/preferences/connectors/connectors-page.model.test.ts;
  *   - what the scope picker offers and ticks, its "N of M" summary, and the
  *     Connect link following the boxes: scope-connect-panel.model.test.ts
  *     and components/scope-picker.model.test.ts;
@@ -90,8 +90,8 @@ test('connectors page: renders, connects Zoom for real, fits a phone', async ({
     restores.push(await register(page, 'webex-user'));
     await addConnectors(page.request, ['webex']);
 
-    await page.goto(`/connectors`);
-    await expect(page.getByRole('heading', { name: 'Connect what you use' })).toBeVisible();
+    await page.goto(`/preferences/connectors`);
+    await expect(page.getByRole('heading', { name: 'Connectors', exact: true })).toBeVisible();
 
     const zoomCard = page.locator('[data-coach="card-zoom"]').filter({ visible: true });
     const webexCard = page.locator('[data-coach="card-webex"]').filter({ visible: true });

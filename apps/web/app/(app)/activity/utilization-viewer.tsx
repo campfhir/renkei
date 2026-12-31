@@ -148,7 +148,7 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const next = await getUtilizationReport(periodKey, timeZone);
       if (next.signedOut) {
-        window.location.href = signInUrl(`/utilization`);
+        window.location.href = signInUrl(`/activity`);
         return;
       }
       if (next.error)
@@ -176,14 +176,11 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
 
   return (
     <div className="flex flex-col gap-5" data-wide-page>
-      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h1 className="text-xl font-semibold">My usage</h1>
-        <p className="w-full text-sm text-gray-500 dark:text-gray-400">
-          Everything done as you: the tokens your bots and your chats spend, bots' tasks, and every
-          tool call made under your account — from a chat client, the chat here, or by a bot acting
-          for you. Counts only, never content.
-        </p>
-      </header>
+      <p className="text-sm text-gray-500 dark:text-gray-400">
+        Everything done as you: the tokens your bots and your chats spend, bots' tasks, and every
+        tool call made under your account — from a chat client, the chat here, or by a bot acting
+        for you. Counts only, never content.
+      </p>
 
       {report.limits && <TokenLimitsCard limits={report.limits} />}
 

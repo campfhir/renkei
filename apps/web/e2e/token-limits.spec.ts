@@ -100,7 +100,7 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
     await page.keyboard.press('Escape');
 
     // My usage shows the limit and where the person stands against it.
-    await page.goto('/utilization');
+    await page.goto('/activity');
     const limits = page.getByRole('main').getByRole('region', { name: 'Token limits' });
     await expect(limits).toBeVisible();
     const mine = limits.locator(`[data-limit-model="${label}"]`);
@@ -119,7 +119,7 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
     await startTurn(page.request, chatId, 'And now?', modelId);
     await settled(page.request, chatId);
 
-    await page.goto('/utilization');
+    await page.goto('/activity');
     await expect(limits.getByText('No token limit applies to you.')).toBeVisible();
 
     // Back under the limits; a boost is granted on the row, and taken back.

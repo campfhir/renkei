@@ -24,7 +24,7 @@ import { signInUrl } from '@/lib/sign-in-url';
 import { clientLogger } from '@/lib/client-logger';
 import type { ModelTokenRow, OrgToolRow } from '@/lib/usage/org-usage';
 import { activeSummary } from '../../admin/usage/window';
-import { UTILIZATION_PERIODS, formatTokens, tokensPerRun } from '../../utilization/window';
+import { UTILIZATION_PERIODS, formatTokens, tokensPerRun } from '../../activity/window';
 import { getBotUsageReport, type BotUsageReport } from './bot-usage-actions';
 import { failedHint } from './bot-usage.model';
 

@@ -97,8 +97,8 @@ test('Teams and OneNote: two panels on the one Microsoft consent', async ({
   // The person adds the two products from the catalog, which puts the
   // Microsoft 365 card on their page with just those panels.
   await addConnectors(page.request, ['teams', 'onenote']);
-  await page.goto('/connectors');
-  await expect(page.getByRole('heading', { name: 'Connect what you use' })).toBeVisible();
+  await page.goto('/preferences/connectors');
+  await expect(page.getByRole('heading', { name: 'Connectors', exact: true })).toBeVisible();
   const card = page.locator('[data-coach="card-microsoft"]').filter({ visible: true });
   await expect(card).toBeVisible();
   await expect(card.getByText('Not connected', { exact: true })).toBeVisible();

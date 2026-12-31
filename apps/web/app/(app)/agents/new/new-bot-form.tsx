@@ -248,7 +248,10 @@ export default function NewBotForm({
           <p className="text-sm text-gray-600 dark:text-gray-400">
             Nothing to pick yet: it can watch your inbox, your Zoom meetings or Webex once you have
             connected them under{' '}
-            <Link href="/connectors" className="text-blue-600 hover:underline dark:text-blue-400">
+            <Link
+              href="/preferences/connectors"
+              className="text-blue-600 hover:underline dark:text-blue-400"
+            >
               Connectors
             </Link>
             .

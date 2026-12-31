@@ -15,7 +15,7 @@ export default async function LogsPage({
 }) {
   const { accountId } = await searchParams;
 
-  await requireAuth(`/logs`);
+  await requireAuth(`/activity/log`);
 
   // Computed here, not in both places: the server render and the picker the
   // client seeds from have to agree about what is being searched.

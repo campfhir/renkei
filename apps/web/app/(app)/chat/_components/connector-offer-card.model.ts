@@ -190,7 +190,7 @@ export function connectStep(
   return {
     kind: 'row',
     address: withBack(
-      `/connectors?find=${encodeURIComponent(offer.key)}#connector-${offer.row}`,
+      `/preferences/connectors?find=${encodeURIComponent(offer.key)}#connector-${offer.row}`,
       back
     ),
   };

@@ -292,7 +292,7 @@ test('Refine rewrites a prompt so it asks, and Draft writes one from a descripti
     });
   });
 
-  await page.goto(`/chat/prompts/${libraryId}`);
+  await page.goto(`/preferences/prompts/${libraryId}`);
   await page.getByRole('button', { name: 'New prompt' }).click();
   const editor = page.getByRole('dialog', { name: 'New prompt' });
 
@@ -359,13 +359,12 @@ test('the owner renames a library and changes its description on the library pag
     scope: 'any',
     prompts: [{ title: `Outline ${tag}`, body: 'Outline the post.' }],
   });
-  await page.goto(`/chat/prompts/${libraryId}`);
+  await page.goto(`/preferences/prompts/${libraryId}`);
   const renamed = `Renamed ${testInfo.project.name} ${tag}`;
   await page.getByRole('button', { name: 'Edit name and description' }).click();
   await page.getByLabel('Name', { exact: true }).fill(renamed);
   await page.getByLabel('Description', { exact: true }).fill('Posts for the team blog.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  const heading = page.getByRole('main').getByRole('heading', { level: 1 });
-  await expect(heading).toHaveText(renamed);
+  await expect(page.getByRole('main').getByRole('heading', { name: renamed })).toBeVisible();
   await expect(page.getByText('Posts for the team blog.')).toBeVisible();
 });

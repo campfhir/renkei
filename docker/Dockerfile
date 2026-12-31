@@ -188,10 +188,11 @@ COPY --chown=nextjs:nodejs --from=cli /out ./apps/web/cli-dist
 COPY --chown=nextjs:nodejs --from=builder /app/apps/web/next.config.ts /app/apps/web/tsconfig.json /app/apps/web/proxy.ts ./apps/web/
 # `next start` transpiles next.config.ts at boot and resolves its imports
 # from disk, so every module the config pulls in has to be here too. Today
-# that is the security-header rules (one file, no imports of its own); a
-# config import that is missing here fails the container at start with
+# that is the security-header rules and the moved addresses (one file each,
+# no imports of their own); a config import that is missing here fails the
+# container at start with
 # "Failed to load next.config.ts … Cannot find module".
-COPY --chown=nextjs:nodejs --from=builder /app/apps/web/lib/security-headers.ts ./apps/web/lib/
+COPY --chown=nextjs:nodejs --from=builder /app/apps/web/lib/security-headers.ts /app/apps/web/lib/moved-addresses.ts ./apps/web/lib/
 
 # The log-shipping key generator, runnable as a one-off container on a target
 # machine (no repo checkout there):
@@ -763,7 +764,7 @@ ARG SALESFORCE_CLI_PROTOBUFJS_VERSION=7.6.6
 ARG SALESFORCE_CLI_TAR_VERSION=8.1.12
 ARG SALESFORCE_CLI_NPM_TAR_VERSION=7.5.24
 ARG SALESFORCE_CLI_ES_TOOLKIT_VERSION=1.53.1
-ARG SALESFORCE_CLI_WS_VERSION=8.23.2
+ARG SALESFORCE_CLI_WS_VERSION=8.23.4
 
 # TypeScript/JavaScript, Python and shell: Node-based, beside the
 # worker's own Node. The shell server lints through shellcheck when it
@@ -933,12 +934,13 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 # still fills a template. Drop the replacement, and the ARG, once a CLI
 # release bundles es-toolkit >= 1.53.1.
 #
-# And its ws, 8.23.1, which has two open HIGH advisories (CVE-2026-162252
-# and CVE-2026-162253, the image scan's findings) fixed in 8.23.2, a patch
-# release with no dependencies. The build fails unless the copy in place
-# is that one and still carries a message from a client to a server and
-# back. Drop the replacement, and the ARG, once a CLI release bundles
-# ws >= 8.23.2.
+# And its ws, 8.23.1, which has four open HIGH advisories (CVE-2026-162252
+# and CVE-2026-162253, fixed in 8.23.2, then CVE-2026-162250 and
+# CVE-2026-162251, the image scan's findings, fixed in 8.23.4), each a
+# patch release with no dependencies. The build fails unless the copy in
+# place is that one and still carries a message from a client to a server
+# and back. Drop the replacement, and the ARG, once a CLI release bundles
+# ws >= 8.23.4.
 RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION} && \
     cd /usr/local/lib/node_modules/@salesforce/cli/node_modules && \
     npm pack --silent protobufjs@${SALESFORCE_CLI_PROTOBUFJS_VERSION} && \

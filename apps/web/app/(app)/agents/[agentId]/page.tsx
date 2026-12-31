@@ -43,7 +43,7 @@ import { getBotUsageReport } from './bot-usage-actions';
 import ThinksWith from './thinks-with';
 import WatchesTab from './watches-tab';
 import { init as initWatches, systemCard, watchCards, watchingSummary } from './watches.model';
-import { DEFAULT_PERIOD_KEY } from '../../utilization/window';
+import { DEFAULT_PERIOD_KEY } from '../../activity/window';
 import ImprovePanel from './improve-panel';
 import BotActions from './bot-actions';
 import BotTabs from './bot-tabs';

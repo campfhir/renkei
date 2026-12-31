@@ -125,7 +125,7 @@ export async function prepareCodeHost(request: APIRequestContext): Promise<void>
 
 /**
  * Connect the page's person to a code host through its connect flow, as
- * the card's Connect link does; ends on /connectors. The suite's
+ * the card's Connect link does; ends on /preferences/connectors. The suite's
  * fake consent sends the browser straight back to the callback, and every
  * person is their own fake account.
  */

@@ -10,12 +10,13 @@ import {
   getThemePrefs,
 } from '@renkei/user-prefs';
 import { listAgents } from '@/lib/agents/store';
+import { hasCodeHost } from '@/lib/code/access';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { getChatToolPermissionPrefs } from '@/lib/chat/permission-prefs';
 import { Icon, ICONS } from '@/components/icons';
 import CoachTarget from '@/components/coach-marks/anchor';
-import { PREFERENCES_GROUPS, sectionHref, sectionSummaries } from './preferences-nav.model';
+import { preferencesGroups, sectionHref, sectionSummaries } from './preferences-nav.model';
 import { briefingSummary } from './briefing-form.model';
 import { timeZoneSummary } from './time-zone-form.model';
 import { cardClass } from '@renkei/ui';
@@ -30,7 +31,7 @@ export default async function PreferencesPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/preferences`));
 
-  const [theme, archive, permissions, agents, codeHighRisk, org, briefing, account] =
+  const [theme, archive, permissions, agents, codeHighRisk, org, briefing, account, codeHost] =
     await Promise.all([
       getThemePrefs(session.subject, { fresh: true }),
       getChatArchivePrefs(session.subject, { fresh: true }),
@@ -40,6 +41,7 @@ export default async function PreferencesPage(): Promise<React.ReactNode> {
       getOrgSettings(),
       getBriefingPrefs(session.subject, { fresh: true }),
       getAccountPrefs(session.subject, { fresh: true }),
+      hasCodeHost(session.subject).catch(() => false),
     ]);
   const locked = new Set(org.ok ? org.val.lockedHighRiskTools : []);
   const summaries = sectionSummaries({
@@ -58,7 +60,7 @@ export default async function PreferencesPage(): Promise<React.ReactNode> {
 
   return (
     <CoachTarget name="prefs-sections" className="space-y-4">
-      {PREFERENCES_GROUPS.map((group) => (
+      {preferencesGroups({ hasCodeHost: codeHost }).map((group) => (
         <section
           key={group.label}
           aria-labelledby={`prefs-group-${group.label}`}

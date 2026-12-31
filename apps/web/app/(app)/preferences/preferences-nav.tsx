@@ -16,15 +16,23 @@ import { usePathname } from 'next/navigation';
 import { Icon, ICONS } from '@/components/icons';
 import {
   NOTIFICATION_CARDS,
-  PREFERENCES_GROUPS,
   PREFERENCES_PATH,
   currentSection,
   isSectionList,
+  preferencesGroups,
   sectionHref,
 } from './preferences-nav.model';
 
-export default function PreferencesFrame({ children }: { children: ReactNode }) {
+export default function PreferencesFrame({
+  hasCodeHost,
+  children,
+}: {
+  /** Bitbucket or GitHub is connected: the sidebar offers Code spaces. */
+  hasCodeHost: boolean;
+  children: ReactNode;
+}) {
   const pathname = usePathname();
+  const groups = preferencesGroups({ hasCodeHost });
   const current = currentSection(pathname);
   const atList = isSectionList(pathname);
 
@@ -47,7 +55,7 @@ export default function PreferencesFrame({ children }: { children: ReactNode }) 
           aria-label="Preferences sections"
           className="sticky top-20 hidden max-h-[calc(100vh-6rem)] flex-col gap-3 overflow-y-auto text-sm lg:flex"
         >
-          {PREFERENCES_GROUPS.map((group) => (
+          {groups.map((group) => (
             <div key={group.label}>
               <p className="mb-1 px-2.5 text-xs font-semibold tracking-wide text-gray-500 uppercase">
                 {group.label}

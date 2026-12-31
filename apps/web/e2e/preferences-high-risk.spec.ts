@@ -14,6 +14,7 @@
 
 import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { connectBitbucket, prepareCodeHost } from './support/code-host';
 
 // Pinning the organization's locked list is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -34,6 +35,9 @@ test('Code spaces: a locked tool stays on, and a tool I mark is saved and read b
   person: _person,
 }) => {
   await pinLocked(page.request);
+  // Code spaces is a section only for someone with a code host connected.
+  await prepareCodeHost(page.request);
+  await connectBitbucket(page);
   await page.goto('/preferences/code');
   const card = page.getByRole('region', { name: 'High risk in Auto mode' });
   await expect(card).toBeVisible();

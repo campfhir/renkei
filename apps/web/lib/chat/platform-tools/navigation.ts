@@ -109,13 +109,13 @@ export const APP_PAGES: readonly AppPage[] = [
   },
   {
     title: 'Prompt libraries',
-    href: '/chat/prompts',
+    href: '/preferences/prompts',
     about: 'Reusable prompts, kept in libraries that can be shared.',
     keywords: 'prompts templates library',
   },
   {
     title: 'Memory',
-    href: '/chat/memory',
+    href: '/preferences/memory',
     about: 'What chats remember about this person.',
     keywords: 'memories remember notes',
   },
@@ -129,12 +129,12 @@ export const APP_PAGES: readonly AppPage[] = [
     title: 'Preferences',
     href: '/preferences',
     about:
-      'Appearance, voice, models, chats, tool permissions, high-risk tools for bots and code spaces, notifications, security and your data — one section each.',
+      'Appearance, voice, models, chats, prompt libraries, connectors, tool permissions, high-risk tools for bots and code spaces, notifications, memory, security and your data — one section each.',
     keywords: 'settings options theme',
   },
   {
     title: 'Connectors',
-    href: '/connectors',
+    href: '/preferences/connectors',
     about: 'Connect or disconnect the systems tools act in.',
     keywords: 'connections integrations oauth sign in',
   },
@@ -151,15 +151,15 @@ export const APP_PAGES: readonly AppPage[] = [
     keywords: 'bulk schedule jobs',
   },
   {
-    title: 'My usage',
-    href: '/utilization',
-    about: "This person's own tokens, runs and tool calls.",
-    keywords: 'usage tokens spend utilization statistics tools calls errors failing',
+    title: 'Usage',
+    href: '/activity',
+    about: "This person's own tokens, runs and tool calls: the first tab of Activity.",
+    keywords: 'my usage tokens spend utilization statistics tools calls errors failing',
   },
   {
-    title: 'Activity',
-    href: '/logs',
-    about: 'The activity log.',
+    title: 'Activity log',
+    href: '/activity/log',
+    about: 'The log of what was done as this person: the second tab of Activity.',
     keywords: 'logs audit history events',
   },
   {
@@ -241,7 +241,7 @@ async function ownDestinations(subject: string): Promise<Destination[]> {
       )
     ),
     ...libraries.map(({ library }) =>
-      named(library.name, `/chat/prompts/${library.id}`, 'Prompt library', 'prompts')
+      named(library.name, `/preferences/prompts/${library.id}`, 'Prompt library', 'prompts')
     ),
   ];
 }
@@ -275,7 +275,7 @@ export function navigationTools(): LocalTool[] {
       def: {
         name: LINK_TOOL,
         description:
-          'Links to places in Renkei itself: a page (Preferences, Connectors, My usage, Code, Prompt libraries, …), a specific setting or connector card (e.g. "dark mode", "notifications", "github"), or one of this person\'s own spaces, code spaces or prompt libraries by name. Call it whenever a reply should point the person somewhere in the app — never write a Renkei address from memory, the host is only known here. Give `to` (a few words); omit it to list the main pages. Hand the links over as the Markdown links returned.',
+          'Links to places in Renkei itself: a page (Preferences, Connectors, Usage, Code, Prompt libraries, …), a specific setting or connector card (e.g. "dark mode", "notifications", "github"), or one of this person\'s own spaces, code spaces or prompt libraries by name. Call it whenever a reply should point the person somewhere in the app — never write a Renkei address from memory, the host is only known here. Give `to` (a few words); omit it to list the main pages. Hand the links over as the Markdown links returned.',
         inputSchema: {
           type: 'object',
           properties: {

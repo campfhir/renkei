@@ -134,7 +134,10 @@ export default function TicketsCard({
       {notice ? (
         <p className={`${MUTED} mt-3`}>
           {notice}{' '}
-          <Link href="/connectors" className="text-blue-600 hover:underline dark:text-blue-400">
+          <Link
+            href="/preferences/connectors"
+            className="text-blue-600 hover:underline dark:text-blue-400"
+          >
             Connectors
           </Link>
         </p>

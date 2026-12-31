@@ -23,9 +23,35 @@ import { DEFAULT_ATLASSIAN_JSM_SCOPES, DEFAULT_ATLASSIAN_SCOPES } from '../../li
  */
 export const E2E_JSM_SCOPES = DEFAULT_ATLASSIAN_JSM_SCOPES;
 
+/** The Power BI API's scopes are named under its resource. */
+export const POWERBI_RESOURCE = 'https://analysis.windows.net/powerbi/api/';
+
+/**
+ * The scopes every spec registers the org's Power BI app with: everything,
+ * a model's data included, which powerbi.spec.ts asks of it.
+ */
+export const E2E_POWERBI_SCOPES = [
+  ...[
+    'Workspace.Read.All',
+    'Report.Read.All',
+    'Report.ReadWrite.All',
+    'Dashboard.Read.All',
+    'App.Read.All',
+    'Dataset.Read.All',
+  ].map((name) => `${POWERBI_RESOURCE}${name}`),
+  'openid',
+  'profile',
+  'email',
+  'offline_access',
+].join(' ');
+
+/** The directory the suite's Microsoft apps (Microsoft 365, Fabric, Power BI) are registered in. */
+export const E2E_DIRECTORY_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+
 /** Settings every registration of a connector writes, whoever saves it. */
 const SHARED_SETTINGS: Record<string, Record<string, unknown>> = {
   'atlassian-jsm': { scopes: E2E_JSM_SCOPES },
+  powerbi: { scopes: E2E_POWERBI_SCOPES },
 };
 
 /** Put each connector on the signed-in person's Connectors page, as its "Add" button does. */
@@ -83,7 +109,7 @@ export function fakeConsentRequest(location: string): URL {
 /**
  * Connect the page's person through an authorize route (a card's Connect
  * link): on the suite's app the fake consent answers at once and the
- * callback stores the grant as production does, ending on /connectors.
+ * callback stores the grant as production does, ending on /preferences/connectors.
  */
 export async function connectThrough(page: Page, authorize: string): Promise<void> {
   await page.goto(authorize);

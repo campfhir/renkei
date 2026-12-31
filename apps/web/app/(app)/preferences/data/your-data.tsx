@@ -294,7 +294,10 @@ export default function YourData() {
             ))}
             <div className="mt-2 flex flex-wrap gap-3">
               {state.outcome.memoriesAdded > 0 ? (
-                <Link href="/chat/memory" className="text-blue-700 underline dark:text-blue-400">
+                <Link
+                  href="/preferences/memory"
+                  className="text-blue-700 underline dark:text-blue-400"
+                >
                   See your memory
                 </Link>
               ) : null}

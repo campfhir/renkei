@@ -125,7 +125,7 @@ test('entra developer: register the app, connect with narrowed scopes', async ({
 
     // --- The person connects it from its own card. ---
     await addConnectors(page.request, ['entra-developer']);
-    await page.goto(`/connectors`);
+    await page.goto(`/preferences/connectors`);
     const microsoftCard = page.locator('[data-coach="card-microsoft"]').filter({ visible: true });
     await expect(microsoftCard.getByText('Connected', { exact: true })).toBeVisible();
     const card = page.locator('[data-coach="card-entra-developer"]').filter({ visible: true });

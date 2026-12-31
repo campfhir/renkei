@@ -9,6 +9,9 @@
  * Every section is its own page under /preferences, so it can be linked
  * to: an agent's settings point at Agents, a chat's permission card at
  * Tool permissions, the notifications page at Notifications.
+ *
+ * Code spaces is listed only for someone with Bitbucket or GitHub
+ * connected: without one there is no code space for it to be about.
  */
 
 export const PREFERENCES_PATH = '/preferences';
@@ -19,12 +22,15 @@ export type PreferencesSectionId =
   | 'voice'
   | 'models'
   | 'chats'
+  | 'prompts'
+  | 'connectors'
   | 'permissions'
   | 'agents'
   | 'code'
   | 'notifications'
   | 'profile'
   | 'teams'
+  | 'memory'
   | 'time-zone'
   | 'security'
   | 'data';
@@ -36,6 +42,8 @@ export type PreferencesIcon =
   | 'microphone'
   | 'sparkles'
   | 'chat'
+  | 'promptLibrary'
+  | 'plug'
   | 'shield'
   | 'agent'
   | 'code'
@@ -43,6 +51,7 @@ export type PreferencesIcon =
   | 'lock'
   | 'person'
   | 'people'
+  | 'brain'
   | 'clock'
   | 'download';
 
@@ -68,11 +77,23 @@ export const PREFERENCES_GROUPS: readonly PreferencesGroup[] = [
       { id: 'voice', label: 'Voice', icon: 'microphone', blurb: 'The voice that reads replies' },
       { id: 'models', label: 'Models', icon: 'sparkles', blurb: 'Chat and image models' },
       { id: 'chats', label: 'Chats', icon: 'chat', blurb: 'Archiving and default tools' },
+      {
+        id: 'prompts',
+        label: 'Prompt libraries',
+        icon: 'promptLibrary',
+        blurb: 'Prompts you reuse, and share',
+      },
     ],
   },
   {
     label: 'Tools & automation',
     sections: [
+      {
+        id: 'connectors',
+        label: 'Connectors',
+        icon: 'plug',
+        blurb: 'What Renkei can see and act in',
+      },
       {
         id: 'permissions',
         label: 'Tool permissions',
@@ -119,6 +140,7 @@ export const PREFERENCES_GROUPS: readonly PreferencesGroup[] = [
         icon: 'people',
         blurb: 'Who you work with, and what chats know of each team',
       },
+      { id: 'memory', label: 'Memory', icon: 'brain', blurb: 'What chats remember about you' },
       { id: 'time-zone', label: 'Time zone', icon: 'clock', blurb: 'The clock Renkei goes by' },
       { id: 'security', label: 'Security', icon: 'lock', blurb: 'Your encryption key' },
       { id: 'data', label: 'Your data', icon: 'download', blurb: 'Export or import' },
@@ -129,6 +151,25 @@ export const PREFERENCES_GROUPS: readonly PreferencesGroup[] = [
 export const PREFERENCES_SECTIONS: readonly PreferencesSection[] = PREFERENCES_GROUPS.flatMap(
   (group) => group.sections
 );
+
+/** What the section list needs to know about the person looking at it. */
+export interface PreferencesFacts {
+  /** The person has Bitbucket or GitHub connected (lib/code/access.ts `hasCodeHost`). */
+  hasCodeHost: boolean;
+}
+
+/** Whether this person is offered a section: all of them but Code spaces without a code host. */
+export function offersSection(id: PreferencesSectionId, facts: PreferencesFacts): boolean {
+  return id !== 'code' || facts.hasCodeHost;
+}
+
+/** The groups as this person sees them, for the sidebar and the overview. */
+export function preferencesGroups(facts: PreferencesFacts): PreferencesGroup[] {
+  return PREFERENCES_GROUPS.map((group) => ({
+    ...group,
+    sections: group.sections.filter((section) => offersSection(section.id, facts)),
+  }));
+}
 
 /** A section's page. */
 export function sectionHref(id: PreferencesSectionId): string {
@@ -195,6 +236,9 @@ export function sectionSummaries(state: SectionState): Record<PreferencesSection
     voice: blurb('voice'),
     models: blurb('models'),
     notifications: blurb('notifications'),
+    prompts: blurb('prompts'),
+    connectors: blurb('connectors'),
+    memory: blurb('memory'),
     profile: blurb('profile'),
     teams: blurb('teams'),
     'time-zone': state.timeZone,

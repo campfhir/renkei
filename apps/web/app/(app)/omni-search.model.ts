@@ -256,7 +256,7 @@ export function buildSections(input: SectionInput): Section[] {
       .map((place): Result => ({
         // A connector not on the page is searched for in the catalog.
         href:
-          section === 'Connectors' && place.href.startsWith('/connectors')
+          section === 'Connectors' && place.href.startsWith('/preferences/connectors')
             ? withFind(place.href, query)
             : place.href,
         label: place.title,

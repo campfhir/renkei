@@ -32,7 +32,7 @@ import {
 } from '@renkei/connector-mirth/pure';
 import { sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { inputClass } from '../admin/mirth/instance-config-fields';
+import { inputClass } from '../../admin/mirth/instance-config-fields';
 import { buttonClass } from '@renkei/ui';
 
 export interface MirthConnectionView {

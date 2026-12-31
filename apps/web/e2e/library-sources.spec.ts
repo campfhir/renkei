@@ -105,7 +105,7 @@ test('a connected Jira is indexed from the Library’s Sources sheet, not its ca
   await expect(main.getByText('Nothing indexed yet.')).toHaveCount(0);
   expect(reads).toBe(0);
 
-  await page.goto('/connectors');
+  await page.goto('/preferences/connectors');
   const jira = page.locator('[data-coach="card-jira"]').filter({ visible: true });
   await showDetails(page, jira);
   await expect(jira.getByText('Connected', { exact: true })).toBeVisible();

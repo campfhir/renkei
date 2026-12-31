@@ -17,7 +17,11 @@ import { usableAtlassianCeiling } from '@/lib/atlassian-scopes';
 import { resolveAudienceAllows } from '@/lib/connectors/audience';
 import { productOfKey } from '@/lib/connectors/instance-keys';
 import { resolveUserCatalog } from '@/lib/connectors/user-catalog';
-import { rowOf, signInOf, storedScopes } from '@/app/(app)/connectors/connectors-page.model';
+import {
+  rowOf,
+  signInOf,
+  storedScopes,
+} from '@/app/(app)/preferences/connectors/connectors-page.model';
 import type { ConnectorOffer } from './connector-offer';
 import { getSpaceRow } from './spaces';
 import { getChatForOwner, updateChat, type ChatRow } from './store';

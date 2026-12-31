@@ -652,7 +652,7 @@ test('the library: a photo with no text is described from the picture, OCR finds
   await shot(page, testInfo, 'documents-02-ocr-finds-no-text');
 
   // The uploader's usage: one picture described, and the pages OCR read.
-  await page.goto('/utilization');
+  await page.goto('/activity');
   const card = page.getByTestId('document-usage-card').filter({ visible: true });
   await expect(card).toBeVisible();
   await expect(page.getByTestId('document-usage-summaries').filter({ visible: true })).toHaveText(

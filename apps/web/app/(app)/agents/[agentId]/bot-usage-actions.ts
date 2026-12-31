@@ -21,7 +21,7 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { safeTimeZone } from '../../usage/window';
 import { activityCells, seriesGranularity, type ActivityCell } from '../../admin/usage/window';
-import { resolvePeriod } from '../../utilization/window';
+import { resolvePeriod } from '../../activity/window';
 import { calendarDays, othersLine, usedByRows, type UsedByRow } from './bot-usage.model';
 
 /** How many models and tools the tab lists. */

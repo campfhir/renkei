@@ -111,7 +111,7 @@ test('salesforce admin: per-org connectors and connect', async ({
   // (@renkei/connector-config) that a save in another module instance does
   // not clear: a run soon after the last one may first see its leftovers.
   await expect(async () => {
-    await page.goto('/connectors');
+    await page.goto('/preferences/connectors');
     await expect(cards).toHaveCount(2, { timeout: 2_000 });
   }).toPass({ timeout: 90_000, intervals: [5_000] });
   const uat = cards.filter({ has: page.getByRole('heading', { name: /Salesforce Admin · UAT/ }) });

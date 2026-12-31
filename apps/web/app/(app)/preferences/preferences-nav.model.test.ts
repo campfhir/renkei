@@ -4,6 +4,7 @@ import {
   PREFERENCES_SECTIONS,
   currentSection,
   isSectionList,
+  preferencesGroups,
   sectionHref,
   sectionSummaries,
 } from './preferences-nav.model';
@@ -19,6 +20,32 @@ describe('Preferences’ sections', () => {
     const ids = PREFERENCES_SECTIONS.map((section) => section.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(sectionHref('agents')).toBe('/preferences/agents');
+  });
+
+  it('holds Connectors, Prompt libraries and Memory as sections of their own', () => {
+    const labels = (group: string) =>
+      PREFERENCES_GROUPS.find((entry) => entry.label === group)?.sections.map(
+        (section) => section.label
+      );
+    expect(labels('General')?.at(-1)).toBe('Prompt libraries');
+    expect(labels('Tools & automation')?.[0]).toBe('Connectors');
+    expect(labels('Account')).toContain('Memory');
+    expect(sectionHref('connectors')).toBe('/preferences/connectors');
+    expect(currentSection('/preferences/prompts/abc')).toBe('prompts');
+    expect(currentSection('/preferences/memory')).toBe('memory');
+  });
+
+  it('offers Code spaces only to someone with Bitbucket or GitHub connected', () => {
+    const offered = (hasCodeHost: boolean) =>
+      preferencesGroups({ hasCodeHost }).flatMap((group) =>
+        group.sections.map((section) => section.id)
+      );
+    expect(offered(true)).toContain('code');
+    expect(offered(false)).not.toContain('code');
+    expect(offered(false)).toHaveLength(offered(true).length - 1);
+    expect(preferencesGroups({ hasCodeHost: false }).map((group) => group.label)).toEqual(
+      PREFERENCES_GROUPS.map((group) => group.label)
+    );
   });
 
   it('knows which section a path is in, including a page under a section', () => {

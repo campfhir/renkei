@@ -66,7 +66,7 @@ export default function ConnectedNotice() {
   }, []);
 
   useEffect(() => {
-    if (pathname !== '/connectors') return;
+    if (pathname !== '/preferences/connectors') return;
     const back = new URLSearchParams(window.location.search).get(BACK_PARAM);
     document.cookie = back ? returnCookie(back) : forgetCookie();
   }, [pathname]);

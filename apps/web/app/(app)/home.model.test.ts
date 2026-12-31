@@ -142,7 +142,7 @@ describe('back from connecting something a briefing reads', () => {
   });
 
   it('the way to Connectors names Home as where to come back to', () => {
-    expect(CONNECT_HREF).toBe('/connectors?back=%2F');
+    expect(CONNECT_HREF).toBe('/preferences/connectors?back=%2F');
   });
 });
 

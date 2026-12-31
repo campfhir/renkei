@@ -7,6 +7,7 @@
  */
 
 import { useCallback, useEffect, useReducer, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Modal from '@/components/modal';
 import LocalTime from '@/components/local-time';
@@ -166,7 +167,7 @@ export default function LibraryView({
     const result = await sendJsonFull(base, 'DELETE');
     setBusy(false);
     if (!result.error) {
-      router.push(`/chat/prompts`);
+      router.push(`/preferences/prompts`);
       router.refresh();
     }
   };
@@ -179,11 +180,17 @@ export default function LibraryView({
   };
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
+    <div className="space-y-6">
+      <header className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-sm font-semibold">{library.name}</h1>
-          <p className="truncate text-xs text-gray-500">
+          <Link
+            href="/preferences/prompts"
+            className="text-sm text-blue-600 hover:underline dark:text-blue-400"
+          >
+            Prompt libraries
+          </Link>
+          <h2 className="truncate text-lg font-semibold">{library.name}</h2>
+          <p className="truncate text-sm text-gray-600 dark:text-gray-400">
             {library.description ??
               (library.role === 'owner'
                 ? 'Your library'
@@ -230,7 +237,7 @@ export default function LibraryView({
         ) : null}
       </header>
 
-      <div className="mx-auto max-w-3xl space-y-3 p-4">
+      <div className="space-y-3">
         {canEdit ? (
           <div className="max-w-xs">
             <ScopeSelect value={scope} onChange={(next) => void changeScope(next)} />

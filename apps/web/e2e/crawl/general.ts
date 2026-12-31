@@ -20,7 +20,7 @@ export const generalPages: CrawlPage[] = [
   // Sources sheet open, which library-sources.spec.ts looks into).
   { path: '/knowledge', expectText: 'Library' },
   { path: '/knowledge/sources', expectText: 'Library' },
-  { path: '/logs', expectText: 'Every account in this tenant' },
+  { path: '/activity/log', expectText: 'Every account in this tenant' },
   // Preferences' sections no spec opens on its own.
   { path: '/preferences/appearance', expectText: 'Show line numbers in code blocks' },
   { path: '/preferences/briefing', expectText: 'Show a briefing on Home' },

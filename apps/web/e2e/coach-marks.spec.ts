@@ -209,7 +209,7 @@ test('skipping a tour records the dismissal and where it happened', async ({
 });
 
 test('Escape skips as well', async ({ page, signedIn: _signedIn }) => {
-  await page.goto(`/connectors`);
+  await page.goto(`/preferences/connectors`);
   const card = page.getByTestId(CARD);
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute('data-coach-tour', 'connectors');

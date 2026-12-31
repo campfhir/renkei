@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { MOVED_ADDRESSES } from './lib/moved-addresses';
 import { securityHeaderRules } from './lib/security-headers';
 
 /**
@@ -112,6 +113,10 @@ const nextConfig: NextConfig = {
       nodeEnv: process.env.NODE_ENV,
       publicBaseUrl: process.env.PUBLIC_BASE_URL,
     });
+  },
+  // Pages that moved keep answering at their old addresses.
+  async redirects() {
+    return [...MOVED_ADDRESSES];
   },
   async rewrites() {
     const documents = ['oauth-authorization-server', 'oauth-protected-resource'];

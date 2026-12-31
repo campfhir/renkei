@@ -9,7 +9,7 @@
  * turn runs as and nothing else; renkei_org_usage is built only for a
  * turn whose session carries the operator role (index.ts), and checks the
  * role again when called — the same two gates the pages' own actions
- * have (app/(app)/utilization/actions.ts, app/(app)/admin/usage/actions.ts).
+ * have (app/(app)/activity/actions.ts, app/(app)/admin/usage/actions.ts).
  * Both read the same ledgers through lib/usage, cut in the person's own
  * calendar days, and say where the full page is.
  */
@@ -47,7 +47,7 @@ export const ORG_TOOL_USAGE_TOOL = 'renkei_org_tool_usage';
 
 /**
  * The windows the usage pages offer, by the same keys
- * (app/(app)/utilization/window.ts's UTILIZATION_PERIODS — usage.test.ts
+ * (app/(app)/activity/window.ts's UTILIZATION_PERIODS — usage.test.ts
  * holds the two lists equal).
  */
 export const USAGE_PERIODS: readonly (UsageSpan & { key: string; label: string })[] = [
@@ -163,7 +163,7 @@ async function myUsage(input: Record<string, unknown>, context: LocalToolContext
             `- ${failure.agentName} stopped at "${failure.stepName ?? 'a step'}" ${failure.count} time(s)${failure.lastError ? `: ${failure.lastError}` : ''}`
         )
       ) +
-      `\n\nThe full report, with charts: ${markdownLink(context, 'My usage', '/utilization')}`
+      `\n\nThe full report, with charts: ${markdownLink(context, 'Usage', '/activity')}`
   );
 }
 

@@ -233,7 +233,7 @@ function ChannelHints({ channels }: { channels: ChannelAvailability }): ReactNod
         <p key={channel.label} className="flex flex-wrap items-center gap-1.5">
           <span>{`${channel.label} isn’t connected with permission to send, so its boxes stay off.`}</span>
           <a
-            href={withFind(`/connectors#connector-${channel.anchor}`, channel.label)}
+            href={withFind(`/preferences/connectors#connector-${channel.anchor}`, channel.label)}
             className="font-medium text-blue-600 hover:underline dark:text-blue-400"
           >
             {`Connect ${channel.label} →`}

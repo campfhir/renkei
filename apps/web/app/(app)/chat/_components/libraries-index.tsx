@@ -41,7 +41,7 @@ export default function LibrariesIndex({ libraries }: { libraries: LibraryListIt
       setError(result.error ?? 'The library could not be created.');
       return;
     }
-    router.push(`/chat/prompts/${result.data.libraryId}`);
+    router.push(`/preferences/prompts/${result.data.libraryId}`);
     router.refresh();
   };
 
@@ -49,24 +49,26 @@ export default function LibrariesIndex({ libraries }: { libraries: LibraryListIt
   const others = libraries.filter((library) => library.role !== 'owner');
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
-        <h1 className="flex-1 text-sm font-semibold">Prompt libraries</h1>
+    <div className="space-y-6">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Prompt libraries</h2>
+          <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
+            A library holds prompts you reuse. Insert one from the composer with the sparkle button
+            or by typing <kbd className="rounded-sm border px-1">/</kbd>. Share a library with the
+            colleagues you choose.
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className={buttonClass()}
+          className={`shrink-0 ${buttonClass()}`}
           {...newAnchor}
         >
           New library
         </button>
       </header>
-      <div className="mx-auto max-w-3xl space-y-6 p-4">
-        <p className="text-sm text-gray-600 dark:text-gray-400">
-          A library holds prompts you reuse. Insert one from the composer with the sparkle button or
-          by typing <kbd className="rounded-sm border px-1">/</kbd>. Share a library with the
-          colleagues you choose.
-        </p>
+      <div className="space-y-6">
         <Group title="Mine" libraries={mine} empty="You have no libraries yet." />
         <Group
           title="Shared with me"
@@ -132,7 +134,7 @@ function Group({
           {libraries.map((library) => (
             <li key={library.id}>
               <Link
-                href={`/chat/prompts/${library.id}`}
+                href={`/preferences/prompts/${library.id}`}
                 className="flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
               >
                 <Icon path={ICONS.sparkle} className="h-5 w-5 shrink-0 text-gray-400" />

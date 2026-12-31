@@ -20,7 +20,7 @@ export const CONNECT_RETURN_SECONDS = 600;
 export const BACK_PARAM = 'back';
 export const CONNECTED_PARAM = 'connected';
 
-const CONNECTORS = '/connectors';
+const CONNECTORS = '/preferences/connectors';
 
 /**
  * The path to go back to, from what a link or a cookie carried: a path of

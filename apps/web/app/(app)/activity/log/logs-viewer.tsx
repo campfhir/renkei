@@ -108,7 +108,7 @@ export default function LogsViewer({
       // rather than leaving a dead-end banner behind a filter change — the
       // server render of this page redirects for exactly the same verdict.
       if (result.signedOut) {
-        window.location.href = signInUrl(`/logs`);
+        window.location.href = signInUrl(`/activity/log`);
         return;
       }
       if (result.error) clientLogger.warn('logs', 'activity search failed', result.error);
@@ -150,14 +150,7 @@ export default function LogsViewer({
     // horizontal room is what makes a message readable at a glance.
     <div className="flex flex-col gap-4" data-wide-page>
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h1 className="text-xl font-semibold">Activity</h1>
-        <Link
-          href={`/connectors`}
-          className="text-sm text-blue-600 hover:underline dark:text-blue-400"
-        >
-          Connectors
-        </Link>
-        <p className="w-full text-sm text-gray-500 dark:text-gray-400">
+        <p className="text-sm text-gray-500 dark:text-gray-400">
           {scope?.accountId ? (
             <>
               Jira account <code>{scope.accountId}</code>
@@ -168,6 +161,12 @@ export default function LogsViewer({
             ' '
           )}
         </p>
+        <Link
+          href={`/preferences/connectors`}
+          className="text-sm text-blue-600 hover:underline dark:text-blue-400"
+        >
+          Connectors
+        </Link>
       </header>
 
       {error && (
@@ -178,7 +177,7 @@ export default function LogsViewer({
           {signedOut && (
             <>
               {' '}
-              <a className="font-medium underline" href={signInUrl(`/logs`)}>
+              <a className="font-medium underline" href={signInUrl(`/activity/log`)}>
                 Sign in again
               </a>
             </>

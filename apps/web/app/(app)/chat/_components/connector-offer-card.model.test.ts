@@ -134,7 +134,7 @@ describe('Connect', () => {
     const step = connectStep(offer('fileshares', 'connect'), CHAT, request);
     expect(step.kind).toBe('row');
     const url = new URL(step.address, 'http://renkei.invalid');
-    expect(url.pathname).toBe('/connectors');
+    expect(url.pathname).toBe('/preferences/connectors');
     expect(url.hash).toBe('#connector-fileshares');
     expect(url.searchParams.get('find')).toBe('fileshares');
     expect(url.searchParams.get('back')).toBe(`/chat/${CHAT}?offered=jira%2Cmicrosoft`);

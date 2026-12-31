@@ -2,7 +2,7 @@
  * Code themes end to end. A theme is a VS Code colour theme: an
  * administrator imports a theme file into the organization's list on
  * Settings › General; a person picks it for light pages on Preferences ›
- * Code spaces and a reply's code is drawn in it, on the theme's own
+ * Code spaces (under Appearance for someone with no code host) and a reply's code is drawn in it, on the theme's own
  * background; the person then picks a predefined theme and the reply
  * follows. What the screen may do — what is offered, what a file that is
  * not a theme says, what Save sends, what a removed theme falls back to —
@@ -111,7 +111,7 @@ test('an imported theme file, a person’s pick of it, and a predefined theme co
 
     // ── The person is offered it, picks it for light pages, sees the
     //    sample drawn in it before saving, and saves ──
-    await page.goto('/preferences/code');
+    await page.goto('/preferences/appearance');
     await hydrated(page);
     const card = page.getByRole('region', { name: 'Code themes' });
     const onLight = card.getByLabel('On light pages');
@@ -136,7 +136,7 @@ test('an imported theme file, a person’s pick of it, and a predefined theme co
     await expect(code).toHaveCSS('background-color', ROSE_PAPER);
 
     // ── A predefined theme, picked from the list, and the reply follows ──
-    await page.goto('/preferences/code');
+    await page.goto('/preferences/appearance');
     await hydrated(page);
     await onLight.selectOption({ label: 'GitHub Light' });
     await expect(onLight).toHaveValue('builtin:github-light');
@@ -207,7 +207,7 @@ test('a rule for .py draws a reply’s Python in its own theme and leaves the Ty
   expect(staged.ok(), await staged.text()).toBe(true);
 
   try {
-    await page.goto('/preferences/code');
+    await page.goto('/preferences/appearance');
     await hydrated(page);
     const card = page.getByRole('region', { name: 'Code themes' });
     await card.getByRole('button', { name: 'Add a rule' }).click();

@@ -39,7 +39,10 @@ export default function LibrarySources({
           {addable.length === 0 && (
             <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
               Nothing can be added yet. Connect Jira, Confluence or Microsoft 365 on{' '}
-              <Link href="/connectors" className="text-blue-600 hover:underline dark:text-blue-400">
+              <Link
+                href="/preferences/connectors"
+                className="text-blue-600 hover:underline dark:text-blue-400"
+              >
                 Connectors
               </Link>
               .

@@ -136,16 +136,27 @@ export function columnPlaces(facts: Pick<NavFacts, 'hasCodeHost'>): NavPlace[] {
 }
 
 /**
+ * The three Preferences sections people look for by name: the search
+ * finds each as a page of its own, though the menu reaches them through
+ * Preferences.
+ */
+export const PREFERENCES_LINKS: readonly NavPlace[] = [
+  { href: '/preferences/connectors', label: 'Connectors', icon: 'plug' },
+  { href: '/preferences/prompts', label: 'Prompt libraries', icon: 'promptLibrary' },
+  { href: '/preferences/memory', label: 'Memory', icon: 'brain' },
+];
+
+/**
  * The account menu behind the avatar, in groups a rule separates: what the
- * person sets up, what the assistant keeps for them, their own records,
- * the organization's doors for an operator, and About.
+ * person sets up, their own records, the organization's doors for an
+ * operator, and About. Connectors, Prompt libraries and Memory are
+ * sections of Preferences, and usage is Activity's first tab.
  */
 export function accountPlaces(facts: NavFacts): NavPlace[][] {
   const groups: NavPlace[][] = [
     [
       { href: '/notifications', label: 'Notifications', icon: 'bell' },
       { href: '/preferences', label: 'Preferences', icon: 'sliders' },
-      { href: '/connectors', label: 'Connectors', icon: 'plug' },
       // The tours: replay one, or turn off the ones that start unasked.
       ...(facts.toursEnabled
         ? [
@@ -159,18 +170,13 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
         : []),
     ],
     [
-      { href: '/chat/prompts', label: 'Prompt libraries', icon: 'promptLibrary' },
-      { href: '/chat/memory', label: 'Memory', icon: 'brain' },
-    ],
-    [
       ...(facts.seesBatchJobs
         ? [{ href: '/batch-jobs', label: 'Batch jobs', icon: 'layers' } as const]
         : []),
-      { href: '/utilization', label: 'My usage', icon: 'chart' },
       // Mail review is deliberately unlinked: mail is no longer indexed, so
       // there is nothing to correct. The route still answers pending its
       // removal; nothing should lead a person there.
-      { href: '/logs', label: 'Activity', icon: 'activity' },
+      { href: '/activity', label: 'Activity', icon: 'activity' },
     ],
   ];
   if (facts.isOperator) {
@@ -182,11 +188,17 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
 
 /**
  * Every place the top bar's search finds by name: the column,
- * the two pages the Library links to under the names people know them by, and the
- * account menu. Each address once, the column's wording first.
+ * the two pages the Library links to under the names people know them by, the
+ * account menu, and the Preferences sections people ask for by name. Each
+ * address once, the column's wording first.
  */
 export function searchPlaces(facts: NavFacts): NavPlace[] {
-  const all = [...columnPlaces(facts), ...LIBRARY_LINKS, ...accountPlaces(facts).flat()];
+  const all = [
+    ...columnPlaces(facts),
+    ...LIBRARY_LINKS,
+    ...accountPlaces(facts).flat(),
+    ...PREFERENCES_LINKS,
+  ];
   const seen = new Set<string>();
   return all.filter((place) => {
     if (seen.has(place.href)) return false;

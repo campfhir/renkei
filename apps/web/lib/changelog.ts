@@ -55,6 +55,18 @@ export const CHANGELOG: ChangelogRelease[] = [
           'In a chat the suggested prompts now sit over the foot of the thread, above the message box, and no longer take a row of it.',
       },
       {
+        kind: 'changed',
+        title: 'Connectors, Prompt libraries and Memory are in Preferences',
+        detail:
+          'The three are sections of Preferences now, so the account menu is shorter. Code spaces shows in Preferences only once Bitbucket or GitHub is connected; without one, code themes are picked under Appearance. Old links still work.',
+      },
+      {
+        kind: 'changed',
+        title: 'Activity and usage are one page',
+        detail:
+          'My usage is now the first tab of Activity, with the log as the second. The old addresses still lead there.',
+      },
+      {
         kind: 'added',
         title: 'Suggested prompts in the composer',
         detail:

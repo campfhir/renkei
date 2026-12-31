@@ -1,8 +1,7 @@
 'use client';
 
 /**
- * The Memory page under Chat in the sidebar, next to Spaces and Prompt
- * libraries: what chat_memory_remember has saved about the person across
+ * Preferences › Memory: what chat_memory_remember has saved about the person across
  * every chat they own. A space keeps its own separate memory instead —
  * edited from the space's own page — so this list is always exactly
  * what a chat outside a space reads and writes.
@@ -102,26 +101,27 @@ export default function MemoryIndex({
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
-        <h1 className="flex-1 text-sm font-semibold">Memory</h1>
+    <div className="space-y-6">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Memory</h2>
+          <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
+            Notes the assistant keeps about you across every chat you own — not a space's own chats,
+            which keep separate memory of their own.
+          </p>
+        </div>
         {initialEntries.length > 0 ? (
           <button
             type="button"
             disabled={busy}
             onClick={() => void forget('all')}
-            className="text-xs text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
+            className="shrink-0 text-xs text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
           >
             Forget all
           </button>
         ) : null}
       </header>
-      <div className="mx-auto max-w-3xl space-y-4 p-4">
-        <p className="text-sm text-gray-600 dark:text-gray-400">
-          Notes the assistant keeps about you across every chat you own — not a space's own chats,
-          which keep separate memory of their own.
-        </p>
-
+      <div className="space-y-4">
         {initialSummary ? (
           <p className="rounded-md bg-gray-50 p-2 text-sm dark:bg-gray-900">{initialSummary}</p>
         ) : null}

@@ -44,6 +44,7 @@ import {
   type CodeHost,
 } from './support/code-host';
 import {
+  E2E_DIRECTORY_ID,
   addConnectors,
   connectJira,
   connectThrough,
@@ -127,7 +128,7 @@ function onConnectors(
 ): (page: Page, request: APIRequestContext) => Promise<string> {
   return async (page, request) => {
     await connect(page, request);
-    return '/connectors';
+    return '/preferences/connectors';
   };
 }
 const atlassianApp = (connector: string) => async (page: Page) => {
@@ -148,13 +149,32 @@ async function microsoft(page: Page): Promise<void> {
     {
       clientId: 'e2e-microsoft-client',
       clientSecret: 'e2e-microsoft-secret',
-      directoryTenantId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      directoryTenantId: E2E_DIRECTORY_ID,
     },
     ['directoryTenantId']
   );
   await addConnectors(page.request, ['microsoft']);
   await connectThrough(page, '/api/microsoft/authorize');
 }
+/**
+ * Fabric and Power BI each sign in through an app of their own in the
+ * organization's directory: registered as their specs register them, added
+ * to the person's page and connected, so the card is there to light up.
+ */
+const microsoftProduct = (connector: 'fabric' | 'powerbi') => async (page: Page) => {
+  await registerConnector(
+    page.request,
+    connector,
+    {
+      clientId: `e2e-${connector}-client`,
+      clientSecret: `e2e-${connector}-secret`,
+      directoryTenantId: E2E_DIRECTORY_ID,
+    },
+    ['directoryTenantId']
+  );
+  await addConnectors(page.request, [connector]);
+  await connectThrough(page, `/api/${connector}/authorize`);
+};
 /** A project the person runs, with a dated milestone so its timeline draws. */
 async function stageProject(page: Page): Promise<string> {
   return created(
@@ -221,7 +241,7 @@ const WALKS: Record<string, Walk> = {
         }),
         'libraryId'
       );
-      return `/chat/prompts/${libraryId}`;
+      return `/preferences/prompts/${libraryId}`;
     },
     spotlight: true,
   },
@@ -285,18 +305,20 @@ const WALKS: Record<string, Walk> = {
   'connect-bitbucket': { path: onConnectors(codeHost('bitbucket')), spotlight: true },
   'connect-github': { path: onConnectors(codeHost('github')), spotlight: true },
   'connect-microsoft': { path: onConnectors(microsoft), spotlight: true },
+  'connect-fabric': { path: onConnectors(microsoftProduct('fabric')), spotlight: true },
+  'connect-powerbi': { path: onConnectors(microsoftProduct('powerbi')), spotlight: true },
   // The rest are walked on a page without their card, every step centred.
-  'connect-salesforce-admin': { path: `/connectors`, spotlight: false },
-  'connect-jira-admin': { path: `/connectors`, spotlight: false },
-  'connect-entra-developer': { path: `/connectors`, spotlight: false },
-  'connect-salesforce': { path: `/connectors`, spotlight: false },
-  'connect-webex': { path: `/connectors`, spotlight: false },
-  'connect-zoom': { path: `/connectors`, spotlight: false },
-  'connect-onbase': { path: `/connectors`, spotlight: false },
-  'connect-onbase-admin': { path: `/connectors`, spotlight: false },
-  'connect-fileshares': { path: `/connectors`, spotlight: false },
-  'connect-mirth': { path: `/connectors`, spotlight: false },
-  'browser-secrets': { path: `/connectors`, spotlight: false },
+  'connect-salesforce-admin': { path: `/preferences/connectors`, spotlight: false },
+  'connect-jira-admin': { path: `/preferences/connectors`, spotlight: false },
+  'connect-entra-developer': { path: `/preferences/connectors`, spotlight: false },
+  'connect-salesforce': { path: `/preferences/connectors`, spotlight: false },
+  'connect-webex': { path: `/preferences/connectors`, spotlight: false },
+  'connect-zoom': { path: `/preferences/connectors`, spotlight: false },
+  'connect-onbase': { path: `/preferences/connectors`, spotlight: false },
+  'connect-onbase-admin': { path: `/preferences/connectors`, spotlight: false },
+  'connect-fileshares': { path: `/preferences/connectors`, spotlight: false },
+  'connect-mirth': { path: `/preferences/connectors`, spotlight: false },
+  'browser-secrets': { path: `/preferences/connectors`, spotlight: false },
   // A connector's own page: the seed registers Atlassian.
   'admin-connector-detail': { path: `/admin/connectors/atlassian`, spotlight: true },
 };

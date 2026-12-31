@@ -477,7 +477,7 @@ test('the Connectors page offers the build for the computer the browser is on', 
   expect(person.subject).toBeTruthy();
   // With no code host connected there is nothing for the CLI to work in:
   // neither it nor Code is offered.
-  await page.goto('/connectors');
+  await page.goto('/preferences/connectors');
   const card = page.getByRole('main').getByTestId('cli-card');
   await expect(page.getByRole('heading', { name: 'For developers' })).toBeVisible();
   await expect(card).toHaveCount(0);
