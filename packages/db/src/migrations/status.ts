@@ -295,6 +295,7 @@ export const EXPECTED_MIGRATIONS = [
   '269-chat-suggestions',
   '270-person-context',
   '271-teams',
+  '272-team-shares',
 ];
 
 export interface MigrationStatus {

@@ -57,6 +57,31 @@ export interface TeamContextRecord {
   condensedVersion: number | null;
 }
 
+/** What can be shared with a team: a bot, or one of the things `resource_access_grants` covers. */
+export type TeamShareKind = 'agent' | 'chat' | 'space' | 'prompt_library' | 'artifact';
+
+/** One thing shared with one team (migration 272). */
+export interface TeamShare {
+  teamId: string;
+  kind: TeamShareKind;
+  resourceId: string;
+  ownerSubject: string;
+  /** A role (`viewer`, `editor`), or for a bot what they may do with it (`ask`, `manage`). */
+  access: string;
+  /** A bot's only: what their asking may lead to. */
+  changes: string | null;
+}
+
+/** A team a thing is shared with, as its owner's list shows it. */
+export interface TeamShareOfResource {
+  teamId: string;
+  teamName: string;
+  /** Active members. */
+  members: number;
+  access: string;
+  changes: string | null;
+}
+
 /**
  * Teams of people (migration 271). Who may do what is the caller's: the
  * store keeps the rows and the two rules no caller may break, that a name
@@ -107,4 +132,22 @@ export interface TeamStore {
   contextsFor(subject: string): Promise<TeamContextRecord[]>;
   /** The active members' subjects, in order. */
   activeSubjects(teamId: string): Promise<string[]>;
+  /**
+   * Share a thing with a team (again: on new terms), and give each active
+   * member but its owner a grant that carries the team. Someone who
+   * already has a grant on it keeps theirs. Answers who was newly granted,
+   * in order.
+   */
+  shareWith(share: TeamShare): Promise<string[]>;
+  /** Stop sharing: the share and every grant it made go. True when it was shared. */
+  unshare(teamId: string, kind: TeamShareKind, resourceId: string): Promise<boolean>;
+  /** The teams a thing is shared with, by team name. */
+  sharesOf(kind: TeamShareKind, resourceId: string): Promise<TeamShareOfResource[]>;
+  /**
+   * Give a person the grants of everything shared with a team, as when
+   * they join: all but what they own or already have. How many were made.
+   */
+  grantSharesTo(teamId: string, subject: string): Promise<number>;
+  /** Take from a person every grant a team gave them, as when they leave. How many went. */
+  revokeSharesFrom(teamId: string, subject: string): Promise<number>;
 }

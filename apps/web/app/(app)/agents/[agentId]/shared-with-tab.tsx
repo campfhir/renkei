@@ -8,7 +8,8 @@
  * draws it.
  */
 
-import { useEffect, useId, useReducer } from 'react';
+import { useEffect, useId, useReducer, useState } from 'react';
+import TeamSharing from '@/components/team-sharing';
 import { LoadingRegion, SkeletonList } from '@/components/skeleton';
 import LocalTime from '@/components/local-time';
 import Modal from '@/components/modal';
@@ -253,6 +254,8 @@ function ShareRow({
 export default function SharedWithTab({ agentId }: { agentId: string }) {
   const [state, dispatch] = useReducer(reducer, undefined, init);
   const url = `/api/agents/${agentId}/access`;
+  // Sharing with a team gives its people shares of their own: the list is read again.
+  const [teamChanges, setTeamChanges] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -271,7 +274,7 @@ export default function SharedWithTab({ agentId }: { agentId: string }) {
     return () => {
       current = false;
     };
-  }, [url]);
+  }, [url, teamChanges]);
 
   const save = async (dialog: DialogState) => {
     dispatch({ type: 'saveSent' });
@@ -315,6 +318,14 @@ export default function SharedWithTab({ agentId }: { agentId: string }) {
         People you share this bot with can ask it for things, or manage it with you. Whoever asks,
         it works as you.
       </p>
+
+      <div className="mt-3">
+        <TeamSharing
+          kind="agent"
+          resourceId={agentId}
+          onChanged={() => setTeamChanges((count) => count + 1)}
+        />
+      </div>
 
       {state.error ? (
         <div className="mt-3">

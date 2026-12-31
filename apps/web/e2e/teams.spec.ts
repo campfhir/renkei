@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { recordOrNull } from '@renkei/guards';
 import { test, expect } from './fixtures';
 import { APP_BASE_URL } from './constants';
+import { createAgent } from './support/agents';
 import { createPerson } from './support/person';
 import { choosePerson } from './support/people';
 import { hydrated } from './support/settle';
@@ -127,4 +128,61 @@ test('teams: an invitation is accepted on Teams; a member reads the context and 
   await page.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
   await page.waitForURL(/\/teams$/);
   await expect(page.getByRole('main').getByText(teamName)).toHaveCount(0);
+});
+
+test('teams: a bot shared with a team is shared with each of its people', async ({
+  page,
+  person: _person,
+  request,
+}) => {
+  const tag = `${test.info().project.name}-${randomUUID().slice(0, 6)}`;
+  const colleague = await createPerson(request, { displayName: `Mia Member ${tag}` });
+  const teamName = `Ops ${tag}`;
+  const made = await page.request.post('/api/teams', { data: { name: teamName } });
+  const teamId = recordOrNull(await made.json())?.id;
+  if (typeof teamId !== 'string') throw new Error('POST /api/teams answered no id');
+  expect(
+    (
+      await page.request.post(`/api/teams/${teamId}/members`, {
+        data: { subject: colleague.subject },
+      })
+    ).ok()
+  ).toBe(true);
+  expect(
+    (
+      await request.post(`${APP_BASE_URL}/api/teams/${teamId}/invitation`, {
+        headers: colleague.headers,
+        data: { accept: true },
+      })
+    ).ok()
+  ).toBe(true);
+  const agentId = await createAgent(page.request, {
+    name: `Team bot ${tag}`,
+    instructions: '## Goal\n\nHelp the team.',
+  });
+
+  try {
+    await page.goto(`/agents/${agentId}?tab=team`);
+    await hydrated(page);
+    const tab = page.getByRole('main').getByRole('region', { name: 'Shared with' });
+    const teams = tab.getByRole('region', { name: 'Teams' });
+    await teams
+      .getByRole('combobox', { name: 'Share with a team' })
+      .selectOption({ label: teamName });
+    const shared = page.waitForRequest(
+      (sent) => sent.method() === 'POST' && sent.url().endsWith(`/api/teams/${teamId}/shares`)
+    );
+    await teams.getByRole('button', { name: 'Share with team' }).click();
+    expect((await shared).postDataJSON()).toEqual({ kind: 'agent', resourceId: agentId });
+
+    // The team is listed, and its member has a share of their own.
+    await expect(teams.getByRole('listitem').filter({ hasText: teamName })).toBeVisible();
+    await expect(tab.getByText(colleague.displayName)).toBeVisible();
+
+    // Stopping takes it back from them.
+    await teams.getByRole('button', { name: `Stop sharing with ${teamName}` }).click();
+    await expect(tab.getByText(colleague.displayName)).toHaveCount(0);
+  } finally {
+    await page.request.delete(`/api/agents/${agentId}`);
+  }
 });

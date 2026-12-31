@@ -84,6 +84,7 @@ export interface AgentAccessGrants {
   grantee_subject: string;
   id: Generated<string>;
   owner_subject: string;
+  team_id: string | null;
 }
 
 export interface AgentActionBatches {
@@ -1673,6 +1674,16 @@ export interface PersonContexts {
   version: Generated<number>;
 }
 
+export interface TeamShares {
+  access: string;
+  changes: string | null;
+  created_at: Generated<Timestamp>;
+  owner_subject: string;
+  resource_id: string;
+  resource_kind: string;
+  team_id: string;
+}
+
 export interface TeamMembers {
   invited_at: Generated<Timestamp>;
   invited_by: string;
@@ -2086,6 +2097,7 @@ export interface ResourceAccessGrants {
   resource_id: string;
   resource_kind: string;
   role: Generated<string>;
+  team_id: string | null;
 }
 
 export interface ResourceKeyGrants {
@@ -2639,6 +2651,7 @@ export interface DB {
   person_photos: PersonPhotos;
   person_contexts: PersonContexts;
   team_members: TeamMembers;
+  team_shares: TeamShares;
   teams: Teams;
   phi_access_events: PhiAccessEvents;
   platform_audit_log: PlatformAuditLog;

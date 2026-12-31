@@ -17,7 +17,37 @@ const member = (team_id: string, subject: string, role: string, status: string) 
   responded_at: status === 'invited' ? null : AT,
 });
 
+const BOT = '00000000-0000-4000-8000-0000000000b0';
+const SPACE = '00000000-0000-4000-8000-0000000000c0';
+const LIBRARY = '00000000-0000-4000-8000-0000000000d0';
+
+const grant = (resource_id: string, grantee_subject: string, team_id: string | null) => ({
+  resource_kind: 'space',
+  resource_id,
+  owner_subject: 'ann',
+  grantee_subject,
+  role: 'viewer',
+  created_at: AT,
+  team_id,
+});
+
+/** Who holds a grant on the things shared here, and through which team. */
+const granted = async (store: DataStore) => {
+  const lines: string[] = [];
+  for (const subject of ['ann', 'bob', 'cat', 'dan', 'zed']) {
+    const bot = await store.agents.findActiveGrant(BOT, subject);
+    if (bot) lines.push(`${subject}: bot ${bot.access}/${bot.changes}`);
+    for (const kind of ['space', 'prompt_library']) {
+      for (const row of await store.resourceGrants.listForGrantee(subject, kind)) {
+        lines.push(`${subject}: ${kind} ${row.resourceId.slice(-2)} ${row.role}`);
+      }
+    }
+  }
+  return lines;
+};
+
 const fixture = {
+  agents: [{ id: BOT, name: 'Ledger', owner_subject: 'ann' }],
   teams: [
     {
       id: FINANCE,
@@ -43,6 +73,27 @@ const fixture = {
     member(DESIGN, 'bob', 'leader', 'active'),
     member(DESIGN, 'dan', 'member', 'invited'),
   ],
+  // Finance is shared a space (as viewers) and a prompt library ann owns;
+  // bob holds the space through the team, and dan by name.
+  team_shares: [
+    {
+      team_id: FINANCE,
+      resource_kind: 'space',
+      resource_id: SPACE,
+      owner_subject: 'ann',
+      access: 'viewer',
+      created_at: AT,
+    },
+    {
+      team_id: FINANCE,
+      resource_kind: 'prompt_library',
+      resource_id: LIBRARY,
+      owner_subject: 'bob',
+      access: 'editor',
+      created_at: AT,
+    },
+  ],
+  resource_access_grants: [grant(SPACE, 'bob', FINANCE), grant(SPACE, 'dan', null)],
 };
 
 /** Who stands where in a team, without the times the database sets. */
@@ -232,6 +283,74 @@ export const teamScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.teams.activeSubjects(FINANCE),
       await store.teams.activeSubjects(NOBODY),
+    ],
+  },
+  {
+    method: 'teams.shareWith',
+    name: 'every member but the owner is granted; a grant already held is kept; new terms reach the team’s grants',
+    fixture,
+    run: async (store) => [
+      await store.teams.shareWith({
+        teamId: FINANCE,
+        kind: 'agent',
+        resourceId: BOT,
+        ownerSubject: 'ann',
+        access: 'ask',
+        changes: 'deny',
+      }),
+      // Again as editors: bob's grant came from the team and follows; nobody is newly granted.
+      await store.teams.shareWith({
+        teamId: FINANCE,
+        kind: 'space',
+        resourceId: SPACE,
+        ownerSubject: 'ann',
+        access: 'editor',
+        changes: null,
+      }),
+      await granted(store),
+    ],
+  },
+  {
+    method: 'teams.unshare',
+    name: 'the share and the grants it made go; a grant given by name stays',
+    fixture,
+    run: async (store) => [
+      await store.teams.unshare(FINANCE, 'space', SPACE),
+      await store.teams.unshare(FINANCE, 'space', SPACE),
+      await granted(store),
+      await store.teams.sharesOf('space', SPACE),
+    ],
+  },
+  {
+    method: 'teams.sharesOf',
+    name: 'the teams a thing is shared with',
+    fixture,
+    run: async (store) => [
+      await store.teams.sharesOf('space', SPACE),
+      await store.teams.sharesOf('agent', BOT),
+    ],
+  },
+  {
+    method: 'teams.grantSharesTo',
+    name: 'a joiner is granted what the team is shared, but not what they own or already hold',
+    fixture,
+    run: async (store) => [
+      await store.teams.grantSharesTo(FINANCE, 'cat'),
+      // Bob owns the library and already holds the space.
+      await store.teams.grantSharesTo(FINANCE, 'bob'),
+      // Dan holds the space by name: only the library is new.
+      await store.teams.grantSharesTo(FINANCE, 'dan'),
+      await granted(store),
+    ],
+  },
+  {
+    method: 'teams.revokeSharesFrom',
+    name: 'a leaver loses what the team gave them, not what they were given by name',
+    fixture,
+    run: async (store) => [
+      await store.teams.revokeSharesFrom(FINANCE, 'bob'),
+      await store.teams.revokeSharesFrom(FINANCE, 'dan'),
+      await granted(store),
     ],
   },
 ];

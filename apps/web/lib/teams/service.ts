@@ -21,6 +21,7 @@ import { getIdentityDisplay, listIdentities } from '@/lib/identity';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { saveTeamContext } from './context';
+import { joinedTeam, leftTeam } from './shares';
 import {
   canAnswer,
   canLeave,
@@ -321,6 +322,8 @@ export async function answerInvitation(
   if (!seen || !canAnswer(seen.standing)) return refused(404, 'You have not been asked to join.');
   const answered = await getDataStore().teams.respond(teamId, actor.subject, accept);
   if (!answered) return refused(404, 'You have not been asked to join.');
+  // What the team is shared becomes theirs with the team.
+  if (accept) await joinedTeam(teamId, actor.subject);
   await getDataStore()
     .notifications.markReadByRef(actor.subject, 'team_invite', teamId)
     .catch(() => 0);
@@ -349,6 +352,8 @@ export async function removeFromTeam(
   const outcome = await getDataStore().teams.removeMember(teamId, subject);
   if (outcome === 'last_leader') return LAST_LEADER;
   if (outcome === 'missing') return refused(404, 'They are not on the team.');
+  // What the team gave them goes with the team.
+  await leftTeam(teamId, subject);
   const removed = await whoIs(subject);
   logger.info(
     self ? '{actor} left the team "{team}"' : '{actor} took {removed} off the team "{team}"',

@@ -276,6 +276,12 @@ A team's context is markdown its leaders write (the team page's Edit, `PUT /api/
 
 A regular chat has `renkei_list_my_teams`, `renkei_get_team_context` and `renkei_set_team_context` (`platform-tools/teams.ts`): a member reads, a leader writes, and writing asks the person first. "Update with chat" on the team page opens a chat with the ask waiting in its box.
 
+### Sharing with a team (`lib/teams/shares.ts`)
+
+A bot, chat, space, prompt library or file can be shared with a team instead of person by person (`team_shares`, migration 272; the Teams part of the sharing dialog and of a bot's Shared with tab, `components/team-sharing.tsx`). Access stays a grant per person, so everything that reads grants is unchanged: a grant made because of a team carries the team (`team_id`). Each member gets one when the thing is shared, a person gets theirs on accepting an invitation and loses it on leaving, and removing the share or deleting the team takes them all. A grant given by name is never a team's to change or take. Only the owner shares their thing, and with a team they are on (an administrator: any).
+
+A chat's or space's content is under a key wrapped person by person, and a team grant makes no wrapping: `chat-keys.ts` makes it the first time the member opens the thing while the owner's key is delegated, so a new member may see it listed before they can open it.
+
 ## Voice (`lib/voice/`, `@renkei/voice`)
 
 When the org has configured a speech service (the `voice` connector — one region or custom endpoint and one key, Azure AI Speech today, behind the vendor-agnostic `VoiceProvider` in `packages/voice`), the chat can be heard as well as read; when it has not, nothing about voice is rendered anywhere, so a person is never offered a control with no service behind it. `lib/voice/availability.ts` answers that question for the chat page and the preferences page in one call.

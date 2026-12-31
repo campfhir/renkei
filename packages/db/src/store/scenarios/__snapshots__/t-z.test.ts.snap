@@ -103,6 +103,21 @@ exports[`scenarios: t-z teams.get: a team with a context, one without, none 1`] 
 ]
 `;
 
+exports[`scenarios: t-z teams.grantSharesTo: a joiner is granted what the team is shared, but not what they own or already hold 1`] = `
+[
+  2,
+  0,
+  1,
+  [
+    "bob: space c0 viewer",
+    "cat: space c0 viewer",
+    "cat: prompt_library d0 editor",
+    "dan: space c0 viewer",
+    "dan: prompt_library d0 editor",
+  ],
+]
+`;
+
 exports[`scenarios: t-z teams.invite: someone new and someone who left are asked; someone in or asked is not asked twice 1`] = `
 [
   "invited",
@@ -287,6 +302,16 @@ exports[`scenarios: t-z teams.respond: asked: in or declined; not asked: nothing
 ]
 `;
 
+exports[`scenarios: t-z teams.revokeSharesFrom: a leaver loses what the team gave them, not what they were given by name 1`] = `
+[
+  1,
+  0,
+  [
+    "dan: space c0 viewer",
+  ],
+]
+`;
+
 exports[`scenarios: t-z teams.saveCondensed: kept for the version it was written from, refused for an older one 1`] = `
 [
   false,
@@ -344,6 +369,46 @@ exports[`scenarios: t-z teams.setRole: a member leads; the only leader is not ma
     "bob: leader, active, by ann",
     "cat: member, invited, by ann",
   ],
+]
+`;
+
+exports[`scenarios: t-z teams.shareWith: every member but the owner is granted; a grant already held is kept; new terms reach the team’s grants 1`] = `
+[
+  [
+    "bob",
+  ],
+  [],
+  [
+    "bob: bot ask/deny",
+    "bob: space c0 editor",
+    "dan: space c0 viewer",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.sharesOf: the teams a thing is shared with 1`] = `
+[
+  [
+    {
+      "access": "viewer",
+      "changes": null,
+      "members": 2,
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+      "teamName": "Finance",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.unshare: the share and the grants it made go; a grant given by name stays 1`] = `
+[
+  true,
+  false,
+  [
+    "dan: space c0 viewer",
+  ],
+  [],
 ]
 `;
 

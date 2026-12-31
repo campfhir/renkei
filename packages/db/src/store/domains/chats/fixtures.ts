@@ -87,7 +87,7 @@ export function grantRow(
   > &
     Partial<Row<'resource_access_grants'>>
 ): Row<'resource_access_grants'> {
-  return { role: 'viewer', expires_at: null, created_at: at(0), ...values };
+  return { role: 'viewer', expires_at: null, created_at: at(0), team_id: null, ...values };
 }
 
 /** A whole identities row. */

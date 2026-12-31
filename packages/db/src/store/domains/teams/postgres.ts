@@ -292,6 +292,234 @@ export function postgresTeams(db: () => Kysely<DB>): TeamStore {
         condensedVersion: row.condensed_version,
       }));
     },
+    async shareWith(share) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          await trx
+            .insertInto('team_shares')
+            .values({
+              team_id: share.teamId,
+              resource_kind: share.kind,
+              resource_id: share.resourceId,
+              owner_subject: share.ownerSubject,
+              access: share.access,
+              changes: share.changes,
+            })
+            .onConflict((oc) =>
+              oc
+                .columns(['team_id', 'resource_kind', 'resource_id'])
+                .doUpdateSet({ access: share.access, changes: share.changes })
+            )
+            .execute();
+          // The grants this team already made follow the new terms.
+          if (share.kind === 'agent') {
+            await trx
+              .updateTable('agent_access_grants')
+              .set({ access: share.access, changes: share.changes ?? 'ask' })
+              .where('agent_id', '=', share.resourceId)
+              .where('team_id', '=', share.teamId)
+              .execute();
+          } else {
+            await trx
+              .updateTable('resource_access_grants')
+              .set({ role: share.access })
+              .where('resource_kind', '=', share.kind)
+              .where('resource_id', '=', share.resourceId)
+              .where('team_id', '=', share.teamId)
+              .execute();
+          }
+          const members = trx
+            .selectFrom('team_members')
+            .where('team_members.team_id', '=', share.teamId)
+            .where('team_members.status', '=', 'active')
+            .where('team_members.subject', '<>', share.ownerSubject);
+          const made =
+            share.kind === 'agent'
+              ? await trx
+                  .insertInto('agent_access_grants')
+                  .columns([
+                    'agent_id',
+                    'owner_subject',
+                    'grantee_subject',
+                    'access',
+                    'changes',
+                    'team_id',
+                  ])
+                  .expression(
+                    members.select([
+                      sql<string>`${share.resourceId}::uuid`.as('agent_id'),
+                      sql<string>`${share.ownerSubject}`.as('owner_subject'),
+                      'team_members.subject',
+                      sql<string>`${share.access}`.as('access'),
+                      sql<string>`${share.changes ?? 'ask'}`.as('changes'),
+                      'team_members.team_id',
+                    ])
+                  )
+                  .onConflict((oc) => oc.columns(['agent_id', 'grantee_subject']).doNothing())
+                  .returning('grantee_subject')
+                  .execute()
+              : await trx
+                  .insertInto('resource_access_grants')
+                  .columns([
+                    'resource_kind',
+                    'resource_id',
+                    'owner_subject',
+                    'grantee_subject',
+                    'role',
+                    'team_id',
+                  ])
+                  .expression(
+                    members.select([
+                      sql<string>`${share.kind}`.as('resource_kind'),
+                      sql<string>`${share.resourceId}::uuid`.as('resource_id'),
+                      sql<string>`${share.ownerSubject}`.as('owner_subject'),
+                      'team_members.subject',
+                      sql<string>`${share.access}`.as('role'),
+                      'team_members.team_id',
+                    ])
+                  )
+                  .onConflict((oc) =>
+                    oc.columns(['resource_kind', 'resource_id', 'grantee_subject']).doNothing()
+                  )
+                  .returning('grantee_subject')
+                  .execute();
+          return made.map((row) => row.grantee_subject).sort();
+        });
+    },
+    async unshare(teamId, kind, resourceId) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const gone = await trx
+            .deleteFrom('team_shares')
+            .where('team_id', '=', teamId)
+            .where('resource_kind', '=', kind)
+            .where('resource_id', '=', resourceId)
+            .executeTakeFirst();
+          if (kind === 'agent') {
+            await trx
+              .deleteFrom('agent_access_grants')
+              .where('agent_id', '=', resourceId)
+              .where('team_id', '=', teamId)
+              .execute();
+          } else {
+            await trx
+              .deleteFrom('resource_access_grants')
+              .where('resource_kind', '=', kind)
+              .where('resource_id', '=', resourceId)
+              .where('team_id', '=', teamId)
+              .execute();
+          }
+          return Number(gone.numDeletedRows) > 0;
+        });
+    },
+    async sharesOf(kind, resourceId) {
+      const rows = await db()
+        .selectFrom('team_shares')
+        .innerJoin('teams', 'teams.id', 'team_shares.team_id')
+        .select((eb) => [
+          'teams.id',
+          'teams.name',
+          'team_shares.access',
+          'team_shares.changes',
+          eb
+            .selectFrom('team_members')
+            .select((count) => count.fn.countAll<string>().as('n'))
+            .whereRef('team_members.team_id', '=', 'teams.id')
+            .where('team_members.status', '=', 'active')
+            .as('members'),
+        ])
+        .where('team_shares.resource_kind', '=', kind)
+        .where('team_shares.resource_id', '=', resourceId)
+        .orderBy(sql`LOWER(teams.name)`)
+        .orderBy('teams.id')
+        .execute();
+      return rows.map((row) => ({
+        teamId: row.id,
+        teamName: row.name,
+        members: Number(row.members ?? 0),
+        access: row.access,
+        changes: row.changes,
+      }));
+    },
+    async grantSharesTo(teamId, subject) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const shares = trx
+            .selectFrom('team_shares')
+            .where('team_shares.team_id', '=', teamId)
+            .where('team_shares.owner_subject', '<>', subject);
+          const bots = await trx
+            .insertInto('agent_access_grants')
+            .columns([
+              'agent_id',
+              'owner_subject',
+              'grantee_subject',
+              'access',
+              'changes',
+              'team_id',
+            ])
+            .expression(
+              shares
+                .where('team_shares.resource_kind', '=', 'agent')
+                .select([
+                  'team_shares.resource_id',
+                  'team_shares.owner_subject',
+                  sql<string>`${subject}`.as('grantee_subject'),
+                  'team_shares.access',
+                  sql<string>`COALESCE(team_shares.changes, 'ask')`.as('changes'),
+                  'team_shares.team_id',
+                ])
+            )
+            .onConflict((oc) => oc.columns(['agent_id', 'grantee_subject']).doNothing())
+            .executeTakeFirst();
+          const others = await trx
+            .insertInto('resource_access_grants')
+            .columns([
+              'resource_kind',
+              'resource_id',
+              'owner_subject',
+              'grantee_subject',
+              'role',
+              'team_id',
+            ])
+            .expression(
+              shares
+                .where('team_shares.resource_kind', '<>', 'agent')
+                .select([
+                  'team_shares.resource_kind',
+                  'team_shares.resource_id',
+                  'team_shares.owner_subject',
+                  sql<string>`${subject}`.as('grantee_subject'),
+                  'team_shares.access',
+                  'team_shares.team_id',
+                ])
+            )
+            .onConflict((oc) =>
+              oc.columns(['resource_kind', 'resource_id', 'grantee_subject']).doNothing()
+            )
+            .executeTakeFirst();
+          return (
+            Number(bots.numInsertedOrUpdatedRows ?? 0) +
+            Number(others.numInsertedOrUpdatedRows ?? 0)
+          );
+        });
+    },
+    async revokeSharesFrom(teamId, subject) {
+      const bots = await db()
+        .deleteFrom('agent_access_grants')
+        .where('team_id', '=', teamId)
+        .where('grantee_subject', '=', subject)
+        .executeTakeFirst();
+      const others = await db()
+        .deleteFrom('resource_access_grants')
+        .where('team_id', '=', teamId)
+        .where('grantee_subject', '=', subject)
+        .executeTakeFirst();
+      return Number(bots.numDeletedRows) + Number(others.numDeletedRows);
+    },
     async activeSubjects(teamId) {
       const rows = await db()
         .selectFrom('team_members')
