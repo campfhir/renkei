@@ -7,7 +7,6 @@
 import {
   canSearch,
   emptyText,
-  filesLinks,
   highlightTerms,
   indexAsked,
   initialSearch,
@@ -283,7 +282,7 @@ describe('the kind tabs', () => {
       'Events',
       'Tickets',
       'Pages',
-      'Conversations',
+      'Meetings',
       'Notes',
     ]);
     expect(tabs.filter((tab) => tab.chosen).map((tab) => tab.label)).toEqual(['All']);
@@ -298,7 +297,7 @@ describe('the kind tabs', () => {
       Events: 0,
       Tickets: 1,
       Pages: 1,
-      Conversations: 0,
+      Meetings: 0,
       Notes: 1,
     });
   });
@@ -339,17 +338,6 @@ describe('the kind tabs', () => {
       phoneLabel: 'Events',
       phoneChosen: true,
     });
-  });
-});
-
-describe('the files a search cannot reach', () => {
-  it('are linked under a search that includes files, and not under one narrowed away from them', () => {
-    expect(filesLinks(initialSearch).map((link) => link.href)).toEqual([
-      '/chat/artifacts',
-      '/files',
-    ]);
-    expect(filesLinks(fold([{ type: 'kindChosen', kind: 'files' }]))).toHaveLength(2);
-    expect(filesLinks(fold([{ type: 'kindChosen', kind: 'tickets' }]))).toEqual([]);
   });
 });
 

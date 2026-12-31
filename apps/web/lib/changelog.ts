@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-31',
+    entries: [
+      {
+        kind: 'changed',
+        title: 'Library: the date range sits beside the tabs',
+        detail:
+          'On the Library page the date range, and on a wide screen how many results to show, are on the same line as the tabs. The Conversations tab is called Meetings. The links to Artifacts and network shares under the results are gone.',
+      },
+    ],
+  },
+  {
     date: '2026-12-30',
     entries: [
       {

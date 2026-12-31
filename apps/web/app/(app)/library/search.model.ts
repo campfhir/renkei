@@ -587,19 +587,6 @@ export function moreTab(tabs: readonly KindTab[]): {
   };
 }
 
-/**
- * Where the files a search cannot reach are kept, linked under a search
- * that includes files: the page that manages uploads and what chats made,
- * and the network shares, which are browsed, not searched.
- */
-export function filesLinks(state: Pick<SearchState, 'kinds'>): { label: string; href: string }[] {
-  if (state.kinds.length > 0 && !state.kinds.includes('files')) return [];
-  return [
-    { label: 'Uploads and artifacts', href: '/chat/artifacts' },
-    { label: 'Network shares', href: '/files' },
-  ];
-}
-
 // ——— what the person's tools found ———
 
 const LIVE_NAME: Record<LiveSourceId, string> = {
