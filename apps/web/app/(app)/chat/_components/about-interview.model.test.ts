@@ -95,6 +95,16 @@ describe('the offer above the message box', () => {
     expect(savedShown(gone)).toBe(false);
   });
 
+  it('after "Not now" the bar comes back when the server offers the questions again', () => {
+    const again = offer([
+      { type: 'read', offered: true },
+      { type: 'dismissed' },
+      { type: 'read', offered: false },
+      { type: 'read', offered: true },
+    ]);
+    expect(offerShown(again)).toBe(true);
+  });
+
   it('a save ends the offer; "Saved to About you" shows once the questions are closed', () => {
     const saved = offer([{ type: 'read', offered: true }, { type: 'opened' }, { type: 'saved' }]);
     expect(offerShown(saved)).toBe(false);

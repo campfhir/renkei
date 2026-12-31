@@ -64,22 +64,22 @@ export const personContextScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'personContext.claimSurvey',
-    name: 'true once, on the third prompt; never for someone who has answered',
+    name: 'offered on the third prompt and standing after it; never for someone who has answered',
     fixture,
     run: async (store) => [
-      // Bob has sent one prompt: the second is not it, the third is, the fourth is not.
-      await store.personContext.claimSurvey('bob', 3),
-      await store.personContext.claimSurvey('bob', 3),
-      await store.personContext.claimSurvey('bob', 3),
+      // Bob has sent one prompt: the second is not it, the third is, and the fourth leaves it standing.
+      await store.personContext.claimSurvey('bob', [3, 5]),
+      await store.personContext.claimSurvey('bob', [3, 5]),
+      await store.personContext.claimSurvey('bob', [3, 5]),
       // Cat is new: counted from her first.
-      await store.personContext.claimSurvey('cat', 3),
-      await store.personContext.claimSurvey('ann', 3),
+      await store.personContext.claimSurvey('cat', [3, 5]),
+      await store.personContext.claimSurvey('ann', [3, 5]),
       await settled(store, 'bob'),
     ],
   },
   {
     method: 'personContext.dismissSurvey',
-    name: 'turned down by someone counted and someone new; an answer stays; never offered after',
+    name: 'turned down by someone counted and someone new; an answer stays; offered again only at a later count',
     fixture,
     run: async (store) => [
       await store.personContext.dismissSurvey('bob'),
@@ -88,8 +88,13 @@ export const personContextScenarios: Scenario<DataStore>[] = [
       (await settled(store, 'bob'))?.surveyState,
       (await settled(store, 'cat'))?.surveyState,
       (await settled(store, 'ann'))?.surveyState,
-      await store.personContext.claimSurvey('bob', 3),
-      await store.personContext.claimSurvey('bob', 3),
+      // Bob's second and third prompts: three is the count, so he is asked again.
+      await store.personContext.claimSurvey('bob', [3]),
+      await store.personContext.claimSurvey('bob', [3]),
+      // Turned down once more, with no count left: never again.
+      await store.personContext.dismissSurvey('bob'),
+      await store.personContext.claimSurvey('bob', [3]),
+      await store.personContext.claimSurvey('bob', [3]),
     ],
   },
 ];

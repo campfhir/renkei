@@ -3514,11 +3514,11 @@ exports[`scenarios: m-r pendingSignins.findByState: a sign-in, a connect, and an
 ]
 `;
 
-exports[`scenarios: m-r personContext.claimSurvey: true once, on the third prompt; never for someone who has answered 1`] = `
+exports[`scenarios: m-r personContext.claimSurvey: offered on the third prompt and standing after it; never for someone who has answered 1`] = `
 [
   false,
   true,
-  false,
+  true,
   false,
   false,
   {
@@ -3532,7 +3532,7 @@ exports[`scenarios: m-r personContext.claimSurvey: true once, on the third promp
 ]
 `;
 
-exports[`scenarios: m-r personContext.dismissSurvey: turned down by someone counted and someone new; an answer stays; never offered after 1`] = `
+exports[`scenarios: m-r personContext.dismissSurvey: turned down by someone counted and someone new; an answer stays; offered again only at a later count 1`] = `
 [
   {
     "$undefined": true,
@@ -3546,6 +3546,11 @@ exports[`scenarios: m-r personContext.dismissSurvey: turned down by someone coun
   "dismissed",
   "dismissed",
   "answered",
+  false,
+  true,
+  {
+    "$undefined": true,
+  },
   false,
   false,
 ]

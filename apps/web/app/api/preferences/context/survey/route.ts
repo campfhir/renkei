@@ -1,7 +1,8 @@
 /**
  * The offer of the questions about you (lib/context/person.ts): whether it
  * stands for the caller, which a chat's page reads to show it above the
- * message box, and "Not now", which ends it for good. Only ever the
+ * message box, and "Not now", which ends it until a later count of
+ * their prompts offers them again. Only ever the
  * caller's own.
  */
 
@@ -22,7 +23,7 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
   try {
     await dismissAboutSurvey(session.subject);
-    logger.info('{actor} turned down the questions about themselves; they are not offered again', {
+    logger.info('{actor} said not now to the questions about themselves', {
       component: 'api/preferences/context/survey',
       ...who(session),
     });

@@ -8,7 +8,8 @@
 /**
  * Where the person stands with being asked about themselves: not yet
  * asked, asked and not answered, answered (a document was saved), or
- * turned down for good.
+ * turned down for now — asked again at a later count of prompts while one
+ * is left (`claimSurvey`).
  */
 export type SurveyState = 'pending' | 'offered' | 'answered' | 'dismissed';
 
@@ -39,14 +40,16 @@ export interface PersonContextStore {
    */
   saveCondensed(subject: string, version: number, sealed: string): Promise<boolean>;
   /**
-   * Count one prompt the person sent while they have not been asked about
-   * themselves. True exactly once: on the prompt that brings the count to
-   * `after`, when the survey becomes theirs to be offered.
+   * Count one prompt the person sent, until they have answered. A prompt
+   * that brings the count to one of `offerAt` offers the questions to
+   * someone not yet asked or who turned them down. True while the offer
+   * stands after this prompt.
    */
-  claimSurvey(subject: string, after: number): Promise<boolean>;
+  claimSurvey(subject: string, offerAt: readonly number[]): Promise<boolean>;
   /**
-   * The person turned the questions down: they are not offered again.
-   * Leaves someone who has answered as they are.
+   * The person turned the questions down for now: they are offered again
+   * only by a later count (`claimSurvey`). Leaves someone who has answered
+   * as they are.
    */
   dismissSurvey(subject: string): Promise<void>;
 }

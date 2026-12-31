@@ -36,7 +36,7 @@ export type AboutOfferAction =
   | { type: 'read'; offered: boolean }
   | { type: 'opened' }
   | { type: 'closed' }
-  /** "Not now": turned down for good. */
+  /** "Not now": turned down until the server offers them again, many prompts on. */
   | { type: 'dismissed' }
   | { type: 'saved' };
 
@@ -48,8 +48,8 @@ export function aboutOfferReducer(
 ): AboutOfferState {
   switch (action.type) {
     case 'read':
-      // A late answer does not bring back an offer the person just turned
-      // down or answered: both end it on the server too.
+      // A late answer does not bring the bar back over "Saved". After
+      // "Not now" the server says no until it offers them again.
       return state.saved ? state : { ...state, offered: action.offered };
     case 'opened':
       return { ...state, open: true };

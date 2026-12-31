@@ -6,7 +6,8 @@
  * the answers go back, and it saves what it learned without asking; the
  * dialog closed, the chat says "Saved to About you" and its own thread
  * holds nothing of it. Preferences › Profile then shows the document.
- * "Not now" takes the bar away for good.
+ * "Not now" takes the bar away; when it comes back (their 30th, 90th and
+ * 240th prompt) is lib/context/person.db.test.ts's.
  *
  * When the bar shows and what a round of the conversation is are
  * about-interview.model.test.ts's; what the conversation's turn is given
@@ -114,7 +115,7 @@ test('the questions about you are answered beside a chat that has moved on @smok
   }
 });
 
-test('"Not now" takes the offer away for good, on a phone too', async ({
+test('"Not now" takes the offer away, on a phone too', async ({
   page,
   person: _person,
 }, testInfo) => {
