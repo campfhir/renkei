@@ -224,6 +224,7 @@ export default function MessageList({
   onReplyToAgent = null,
   artifacts = [],
   overlay = null,
+  footRef,
 }: {
   chatId: string;
   messages: ChatMessageView[];
@@ -267,6 +268,11 @@ export default function MessageList({
     /** Given the way to the latest message, for the overlay's own press. */
     jump: RefObject<(() => void) | null>;
   } | null;
+  /**
+   * Given the element that ends the thread, after the last message: where
+   * the composer draws its suggested prompts (composer.tsx's `suggestionsIn`).
+   */
+  footRef?: (element: HTMLDivElement | null) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(true);
@@ -412,6 +418,8 @@ export default function MessageList({
         ))}
         {turnError ? <p className="text-xs text-gray-500">{turnError}</p> : null}
         {compaction ? <CompactionCard progress={compaction} /> : null}
+        {/* Empty, it takes no room and no gap. */}
+        {footRef ? <div ref={footRef} className="empty:hidden" /> : null}
       </div>
       {offer !== 'none' && !overlaid ? (
         <button

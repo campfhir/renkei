@@ -159,6 +159,7 @@ export default function Composer({
   offered = null,
   filled = null,
   suggestions = NO_SUGGESTIONS,
+  suggestionsIn,
   onSuggestion,
   onText,
   idlePlaceholder,
@@ -234,12 +235,18 @@ export default function Composer({
    */
   filled?: { text: string } | null;
   /**
-   * Prompts suggested over the box, up to three: what the person might ask
-   * next (in a chat, from the conversation so far; on Home, from the
-   * briefing). A press puts one in the box. When they show is the model's
+   * Suggested prompts, up to three: what the person might ask next (in a
+   * chat, from the conversation so far; on Home, from the briefing). A
+   * press puts one in the box. When they show is the model's
    * (`suggestionRow`).
    */
   suggestions?: readonly string[];
+  /**
+   * Where the suggestions are drawn when not over the box: the foot of the
+   * chat's thread (message-list.tsx's `footRef`), where they sit on the
+   * person's side. Null while the thread is not drawn: then there are none.
+   */
+  suggestionsIn?: HTMLElement | null;
   /** Told which suggestion was pressed, after it went into the box. */
   onSuggestion?: (text: string) => void;
   /** Told what the box holds each time it changes. */
@@ -428,6 +435,7 @@ export default function Composer({
     running,
     editing: editing !== null,
     disabled,
+    inThread: suggestionsIn !== undefined,
   });
   useEffect(() => onText?.(text), [onText, text]);
 
@@ -727,15 +735,9 @@ export default function Composer({
         if (!event.currentTarget.contains(event.relatedTarget)) dispatch({ type: 'boxLeft' });
       }}
     >
-      {suggested ? (
-        // In a chat the row floats over the foot of the thread, off the band the
-        // box sits on, and only its chips take a press: the thread scrolls under it.
+      {suggested && suggestionsIn === undefined ? (
         <div
-          className={`flex-wrap gap-2 ${suggested.when === 'always' ? 'flex' : 'hidden sm:flex'} ${
-            frame === 'bar'
-              ? 'pointer-events-none absolute inset-x-0 bottom-full z-10 px-4 pb-2'
-              : 'mb-2'
-          }`}
+          className={`mb-2 flex-wrap gap-2 ${suggested.when === 'always' ? 'flex' : 'hidden sm:flex'}`}
           aria-label="Suggestions"
         >
           {suggested.prompts.map((prompt) => (
@@ -745,16 +747,33 @@ export default function Composer({
               // The press keeps the box's focus, so a phone's keyboard stays up.
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => pickSuggestion(prompt)}
-              className={`${chipClass()} max-w-full ${
-                // Over the thread a chip is solid, so the words under it do not show through.
-                frame === 'bar' ? 'pointer-events-auto bg-white shadow-sm dark:bg-gray-900' : ''
-              }`}
+              className={`${chipClass()} max-w-full`}
             >
               <span className="block truncate">{prompt}</span>
             </button>
           ))}
         </div>
       ) : null}
+      {suggested && suggestionsIn
+        ? // In a chat they end the thread, on the side the person's own messages
+          // are on, each whole: the thread scrolls, so there is room for the words.
+          createPortal(
+            <div className="flex flex-col items-end gap-1.5" aria-label="Suggestions">
+              {suggested.prompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => pickSuggestion(prompt)}
+                  className={`${chipClass()} max-w-[85%] rounded-2xl! text-left`}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>,
+            suggestionsIn
+          )
+        : null}
       {editing ? (
         <div className="mb-2 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
           <Icon path={ICONS.pencil} className="h-3.5 w-3.5 shrink-0" />
