@@ -34,23 +34,21 @@ export const LIBRARY_KINDS: readonly LibraryKind[] = [
     live: ['microsoft'],
     place: 'row',
   },
-  // Mail and calendar are never indexed: Outlook is asked live, or not at all.
+  // Mail is never indexed: Outlook is asked live, or not at all.
   { id: 'mail', label: 'Mail', sources: [], live: ['mail'], place: 'row' },
-  { id: 'events', label: 'Events', sources: [], live: ['events'], place: 'wide' },
-  { id: 'tickets', label: 'Tickets', sources: ['jira'], live: ['jira'], place: 'row' },
+  // A meeting is one on the calendar (Outlook, asked live) and what was
+  // said in one (Zoom's summaries and transcripts).
+  { id: 'meetings', label: 'Meetings', sources: ['zoom'], live: ['events'], place: 'row' },
+  // What people wrote to each other: WebEx's spaces, and Teams' chats and
+  // channels asked live.
+  { id: 'messages', label: 'Messages', sources: ['webex'], live: ['teams'], place: 'wide' },
+  { id: 'tickets', label: 'Tickets', sources: ['jira'], live: ['jira'], place: 'wide' },
   {
     id: 'pages',
     label: 'Pages',
     sources: ['confluence'],
     live: ['confluence'],
     place: 'wide',
-  },
-  {
-    id: 'conversations',
-    label: 'Meetings',
-    sources: ['zoom', 'webex'],
-    live: [],
-    place: 'more',
   },
   { id: 'notes', label: 'Notes', sources: ['notes'], live: [], place: 'more' },
 ];
@@ -69,7 +67,7 @@ export function sourcesOfKinds(kinds: readonly string[]): string[] {
 
 /**
  * Whether the index is asked at all: not when every kind chosen is one it
- * holds nothing of (mail, events). No sources there would mean every
+ * holds nothing of (mail). No sources there would mean every
  * source, which is the opposite of what was pressed.
  */
 export function asksIndex(kinds: readonly string[]): boolean {

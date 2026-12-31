@@ -63,6 +63,8 @@ export interface ChunkCandidate {
   score: number | null;
   semanticHit: boolean | null;
   lexicalHit: boolean | null;
+  /** Of a lexical hit: it holds every word of the query, not only most of them. */
+  everyWord: boolean | null;
 }
 
 /** One chunk as an ingest writes it; `content` arrives sealed, the rest plaintext. */
@@ -98,8 +100,13 @@ export interface KnowledgeChunkStore {
   /**
    * Hybrid retrieval: a semantic arm (cosine distance to `vector`) and a
    * lexical arm (full-text match of `query`), each taking its top
-   * `overfetch`, fused by reciprocal rank (`rrfK`), best first, at most
-   * `overfetch`.
+   * `overfetch`, fused by reciprocal rank (`rrfK`), at most `overfetch`.
+   * Chunks holding every word of the query come first, then the rest, each
+   * by fused score.
+   *
+   * The lexical arm asks for every word. Only when no chunk has them all,
+   * and there are several, does it take chunks holding at least half, the
+   * ones with more words first (`everyWord` false).
    *
    * pgvector for the semantic arm, `websearch_to_tsquery` for the lexical one.
    * Where the server's pgvector can (0.8 and up), the semantic arm keeps

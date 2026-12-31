@@ -2588,6 +2588,7 @@ exports[`scenarios: d-l knowledgeChunks.listRecent: newest dated rows, per sourc
     {
       "content": "enc:7",
       "distance": 0,
+      "everyWord": null,
       "keywords": null,
       "lexicalHit": null,
       "metadata": {
@@ -2604,6 +2605,7 @@ exports[`scenarios: d-l knowledgeChunks.listRecent: newest dated rows, per sourc
     {
       "content": "enc:5",
       "distance": 0,
+      "everyWord": null,
       "keywords": null,
       "lexicalHit": null,
       "metadata": {
@@ -2620,6 +2622,7 @@ exports[`scenarios: d-l knowledgeChunks.listRecent: newest dated rows, per sourc
     {
       "content": "enc:4",
       "distance": 0,
+      "everyWord": null,
       "keywords": null,
       "lexicalHit": null,
       "metadata": {
@@ -2636,6 +2639,7 @@ exports[`scenarios: d-l knowledgeChunks.listRecent: newest dated rows, per sourc
     {
       "content": "enc:3",
       "distance": 0,
+      "everyWord": null,
       "keywords": null,
       "lexicalHit": null,
       "metadata": {
@@ -2656,6 +2660,7 @@ exports[`scenarios: d-l knowledgeChunks.listRecent: newest dated rows, per sourc
     {
       "content": "enc:2",
       "distance": 0,
+      "everyWord": null,
       "keywords": null,
       "lexicalHit": null,
       "metadata": {
@@ -2675,6 +2680,7 @@ exports[`scenarios: d-l knowledgeChunks.listRecent: newest dated rows, per sourc
     {
       "content": "enc:1",
       "distance": 0,
+      "everyWord": null,
       "keywords": [
         "printer",
         "outage",
@@ -2943,12 +2949,106 @@ exports[`scenarios: d-l knowledgeChunks.scopeStamps: one scope of one provider, 
 ]
 `;
 
+exports[`scenarios: d-l knowledgeChunks.searchHybrid: every word of the query outranks the nearest vector; most of the words only when none has all 1`] = `
+{
+  "everyWord": [
+    {
+      "everyWord": true,
+      "lexicalHit": true,
+      "refId": "ENG-8",
+    },
+    {
+      "everyWord": false,
+      "lexicalHit": false,
+      "refId": "schedule#0001",
+    },
+    {
+      "everyWord": false,
+      "lexicalHit": false,
+      "refId": "room/msg-1",
+    },
+    {
+      "everyWord": false,
+      "lexicalHit": false,
+      "refId": "page-9",
+    },
+  ],
+  "fillerOnly": [
+    {
+      "everyWord": false,
+      "lexicalHit": false,
+      "refId": "schedule#0001",
+    },
+    {
+      "everyWord": false,
+      "lexicalHit": false,
+      "refId": "room/msg-1",
+    },
+    {
+      "everyWord": false,
+      "lexicalHit": false,
+      "refId": "ENG-8",
+    },
+    {
+      "everyWord": false,
+      "lexicalHit": false,
+      "refId": "page-9",
+    },
+  ],
+  "mostWords": [
+    {
+      "everyWord": false,
+      "lexicalHit": true,
+      "refId": "ENG-8",
+    },
+    {
+      "everyWord": false,
+      "lexicalHit": true,
+      "refId": "page-9",
+    },
+    {
+      "everyWord": false,
+      "lexicalHit": false,
+      "refId": "schedule#0001",
+    },
+    {
+      "everyWord": false,
+      "lexicalHit": false,
+      "refId": "room/msg-1",
+    },
+  ],
+  "oneWord": [
+    {
+      "everyWord": true,
+      "lexicalHit": true,
+      "refId": "schedule#0001",
+    },
+    {
+      "everyWord": false,
+      "lexicalHit": false,
+      "refId": "room/msg-1",
+    },
+    {
+      "everyWord": false,
+      "lexicalHit": false,
+      "refId": "ENG-8",
+    },
+    {
+      "everyWord": false,
+      "lexicalHit": false,
+      "refId": "page-9",
+    },
+  ],
+}
+`;
+
 exports[`scenarios: d-l knowledgeChunks.searchHybrid: semantic arm ranked by cosine distance, fused, filtered 1`] = `
 [
   [
     {
       "content": "enc:1",
       "distance": 0.004963,
+      "everyWord": false,
       "keywords": [
         "printer",
         "outage",
@@ -2971,6 +3071,7 @@ exports[`scenarios: d-l knowledgeChunks.searchHybrid: semantic arm ranked by cos
     {
       "content": "enc:2",
       "distance": 0.024559,
+      "everyWord": false,
       "keywords": null,
       "lexicalHit": false,
       "metadata": {
@@ -2990,6 +3091,7 @@ exports[`scenarios: d-l knowledgeChunks.searchHybrid: semantic arm ranked by cos
     {
       "content": "enc:5",
       "distance": 0.368066,
+      "everyWord": false,
       "keywords": null,
       "lexicalHit": false,
       "metadata": {
@@ -3006,6 +3108,7 @@ exports[`scenarios: d-l knowledgeChunks.searchHybrid: semantic arm ranked by cos
     {
       "content": "enc:7",
       "distance": 0.641421,
+      "everyWord": false,
       "keywords": null,
       "lexicalHit": false,
       "metadata": {
@@ -3022,6 +3125,7 @@ exports[`scenarios: d-l knowledgeChunks.searchHybrid: semantic arm ranked by cos
     {
       "content": "enc:6",
       "distance": 0.774675,
+      "everyWord": false,
       "keywords": null,
       "lexicalHit": false,
       "metadata": {
@@ -3039,6 +3143,7 @@ exports[`scenarios: d-l knowledgeChunks.searchHybrid: semantic arm ranked by cos
     {
       "content": "enc:3",
       "distance": 0.900496,
+      "everyWord": false,
       "keywords": null,
       "lexicalHit": false,
       "metadata": {
@@ -3059,6 +3164,7 @@ exports[`scenarios: d-l knowledgeChunks.searchHybrid: semantic arm ranked by cos
     {
       "content": "enc:4",
       "distance": 0.902866,
+      "everyWord": false,
       "keywords": null,
       "lexicalHit": false,
       "metadata": {

@@ -39,7 +39,7 @@ const MAX_K = 30;
 const DEFAULT_K = 10;
 
 function toPageHit(hit: KnowledgeHit, maxDistance: number | null): KnowledgeSearchHit {
-  return { ...hit, relevance: relevanceOf(hit.distance, maxDistance) };
+  return { ...hit, relevance: relevanceOf(hit.distance, maxDistance, hit.words) };
 }
 
 /**

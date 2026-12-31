@@ -297,12 +297,17 @@ export function sourceFiltersFor(sources: readonly string[]): SourceFilter[] {
  * relevance word is graded against the org's cutoff when one is set (see
  * relevanceOf), so it means the same thing whichever embedding model the
  * org runs; the raw distance stays for anyone comparing within one list.
- * "keyword match" flags a hit the lexical arm found — worth saying, since
+ * The words note flags a hit the lexical arm found — worth saying, since
  * its distance may look poor while the match is exact.
  */
 function matchNote(hit: KnowledgeHit, maxDistance: number | null): string {
-  const grade = RELEVANCE_LABELS[relevanceOf(hit.distance, maxDistance)].toLowerCase();
-  const keyword = hit.matched === 'lexical' || hit.matched === 'both' ? ', keyword match' : '';
+  const grade = RELEVANCE_LABELS[relevanceOf(hit.distance, maxDistance, hit.words)].toLowerCase();
+  const keyword =
+    hit.words === 'all'
+      ? ', every word matched'
+      : hit.words === 'some'
+        ? ', some words matched'
+        : '';
   return ` (${grade}, distance ${formatDistance(hit.distance)}${keyword})`;
 }
 

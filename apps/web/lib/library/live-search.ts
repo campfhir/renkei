@@ -23,18 +23,20 @@ import { graphRequest, sharepointRefId } from '@renkei/connector-microsoft';
 import { htmlToText } from '@renkei/email-sanitizer';
 import { delegateGrants, grantFetch, type AuthedFetch } from '@renkei/delegate-client';
 import { isRecord, isString, recordOrNull } from '@renkei/guards';
+import { withoutFiller } from './query-words';
 
 /**
  * What is asked live. `microsoft` is files (OneDrive and SharePoint);
- * `mail` and `events` are Outlook, which is never indexed, so live is the
- * only way the Library finds them.
+ * `mail` and `events` are Outlook and `teams` is Teams' chats and
+ * channels, none of which is indexed, so live is the only way the
+ * Library finds them.
  */
-export const LIVE_SOURCES = ['microsoft', 'mail', 'events', 'jira', 'confluence'] as const;
+export const LIVE_SOURCES = ['microsoft', 'mail', 'events', 'teams', 'jira', 'confluence'] as const;
 export type LiveSourceId = (typeof LIVE_SOURCES)[number];
 
 /** One thing a tool found. `provider` and `refId` are the index's own, to tell what it already holds. */
 export interface LiveHit {
-  provider: 'sharepoint' | 'jira' | 'confluence' | 'mail' | 'event';
+  provider: 'sharepoint' | 'jira' | 'confluence' | 'mail' | 'event' | 'teams';
   refId: string;
   title: string;
   snippet: string;
@@ -203,6 +205,33 @@ export function eventSearchHits(body: unknown): LiveHit[] {
   });
 }
 
+/**
+ * Graph's `/search/query` answer for Teams messages, in chats and channels
+ * alike. A message has no title of its own, so it is named by what it
+ * says, as a WebEx message is.
+ */
+export function teamsSearchHits(body: unknown): LiveHit[] {
+  return graphHitsOf(body).flatMap(({ hit, resource }) => {
+    const id = str(hit.hitId) || str(resource.id);
+    if (!id) return [];
+    const from = recordOrNull(resource.from);
+    const sender =
+      str(recordOrNull(from?.emailAddress)?.name) || str(recordOrNull(from?.user)?.displayName);
+    const said = plainSnippet(str(hit.summary) || str(recordOrNull(resource.body)?.content));
+    return [
+      {
+        provider: 'teams' as const,
+        refId: id,
+        title: str(resource.subject) || said || '(no text)',
+        snippet: str(resource.subject) ? said : '',
+        url: str(resource.webLink) || null,
+        where: sender,
+        updatedAt: str(resource.createdDateTime) || str(resource.lastModifiedDateTime) || null,
+      },
+    ];
+  });
+}
+
 /** Jira's `/search/jql` answer. */
 export function jiraSearchHits(body: unknown, siteUrl: string): LiveHit[] {
   const site = siteUrl.replace(/\/+$/, '');
@@ -294,7 +323,12 @@ async function askMicrosoft(
       method: 'POST',
       body: JSON.stringify({
         requests: [
-          { entityTypes: ['driveItem'], query: { queryString: query }, from: 0, size: limit },
+          {
+            entityTypes: ['driveItem'],
+            query: { queryString: withoutFiller(query) },
+            from: 0,
+            size: limit,
+          },
         ],
       }),
       lane: 'interactive',
@@ -318,14 +352,23 @@ async function askOutlook(
   grant: LiveGrant,
   query: string,
   limit: number,
-  entity: 'message' | 'event',
-  scope: string
+  entity: 'message' | 'event' | 'chatMessage',
+  scopes: readonly string[]
 ): Promise<unknown | null> {
-  if (!grant.scopes.some((granted) => granted.startsWith(scope))) return null;
+  if (!grant.scopes.some((granted) => scopes.some((scope) => granted.startsWith(scope))))
+    return null;
   const answer = await graphRequest(grant.auth, '/search/query', {
     method: 'POST',
     body: JSON.stringify({
-      requests: [{ entityTypes: [entity], query: { queryString: query }, from: 0, size: limit }],
+      // Graph reads every word as one to find: "and" would have to be in the item.
+      requests: [
+        {
+          entityTypes: [entity],
+          query: { queryString: withoutFiller(query) },
+          from: 0,
+          size: limit,
+        },
+      ],
     }),
     lane: 'interactive',
     timeoutMs: LIVE_BUDGET_MS,
@@ -335,7 +378,7 @@ async function askOutlook(
 }
 
 async function askMail(grant: LiveGrant, query: string, limit: number): Promise<LiveHit[] | null> {
-  const body = await askOutlook(grant, query, limit, 'message', 'Mail.');
+  const body = await askOutlook(grant, query, limit, 'message', ['Mail.']);
   return body === null ? null : mailSearchHits(body);
 }
 
@@ -344,8 +387,17 @@ async function askEvents(
   query: string,
   limit: number
 ): Promise<LiveHit[] | null> {
-  const body = await askOutlook(grant, query, limit, 'event', 'Calendars.');
+  const body = await askOutlook(grant, query, limit, 'event', ['Calendars.']);
   return body === null ? null : eventSearchHits(body);
+}
+
+/** Chats stand on one consent and channels on another: either is enough to ask. */
+async function askTeams(grant: LiveGrant, query: string, limit: number): Promise<LiveHit[] | null> {
+  const body = await askOutlook(grant, query, limit, 'chatMessage', [
+    'Chat.Read',
+    'ChannelMessage.Read',
+  ]);
+  return body === null ? null : teamsSearchHits(body);
 }
 
 async function askJira(grant: LiveGrant, query: string, limit: number): Promise<LiveHit[]> {
@@ -390,6 +442,7 @@ const ASK: Record<
   microsoft: { provider: MICROSOFT, ask: askMicrosoft },
   mail: { provider: MICROSOFT, ask: askMail },
   events: { provider: MICROSOFT, ask: askEvents },
+  teams: { provider: MICROSOFT, ask: askTeams },
   jira: { provider: ATLASSIAN, ask: askJira },
   confluence: { provider: ATLASSIAN_CONFLUENCE, ask: askConfluence },
 };
@@ -467,7 +520,7 @@ export function liveSearchInTools(): boolean {
   return process.env.KNOWLEDGE_LIVE_SEARCH === '1';
 }
 
-/** What search_knowledge asks live: not mail or events, which a model reads with the outlook_* tools. */
+/** What search_knowledge asks live: not mail, events or Teams messages, which a model reads with the outlook_* and teams_* tools. */
 const TOOL_LIVE_SOURCES: readonly LiveSourceId[] = ['microsoft', 'jira', 'confluence'];
 
 /** The tools asked for a choice of index source names (search_knowledge's `sources`); none is all. */
@@ -485,6 +538,7 @@ const LIVE_NAME: Record<LiveSourceId, string> = {
   microsoft: 'Microsoft 365',
   mail: 'Outlook mail',
   events: 'Outlook calendar',
+  teams: 'Teams',
   jira: 'Jira',
   confluence: 'Confluence',
 };
