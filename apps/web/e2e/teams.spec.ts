@@ -28,11 +28,11 @@ test('teams: form one, ask someone in, write its context', async ({ page, person
   await page.goto('/preferences/teams');
   await hydrated(page);
   const main = page.getByRole('main');
-  await main.getByRole('button', { name: 'New team' }).click();
-  const dialog = page.getByRole('dialog', { name: 'New team' });
-  await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
-  await dialog.getByRole('textbox', { name: 'Team name' }).fill(teamName);
-  await dialog.getByRole('button', { name: 'Create' }).click();
+  await main.getByRole('link', { name: 'New team' }).click();
+  await page.waitForURL(/\/preferences\/teams\/new$/);
+  await hydrated(page);
+  await main.getByRole('textbox', { name: 'Team name' }).fill(teamName);
+  await main.getByRole('button', { name: 'Create' }).click();
 
   await page.waitForURL(/\/preferences\/teams\/[0-9a-f-]{36}$/);
   await hydrated(page);
@@ -266,7 +266,8 @@ test('teams: Profile shows what chats know of your teams, with notes of your own
   const carried = card.getByLabel('What chats know of your teams');
   await expect(carried).toContainText(`Team “Ledger ${tag}”`);
   await expect(carried).toContainText('We close the books.');
-  await expect(carried).not.toBeEditable();
+  // To read: the one box on the card is the notes.
+  await expect(card.getByRole('textbox')).toHaveCount(1);
 
   const save = card.getByRole('button', { name: 'Save notes' });
   await expect(save).toBeDisabled();
