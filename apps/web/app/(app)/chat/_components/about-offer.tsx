@@ -64,7 +64,9 @@ export default function AboutOffer({
           className={`${insetClass()} mx-4 mb-2 flex flex-wrap items-center gap-2 py-1.5 pr-1.5 pl-3`}
         >
           <Icon path={ICONS.person} className="h-4 w-4 shrink-0 text-gray-500" />
-          <p className="min-w-0 flex-1 text-sm font-medium">Questions about you</p>
+          <p className="min-w-0 flex-1 basis-48 text-sm">
+            To improve your chat results, Renkei would like to ask you a few questions.
+          </p>
           <Button variant="quiet" size="sm" onClick={() => void dismiss()}>
             Not now
           </Button>
