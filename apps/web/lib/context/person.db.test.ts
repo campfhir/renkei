@@ -84,8 +84,7 @@ describe('what a person told Renkei about themselves', () => {
     const { llm } = modelAnswering('Runs finance ops; closes the books monthly.');
     const condensed = await condenseContext({
       markdown: saved.markdown,
-      subject,
-      purpose: 'user_context',
+      ledger: { purpose: 'user_context', subject },
       llm,
     });
     expect(await writeCondensedPersonContext(subject, saved.version, condensed ?? '')).toBe(true);
@@ -105,7 +104,7 @@ describe('what a person told Renkei about themselves', () => {
     const subject = person();
     const ledger = jest.spyOn(getDataStore().usage, 'recordLlmCall');
     const { llm } = modelAnswering('Short.');
-    await condenseContext({ markdown: LONG, subject, purpose: 'user_context', llm });
+    await condenseContext({ markdown: LONG, ledger: { purpose: 'user_context', subject }, llm });
     expect(ledger).toHaveBeenCalledWith(
       expect.objectContaining({ subject, purpose: 'user_context', inputTokens: 900 })
     );

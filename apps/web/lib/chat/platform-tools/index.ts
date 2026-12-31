@@ -10,8 +10,8 @@
  * - **Offered on every turn**: a link to anywhere in the app
  *   (navigation.ts), the person's own usage (usage.ts), reading and
  *   changing their preferences (preferences.ts), their Home briefing
- *   (briefing.ts), and what they have told Renkei about themselves
- *   (my-context.ts). Small, and the ones a person asks for in passing.
+ *   (briefing.ts), what they have told Renkei about themselves
+ *   (my-context.ts), and their teams and each team's context (teams.ts). Small, and the ones a person asks for in passing.
  * - **Behind find_tools** (`deferred`): the organization's usage, for
  *   operators; listing the person's spaces and making a chat space or
  *   a code space (spaces.ts); and
@@ -33,6 +33,7 @@ import { briefingOn } from '@/lib/briefing/read';
 import type { LocalTool, LocalToolContext } from '../local-tools';
 import { myBriefingTool } from './briefing';
 import { myContextTools } from './my-context';
+import { teamTools } from './teams';
 import { navigationTools } from './navigation';
 import { preferenceTools } from './preferences';
 import { spaceTool, codeSpaceTool, listSpacesTool, type CodeHost } from './spaces';
@@ -49,7 +50,7 @@ export interface PlatformToolOptions {
   codeHosts: readonly CodeHost[];
   /** A regular chat of someone who has a Home briefing. */
   briefing: boolean;
-  /** A regular chat: the person's own context document can be read and changed from it. */
+  /** A regular chat: the person's own context document, and their teams', can be read and changed from it. */
   myContext?: boolean;
 }
 
@@ -61,7 +62,7 @@ export function platformToolsFor(options: PlatformToolOptions): LocalTool[] {
     myToolUsageTool(),
     ...preferenceTools(),
     ...(options.briefing ? [myBriefingTool()] : []),
-    ...(options.myContext ? myContextTools() : []),
+    ...(options.myContext ? [...myContextTools(), ...teamTools()] : []),
     ...(options.operator ? [orgUsageTool(), orgToolUsageTool()] : []),
     listSpacesTool(),
     spaceTool(),

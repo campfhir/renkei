@@ -35,6 +35,7 @@
  */
 
 import { aboutPersonForPrompt } from '@renkei/agents/person-context';
+import { teamsForPrompt } from '@renkei/agents/team-context';
 import { randomUUID } from 'node:crypto';
 import { agentAttrs, agentAttrsFor, getDataStore, type AgentFields } from '@renkei/db';
 import type { AgentRunExecutionRecord, Json } from '@renkei/db';
@@ -1069,7 +1070,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
     offered: LlmToolDef[];
     /** Selected tools the owner no longer has — told to the agent once. */
     missing: string[];
-    context: { memoryText: string; knowledgeText: string; ownerText: string };
+    context: {
+      memoryText: string;
+      knowledgeText: string;
+      ownerText: string;
+      ownerTeamsText: string;
+    };
     /** The bots this run may hand work to, and the chat its task came from. */
     team: RunTeam;
     notifier: Notifier;
@@ -1379,6 +1385,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           knowledgeText: this.input.context.knowledgeText,
           memoryText: this.input.context.memoryText,
           ownerText: this.input.context.ownerText,
+          ownerTeamsText: this.input.context.ownerTeamsText,
         }
       );
     }
@@ -3093,7 +3100,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
   async function loadRunContext(
     agentId: string,
     ownerSubject: string
-  ): Promise<{ memoryText: string; knowledgeText: string; ownerText: string }> {
+  ): Promise<{
+    memoryText: string;
+    knowledgeText: string;
+    ownerText: string;
+    ownerTeamsText: string;
+  }> {
     let memoryText = '';
     let knowledgeText = '';
     try {
@@ -3122,7 +3134,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
     // Never throws: a document that will not open is left out.
     const ownerText = (await aboutPersonForPrompt(ownerSubject)) ?? '';
-    return { memoryText, knowledgeText, ownerText };
+    const ownerTeamsText = (await teamsForPrompt(ownerSubject)) ?? '';
+    return { memoryText, knowledgeText, ownerText, ownerTeamsText };
   }
 
   /**

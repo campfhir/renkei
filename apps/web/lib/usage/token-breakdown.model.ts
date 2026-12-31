@@ -27,6 +27,7 @@ export type WholeRowKey =
   | 'projects'
   | 'ci'
   | 'botMaintenance'
+  | 'teamContext'
   | 'knowledge'
   | 'other';
 
@@ -146,6 +147,12 @@ const WHOLE_ROWS: { key: WholeRowKey; label: string; hint: string; purposes: str
     label: 'Bot maintenance',
     hint: "Drafting bots, writing their descriptions and folding their memory. The organization's, not a person's.",
     purposes: ['agent_description', 'agent_draft', 'agent_memory'],
+  },
+  {
+    key: 'teamContext',
+    label: 'Team context',
+    hint: "Shortening a team's context for its members' chats and bots to carry. The organization's, not a person's.",
+    purposes: ['team_context'],
   },
   {
     key: 'knowledge',

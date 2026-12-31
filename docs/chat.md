@@ -268,6 +268,14 @@ What a person has told Renkei about themselves is one markdown document each (`p
 
 A regular chat (no space, not temporary) has `renkei_get_my_context` and `renkei_set_my_context` (`platform-tools/my-context.ts`). Setting replaces the whole document and is an act, so the person is asked first and sees the markdown. After a person's third prompt in regular chats (`claimSurvey`, once per person, never for someone who already wrote a document), that reply's prompt tells the model to end with a short `chat_ask_form` about them and to save the answers with `renkei_set_my_context`. "Update with chat" on the page opens a new chat with the ask waiting in its box.
 
+## Teams of people (`lib/teams/`, `@renkei/agents/team-context`)
+
+A team (`teams`, `team_members`, migration 271) is a named group of people anyone may form; whoever forms it leads it. Leaders ask people in (`POST /api/teams/<id>/members`), and nobody is a member until they accept on Teams (`…/invitation`); a member leaves when they like and can be asked again. Leaders make and unmake leaders, take people off, rename and delete; a team keeps at least one leader. An administrator leads every team without being listed on it. What a standing allows is `lib/teams/rules.ts`; the routes, pages and chat tools all go through `lib/teams/service.ts`.
+
+A team's context is markdown its leaders write (the team page's Edit, `PUT /api/teams/<id>/context`) and its members read. It is the organization's to keep: sealed under the organization's content key and bound to the team. Each change has a shorter version written from it by the organization's default model, under the wording an administrator sets on Teams (`teamContextPrompt`, else the built-in one), kept beside the version it stands for; every member's chats and bot runs carry that (`teamsText`, `ownerTeamsText`), and the context's opening until it is written. A temporary chat is told nothing. The call is on the ledger as the organization's under `team_context`, which counts against nobody's limit.
+
+A regular chat has `renkei_list_my_teams`, `renkei_get_team_context` and `renkei_set_team_context` (`platform-tools/teams.ts`): a member reads, a leader writes, and writing asks the person first. "Update with chat" on the team page opens a chat with the ask waiting in its box.
+
 ## Voice (`lib/voice/`, `@renkei/voice`)
 
 When the org has configured a speech service (the `voice` connector — one region or custom endpoint and one key, Azure AI Speech today, behind the vendor-agnostic `VoiceProvider` in `packages/voice`), the chat can be heard as well as read; when it has not, nothing about voice is rendered anywhere, so a person is never offered a control with no service behind it. `lib/voice/availability.ts` answers that question for the chat page and the preferences page in one call.

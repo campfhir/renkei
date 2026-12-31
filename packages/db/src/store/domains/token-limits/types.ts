@@ -26,6 +26,7 @@ export const UNMETERED_PURPOSES: readonly string[] = [
   'agent_description',
   'agent_draft',
   'agent_memory',
+  'team_context',
   'knowledge_keywords',
 ];
 

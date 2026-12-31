@@ -294,6 +294,7 @@ export const EXPECTED_MIGRATIONS = [
   '268-content-watch-drive-type',
   '269-chat-suggestions',
   '270-person-context',
+  '271-teams',
 ];
 
 export interface MigrationStatus {

@@ -19,7 +19,7 @@ import {
   type PromptSection,
 } from '@renkei/agent-llm';
 import { resolveTime, weekdayOf } from '@renkei/agents';
-import { aboutPersonSection } from '@renkei/agents/run-prompts';
+import { aboutPersonSection, teamsSection } from '@renkei/agents/run-prompts';
 import { zoneElsewhere } from '@renkei/settings/zone-time';
 import { toolNamesIn } from './tool-offer';
 import { ASK_FORM_TOOL } from './ask-form';
@@ -76,6 +76,8 @@ export interface SystemPromptInput {
    * included; never a temporary one. Absent or null: nothing is said.
    */
   aboutPersonText?: string | null;
+  /** What the person's teams say about themselves (@renkei/agents/team-context); null or absent: none. */
+  teamsText?: string | null;
   /**
    * This reply is the one that asks the person, once, to say something
    * about themselves (`claimSurvey`): chat_ask_form and
@@ -595,6 +597,7 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
   if (input.aboutPersonText) {
     changing('instructions', aboutPersonSection(input.aboutPersonText, 'person'));
   }
+  if (input.teamsText) changing('instructions', teamsSection(input.teamsText, 'person'));
   if (input.aboutPersonSurvey) changing('platform', ABOUT_SURVEY_BRIEF);
   if (input.canRemember) {
     platform(memoryBrief(input.space !== null));

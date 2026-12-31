@@ -146,6 +146,7 @@ const BOOLEAN_KEYS = [
 
 /** The organization's name: one line, long enough for any registered name. */
 const ORGANIZATION_NAME_MAX_CHARS = 80;
+const TEAM_CONTEXT_PROMPT_MAX_CHARS = 4_000;
 
 type EditableKey =
   | keyof typeof NUMERIC_BOUNDS
@@ -154,6 +155,7 @@ type EditableKey =
   | 'agentActStepsRequireApproval'
   | 'organizationName'
   | 'admanagerProductName'
+  | 'teamContextPrompt'
   | 'codePreviewHost';
 type EditableValue = boolean | number | string | LogLevel | ActApprovalPolicy;
 
@@ -205,6 +207,7 @@ function editable(settings: OrgSettings): Record<EditableKey, EditableValue> {
     sandboxArchiveRetentionDays: settings.sandboxArchiveRetentionDays,
     sandboxWorkspacesDebug: settings.sandboxWorkspacesDebug,
     admanagerProductName: settings.admanagerProductName,
+    teamContextPrompt: settings.teamContextPrompt,
     codePreviewHost: settings.codePreviewHost,
   };
 }
@@ -303,6 +306,24 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     if (trimmed !== before.admanagerProductName) {
       updates.admanagerProductName = trimmed;
       changed.admanagerProductName = { from: before.admanagerProductName, to: trimmed };
+    }
+  }
+
+  // '' goes back to the built-in wording.
+  if ('teamContextPrompt' in submitted) {
+    const value = submitted.teamContextPrompt;
+    if (typeof value !== 'string' || value.length > TEAM_CONTEXT_PROMPT_MAX_CHARS) {
+      return NextResponse.json(
+        {
+          error: `teamContextPrompt must be text of at most ${TEAM_CONTEXT_PROMPT_MAX_CHARS} characters`,
+        },
+        { status: 400 }
+      );
+    }
+    const trimmed = value.trim();
+    if (trimmed !== before.teamContextPrompt) {
+      updates.teamContextPrompt = trimmed;
+      changed.teamContextPrompt = { from: before.teamContextPrompt, to: trimmed };
     }
   }
 

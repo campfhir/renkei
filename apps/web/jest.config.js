@@ -16,6 +16,7 @@ export default {
     '^@renkei/agents$': '<rootDir>/../../packages/agents/src/index.ts',
     '^@renkei/agents/runs$': '<rootDir>/../../packages/agents/src/runs.ts',
     '^@renkei/agents/person-context$': '<rootDir>/../../packages/agents/src/person-context.ts',
+    '^@renkei/agents/team-context$': '<rootDir>/../../packages/agents/src/team-context.ts',
     '^@renkei/agents/step-prompts$': '<rootDir>/../../packages/agents/src/step-prompts.ts',
     '^@renkei/agent-llm$': '<rootDir>/../../packages/agent-llm/src/index.ts',
     '^@renkei/db$': '<rootDir>/../../packages/db/src/index.ts',

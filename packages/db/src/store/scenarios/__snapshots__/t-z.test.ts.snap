@@ -1,5 +1,352 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
+exports[`scenarios: t-z teams.activeSubjects: who is in, in order 1`] = `
+[
+  [
+    "ann",
+    "bob",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.contextsFor: the written contexts of the teams a person is in, not ones they are only asked into 1`] = `
+[
+  [
+    {
+      "condensed": "sealed-finance-short",
+      "condensedVersion": 1,
+      "context": "sealed-finance",
+      "contextVersion": 2,
+      "name": "Finance",
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.create: its maker leads it; a name is one team’s, however capitalized 1`] = `
+[
+  "Payroll",
+  null,
+  {
+    "condensed": null,
+    "condensedVersion": null,
+    "context": null,
+    "contextUpdatedBy": null,
+    "contextVersion": 0,
+    "createdBy": "bob",
+    "id": "00000000-0000-4000-8000-0000000000aa",
+    "name": "Payroll",
+  },
+  [
+    "bob: leader, active, by bob",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.delete: the team and its members go 1`] = `
+[
+  true,
+  false,
+  null,
+  [
+    {
+      "id": "00000000-0000-4000-8000-00000000de51",
+      "invitedBy": "ann",
+      "members": 2,
+      "name": "design",
+      "role": "leader",
+      "status": "active",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.get: a team with a context, one without, none 1`] = `
+[
+  {
+    "condensed": "sealed-finance-short",
+    "condensedVersion": 1,
+    "context": "sealed-finance",
+    "contextUpdatedBy": "ann",
+    "contextVersion": 2,
+    "createdAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "createdBy": "ann",
+    "id": "00000000-0000-4000-8000-00000000f1a0",
+    "name": "Finance",
+    "updatedAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+  },
+  {
+    "condensed": null,
+    "condensedVersion": null,
+    "context": null,
+    "contextUpdatedBy": null,
+    "contextVersion": 0,
+    "createdAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "createdBy": "ann",
+    "id": "00000000-0000-4000-8000-00000000de51",
+    "name": "design",
+    "updatedAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: t-z teams.invite: someone new and someone who left are asked; someone in or asked is not asked twice 1`] = `
+[
+  "invited",
+  "invited",
+  "invited",
+  "already",
+  "already",
+  [
+    "zed: member, invited, by bob",
+    "dan: member, invited, by bob",
+    "eve: member, invited, by bob",
+    "bob: member, active, by ann",
+    "cat: member, invited, by ann",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.listAll: every team by name, counting who is in 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-00000000de51",
+    "members": 2,
+    "name": "design",
+  },
+  {
+    "id": "00000000-0000-4000-8000-00000000f1a0",
+    "members": 2,
+    "name": "Finance",
+  },
+]
+`;
+
+exports[`scenarios: t-z teams.listForSubject: in and asked into, by name; not one declined or left 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-00000000de51",
+      "invitedBy": "ann",
+      "members": 2,
+      "name": "design",
+      "role": "leader",
+      "status": "active",
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000000f1a0",
+      "invitedBy": "ann",
+      "members": 2,
+      "name": "Finance",
+      "role": "leader",
+      "status": "active",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-00000000f1a0",
+      "invitedBy": "ann",
+      "members": 2,
+      "name": "Finance",
+      "role": "member",
+      "status": "invited",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-00000000de51",
+      "invitedBy": "ann",
+      "members": 2,
+      "name": "design",
+      "role": "member",
+      "status": "invited",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.members: leaders first, then those in and asked; not those gone 1`] = `
+[
+  [
+    {
+      "invitedAt": {
+        "$date": "2026-12-01T09:00:00.000Z",
+      },
+      "invitedBy": "ann",
+      "respondedAt": {
+        "$date": "2026-12-01T09:00:00.000Z",
+      },
+      "role": "leader",
+      "status": "active",
+      "subject": "ann",
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+    },
+    {
+      "invitedAt": {
+        "$date": "2026-12-01T09:00:00.000Z",
+      },
+      "invitedBy": "ann",
+      "respondedAt": {
+        "$date": "2026-12-01T09:00:00.000Z",
+      },
+      "role": "member",
+      "status": "active",
+      "subject": "bob",
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+    },
+    {
+      "invitedAt": {
+        "$date": "2026-12-01T09:00:00.000Z",
+      },
+      "invitedBy": "ann",
+      "respondedAt": null,
+      "role": "member",
+      "status": "invited",
+      "subject": "cat",
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.membership: one person’s row, whatever its status 1`] = `
+[
+  {
+    "invitedAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "invitedBy": "ann",
+    "respondedAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "role": "member",
+    "status": "left",
+    "subject": "dan",
+    "teamId": "00000000-0000-4000-8000-00000000f1a0",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: t-z teams.removeMember: a member leaves, an invitation is taken back; the only leader stays 1`] = `
+[
+  "removed",
+  "removed",
+  "last_leader",
+  "missing",
+  "removed",
+  "last_leader",
+  [
+    "ann: leader, active, by ann",
+    "bob: member, left, by ann",
+    "cat: member, left, by ann",
+  ],
+  [
+    "ann: member, left, by ann",
+    "bob: leader, active, by ann",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.rename: renamed, refused another team’s name, no such team 1`] = `
+[
+  "renamed",
+  "taken",
+  "missing",
+  "Product design",
+]
+`;
+
+exports[`scenarios: t-z teams.respond: asked: in or declined; not asked: nothing 1`] = `
+[
+  true,
+  true,
+  false,
+  false,
+  [
+    "cat: member, active, by ann",
+  ],
+  [
+    "dan: member, declined, by ann",
+  ],
+]
+`;
+
+exports[`scenarios: t-z teams.saveCondensed: kept for the version it was written from, refused for an older one 1`] = `
+[
+  false,
+  true,
+  {
+    "condensed": "sealed-finance-short-2",
+    "condensedVersion": 2,
+    "context": "sealed-finance",
+    "contextUpdatedBy": "ann",
+    "contextVersion": 2,
+    "createdBy": "ann",
+    "id": "00000000-0000-4000-8000-00000000f1a0",
+    "name": "Finance",
+  },
+]
+`;
+
+exports[`scenarios: t-z teams.saveContext: each change is a new version; cleared is still a change 1`] = `
+[
+  3,
+  1,
+  2,
+  null,
+  {
+    "condensed": "sealed-finance-short",
+    "condensedVersion": 1,
+    "context": "sealed-finance-3",
+    "contextUpdatedBy": "bob",
+    "contextVersion": 3,
+    "createdBy": "ann",
+    "id": "00000000-0000-4000-8000-00000000f1a0",
+    "name": "Finance",
+  },
+  {
+    "condensed": null,
+    "condensedVersion": null,
+    "context": null,
+    "contextUpdatedBy": "ann",
+    "contextVersion": 2,
+    "createdBy": "ann",
+    "id": "00000000-0000-4000-8000-00000000de51",
+    "name": "design",
+  },
+]
+`;
+
+exports[`scenarios: t-z teams.setRole: a member leads; the only leader is not made a member; someone only asked is not led 1`] = `
+[
+  "last_leader",
+  "changed",
+  "changed",
+  "missing",
+  [
+    "ann: member, active, by ann",
+    "bob: leader, active, by ann",
+    "cat: member, invited, by ann",
+  ],
+]
+`;
+
 exports[`scenarios: t-z tokenLimits.activeBoosts: still running at the instant, oldest grant first, ties by id; one person or all 1`] = `
 [
   [

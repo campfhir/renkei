@@ -7,7 +7,6 @@
  * version written, after the answer has gone back.
  */
 
-import { after } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import {
   SURVEY_AFTER_PROMPTS,
@@ -16,6 +15,7 @@ import {
   writePersonContext,
 } from '@renkei/agents/person-context';
 import { logger } from '@/lib/logger';
+import { afterResponse } from './defer';
 import { whoIs } from '@/lib/log-actor';
 import { condenseContext } from './condense';
 
@@ -27,8 +27,7 @@ export async function condenseMyContext(
   try {
     const condensed = await condenseContext({
       markdown: saved.markdown,
-      subject,
-      purpose: 'user_context',
+      ledger: { purpose: 'user_context', subject },
     });
     if (condensed) await writeCondensedPersonContext(subject, saved.version, condensed);
   } catch (error) {
@@ -51,7 +50,7 @@ export async function condenseMyContext(
 export async function saveMyContext(
   subject: string,
   markdown: string,
-  defer: (task: () => Promise<void>) => void = (task) => after(task)
+  defer: (task: () => Promise<void>) => void = afterResponse
 ): Promise<{ markdown: string; version: number } | null> {
   const saved = await writePersonContext(subject, markdown);
   if (saved && needsCondensing(saved.markdown)) defer(() => condenseMyContext(subject, saved));

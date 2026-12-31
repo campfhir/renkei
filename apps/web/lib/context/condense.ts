@@ -5,14 +5,18 @@
  * a long one is condensed once, when it changes, and the prompts carry
  * that instead of the whole document.
  *
+ * A team's context (@renkei/agents/team-context) is shortened the same way,
+ * each time it changes, under the organization's own wording.
+ *
  * The call is the platform's own upkeep, on the organization's default
- * model. Its tokens go on the ledger under the purpose its caller names
- * (`user_context`: the person's, on their usage pages under its own row),
- * which counts against nobody's limit.
+ * model. Its tokens go on the ledger where its caller says: a person's
+ * document as theirs, under `user_context`; a team's as the
+ * organization's, under `team_context`. Neither counts against anyone's
+ * limit.
  */
 
 import { resolveAgentLlm, type ResolvedLlm } from '@renkei/agent-llm';
-import { recordLlmCall, type RecordLlmCallInput } from '@renkei/agents/runs';
+import { recordBackgroundCall, recordLlmCall } from '@renkei/agents/runs';
 
 /** The longest a condensed version may be. */
 export const CONDENSED_MAX_CHARS = 1_500;
@@ -27,9 +31,11 @@ export const DEFAULT_CONDENSE_PROMPT =
 
 export interface CondenseInput {
   markdown: string;
-  /** Whose tokens these are on the ledger. */
-  subject: string;
-  purpose: Extract<RecordLlmCallInput['purpose'], 'user_context'>;
+  /**
+   * Whose tokens these are on the ledger: a person's, under `user_context`
+   * on their own usage, or the organization's, under `team_context`.
+   */
+  ledger: { purpose: 'user_context'; subject: string } | { purpose: 'team_context' };
   /** The model, when the caller has one; the organization's default otherwise. */
   llm?: ResolvedLlm;
   prompt?: string;
@@ -53,21 +59,30 @@ export async function condenseContext(input: CondenseInput): Promise<string | nu
   });
   if (!completion.ok) throw new Error(completion.err.message ?? 'the model failed');
   const usage = completion.val.usage;
-  await recordLlmCall({
-    subject: input.subject,
-    agentId: null,
-    purpose: input.purpose,
+  const spent = {
     inputTokens: usage.inputTokens,
     outputTokens: usage.outputTokens,
-    durationMs: Date.now() - startedAt,
     ...(usage.cacheReadInputTokens !== undefined
       ? { cacheReadInputTokens: usage.cacheReadInputTokens }
       : {}),
     ...(usage.cacheWriteInputTokens !== undefined
       ? { cacheWriteInputTokens: usage.cacheWriteInputTokens }
       : {}),
-    model: { provider: llm.providerName, model: llm.model, llmModelId: llm.modelConfigId },
-  });
+  };
+  const model = { provider: llm.providerName, model: llm.model, llmModelId: llm.modelConfigId };
+  const durationMs = Date.now() - startedAt;
+  if (input.ledger.purpose === 'team_context') {
+    await recordBackgroundCall({ purpose: 'team_context', usage: spent, model, durationMs });
+  } else {
+    await recordLlmCall({
+      subject: input.ledger.subject,
+      agentId: null,
+      purpose: 'user_context',
+      ...spent,
+      model,
+      durationMs,
+    });
+  }
   const text = completion.val.content
     .flatMap((block) => (block.type === 'text' ? [block.text] : []))
     .join('\n')

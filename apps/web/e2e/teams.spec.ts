@@ -1,0 +1,130 @@
+/**
+ * Teams of people end to end: someone forms a team, asks a colleague in
+ * and writes the team's context; the colleague, asked by another team,
+ * accepts on Teams, reads that team's context and leaves. At a phone's
+ * width the team's page fits.
+ *
+ * What each screen decides is teams-screen.model.test.ts's and
+ * team-screen.model.test.ts's; who may do what, and what a member's chats
+ * carry of a team, is lib/teams/service.db.test.ts's.
+ */
+
+import { randomUUID } from 'node:crypto';
+import { recordOrNull } from '@renkei/guards';
+import { test, expect } from './fixtures';
+import { APP_BASE_URL } from './constants';
+import { createPerson } from './support/person';
+import { choosePerson } from './support/people';
+import { hydrated } from './support/settle';
+
+test('teams: form one, ask someone in, write its context', async ({ page, person, request }) => {
+  const tag = `${test.info().project.name}-${randomUUID().slice(0, 6)}`;
+  const colleague = await createPerson(request, { displayName: `Cora Colleague ${tag}` });
+  const teamName = `Finance ${tag}`;
+
+  await page.goto('/teams');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'New team' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New team' });
+  await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
+  await dialog.getByRole('textbox', { name: 'Team name' }).fill(teamName);
+  await dialog.getByRole('button', { name: 'Create' }).click();
+
+  await page.waitForURL(/\/teams\/[0-9a-f-]{36}$/);
+  await hydrated(page);
+  await expect(main.getByRole('heading', { name: teamName })).toBeVisible();
+  const people = main.getByRole('region', { name: 'People' });
+  const mine = people.getByRole('listitem').filter({ hasText: person.displayName });
+  await expect(mine.getByText('Leader')).toBeVisible();
+
+  // Ask the colleague in: they are listed as invited until they answer.
+  await choosePerson(people.getByRole('combobox', { name: 'Someone to ask' }), colleague.subject);
+  const asked = page.waitForRequest(
+    (sent) => sent.method() === 'POST' && /\/api\/teams\/[0-9a-f-]+\/members$/.test(sent.url())
+  );
+  await people.getByRole('button', { name: 'Invite' }).click();
+  expect((await asked).postDataJSON()).toEqual({ subject: colleague.subject });
+  const theirs = people.getByRole('listitem').filter({ hasText: colleague.displayName });
+  await expect(theirs.getByText('Invited')).toBeVisible();
+
+  // The team's context, as markdown, saved and found again.
+  const markdown = '# What we do\nWe close the books.';
+  await main.getByRole('button', { name: 'Edit' }).click();
+  const context = page.getByRole('dialog', { name: 'Team context' });
+  await context.getByRole('textbox', { name: 'Team context' }).fill(markdown);
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith('/context') && response.request().method() === 'PUT'
+  );
+  await context.getByRole('button', { name: 'Save' }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(context).toBeHidden();
+
+  await page.reload();
+  await hydrated(page);
+  await main.getByRole('button', { name: 'Edit' }).click();
+  await expect(context.getByRole('textbox', { name: 'Team context' })).toHaveValue(markdown);
+  await page.keyboard.press('Escape');
+
+  // At a phone's width the page does not scroll sideways.
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  ).toBeLessThanOrEqual(0);
+});
+
+test('teams: an invitation is accepted on Teams; a member reads the context and leaves', async ({
+  page,
+  person,
+  request,
+}) => {
+  const tag = `${test.info().project.name}-${randomUUID().slice(0, 6)}`;
+  const leader = await createPerson(request, { displayName: `Lena Leader ${tag}` });
+  const teamName = `Design ${tag}`;
+  const as = { headers: leader.headers };
+  const made = await request.post(`${APP_BASE_URL}/api/teams`, { ...as, data: { name: teamName } });
+  expect(made.ok()).toBe(true);
+  const body: unknown = await made.json();
+  const id = recordOrNull(body)?.id;
+  if (typeof id !== 'string') throw new Error('POST /api/teams answered no id');
+  const markdown = '# How we work\nSketch first.';
+  for (const staged of [
+    await request.put(`${APP_BASE_URL}/api/teams/${id}/context`, { ...as, data: { markdown } }),
+    await request.post(`${APP_BASE_URL}/api/teams/${id}/members`, {
+      ...as,
+      data: { subject: person.subject },
+    }),
+  ]) {
+    expect(staged.ok()).toBe(true);
+  }
+
+  await page.goto('/teams');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  const invitations = main.getByRole('region', { name: 'Invitations' });
+  await expect(invitations.getByText(teamName)).toBeVisible();
+  await expect(invitations.getByText(`${leader.displayName} asked you to join`)).toBeVisible();
+  const answered = page.waitForRequest(
+    (sent) => sent.method() === 'POST' && sent.url().endsWith(`/api/teams/${id}/invitation`)
+  );
+  await invitations.getByRole('button', { name: 'Accept' }).click();
+  expect((await answered).postDataJSON()).toEqual({ accept: true });
+
+  const yours = main.getByRole('region', { name: 'Your teams' });
+  await yours.getByRole('link', { name: new RegExp(teamName) }).click();
+  await page.waitForURL(`**/teams/${id}`);
+  await hydrated(page);
+
+  // A member reads the context; nothing on the page lets them change the team.
+  await expect(main.getByRole('button', { name: 'Invite' })).toHaveCount(0);
+  await main.getByRole('button', { name: 'View' }).click();
+  const context = page.getByRole('dialog', { name: 'Team context' });
+  await expect(context.getByRole('textbox', { name: 'Team context' })).toHaveValue(markdown);
+  await expect(context.getByRole('button', { name: 'Save' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await main.getByRole('button', { name: 'Leave' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
+  await page.waitForURL(/\/teams$/);
+  await expect(page.getByRole('main').getByText(teamName)).toHaveCount(0);
+});

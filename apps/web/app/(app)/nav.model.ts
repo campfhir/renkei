@@ -37,6 +37,7 @@ export type NavIcon =
   | 'chart'
   | 'activity'
   | 'building'
+  | 'people'
   | 'info';
 
 export interface NavPlace {
@@ -145,6 +146,8 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
       { href: '/notifications', label: 'Notifications', icon: 'bell' },
       { href: '/preferences', label: 'Preferences', icon: 'sliders' },
       { href: '/connectors', label: 'Connectors', icon: 'plug' },
+      // Teams of people: who you work with, and what your chats know of each team.
+      { href: '/teams', label: 'Teams', icon: 'people' },
       // The tours: replay one, or turn off the ones that start unasked.
       ...(facts.toursEnabled
         ? [

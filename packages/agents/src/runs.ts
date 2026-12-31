@@ -439,7 +439,8 @@ export async function recordAgentRunOutcome(
 }
 
 /** What the platform does for a bot without anyone being charged for it. */
-export type BackgroundPurpose = 'agent_description' | 'agent_draft' | 'agent_memory';
+export type BackgroundPurpose =
+  'agent_description' | 'agent_draft' | 'agent_memory' | 'team_context';
 
 export interface RecordLlmCallInput {
   /** Whose spend it is: the run's owner, or the person the call served. */
@@ -486,6 +487,9 @@ export interface RecordLlmCallInput {
    * `user_context`: a shorter version written of what a person told Renkei
    * about themselves (apps/web/lib/context/condense.ts), attributed to
    * them and never counted against their limits.
+   * `team_context`: a shorter version written of a team's context for its
+   * members' prompts (apps/web/lib/teams/context.ts). The organization's,
+   * by `recordBackgroundCall`, and never metered.
    */
   purpose:
     | 'run'

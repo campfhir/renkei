@@ -1673,6 +1673,29 @@ export interface PersonContexts {
   version: Generated<number>;
 }
 
+export interface TeamMembers {
+  invited_at: Generated<Timestamp>;
+  invited_by: string;
+  responded_at: Timestamp | null;
+  role: Generated<string>;
+  status: string;
+  subject: string;
+  team_id: string;
+}
+
+export interface Teams {
+  condensed: string | null;
+  condensed_version: number | null;
+  context: string | null;
+  context_updated_by: string | null;
+  context_version: Generated<number>;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  id: string;
+  name: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface PhiAccessEvents {
   action: string;
   agent_id: string | null;
@@ -2615,6 +2638,8 @@ export interface DB {
   pending_oidc_signin: PendingOidcSignin;
   person_photos: PersonPhotos;
   person_contexts: PersonContexts;
+  team_members: TeamMembers;
+  teams: Teams;
   phi_access_events: PhiAccessEvents;
   platform_audit_log: PlatformAuditLog;
   platform_settings: PlatformSettings;
