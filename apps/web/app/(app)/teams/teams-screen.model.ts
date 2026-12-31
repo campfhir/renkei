@@ -1,7 +1,7 @@
 /**
  * Teams (teams-screen.tsx): the teams a person is on, the ones they are
  * asked into, and forming a new one; for an administrator, every other
- * team and the wording the organization shortens team contexts with. What
+ * team and the wording the organization summarizes a person's teams with. What
  * the screen decides — where an answered invitation goes, when Create and
  * Save are on, what they send, what a refusal leaves — is here, and tested
  * in teams-screen.model.test.ts.

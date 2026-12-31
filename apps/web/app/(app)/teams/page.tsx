@@ -11,7 +11,7 @@ export default async function TeamsPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/teams`));
   const [listing, settings] = await Promise.all([listTeams(session), getOrgSettings()]);
-  // The organization's wording for shortening a team's context is an administrator's to set.
+  // The organization's wording for summarizing a person's teams is an administrator's to set.
   const prompt = isAdmin(session) && settings.ok ? settings.val.teamContextPrompt : null;
   return <TeamsScreen {...listing} prompt={prompt} />;
 }

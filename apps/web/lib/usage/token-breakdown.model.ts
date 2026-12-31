@@ -151,7 +151,7 @@ const WHOLE_ROWS: { key: WholeRowKey; label: string; hint: string; purposes: str
   {
     key: 'teamContext',
     label: 'Team context',
-    hint: "Shortening a team's context for its members' chats and bots to carry. The organization's, not a person's.",
+    hint: "Summarizing each person's teams for their chats and bots to carry. The organization's, not a person's.",
     purposes: ['team_context'],
   },
   {

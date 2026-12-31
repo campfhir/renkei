@@ -7,11 +7,15 @@
  * it on leaving (`joinedTeam`, `leftTeam`, called by service.ts), and a
  * grant someone was given by name is never a team's to take.
  *
- * A chat's or space's content is under a key wrapped person by person. A
- * team grant makes no wrapping of its own: the wrapping is made the first
- * time the member opens the thing while its owner's key is delegated
- * (lib/chat/chat-keys.ts heals a grant with no wrapping), so until the
- * owner is next active a new member sees it listed and cannot open it yet.
+ * A chat's, space's or file's content is under a key of its own, wrapped
+ * person by person, and only its owner's key can wrap it for someone new
+ * (the server holds no key that opens everyone's content). Sharing with a
+ * team wraps it for every member there and then: the owner is the one
+ * sharing. For someone who joins later it is wrapped when they join if
+ * the owner is signed in, and otherwise the first time they open the thing
+ * while the owner is (lib/chat/chat-keys.ts heals a grant with no
+ * wrapping); until then they see it listed and cannot open it. A wrapping
+ * goes with its grant.
  *
  * Only the owner shares their thing, and with a team they are on (an
  * administrator: any team).
@@ -19,6 +23,7 @@
 
 import { getDataStore, type TeamShareKind } from '@renkei/db';
 import { getAgent } from '@/lib/agents/store';
+import { revokeKey, shareKey } from '@/lib/chat/chat-keys';
 import { isUuid } from '@/lib/uuid';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
@@ -28,6 +33,25 @@ const KINDS: readonly TeamShareKind[] = ['agent', 'chat', 'space', 'prompt_libra
 
 export function isShareKind(value: unknown): value is TeamShareKind {
   return typeof value === 'string' && KINDS.some((kind) => kind === value);
+}
+
+/** The kinds whose content is under a key wrapped person by person. */
+function keyed(kind: TeamShareKind): 'chat' | 'space' | 'artifact' | null {
+  return kind === 'chat' || kind === 'space' || kind === 'artifact' ? kind : null;
+}
+
+/** Wrap a thing's key for someone a team grant let in. False when its owner's key is not at hand. */
+async function wrapFor(kind: TeamShareKind, id: string, ownerSubject: string, subject: string) {
+  const kindWithKey = keyed(kind);
+  return kindWithKey ? shareKey(kindWithKey, { id, ownerSubject }, subject) : true;
+}
+
+/** Take a wrapping back, unless they still hold a grant on the thing some other way. */
+async function unwrapFor(kind: TeamShareKind, id: string, subject: string): Promise<void> {
+  const kindWithKey = keyed(kind);
+  if (!kindWithKey) return;
+  const still = await getDataStore().resourceGrants.activeRole(kindWithKey, id, subject);
+  if (still === null) await revokeKey(kindWithKey, id, subject);
 }
 
 const refused = (status: Refused['status'], error: string): Refused => ({
@@ -130,6 +154,7 @@ export async function shareWithTeam(
     ownerSubject: actor.subject,
     ...terms,
   });
+  for (const subject of granted) await wrapFor(kind, resourceId, actor.subject, subject);
   logger.info(
     '{actor} shared a {kind} with the team "{team}"; {granted} of its people were given access',
     {
@@ -152,8 +177,9 @@ export async function unshareFromTeam(
   resourceId: string
 ): Promise<Done | Refused> {
   if (!isUuid(teamId) || !(await owns(actor, kind, resourceId))) return NOT_FOUND;
-  const gone = await getDataStore().teams.unshare(teamId, kind, resourceId);
-  if (!gone) return NOT_FOUND;
+  const lost = await getDataStore().teams.unshare(teamId, kind, resourceId);
+  if (!lost) return NOT_FOUND;
+  for (const subject of lost) await unwrapFor(kind, resourceId, subject);
   logger.info('{actor} stopped sharing a {kind} with a team', {
     component: 'teams/shares',
     ...(await whoIs(actor.subject)),
@@ -166,9 +192,26 @@ export async function unshareFromTeam(
 
 /** Someone joined: they are given what the team is shared. Never throws. */
 export async function joinedTeam(teamId: string, subject: string): Promise<void> {
-  await getDataStore()
-    .teams.grantSharesTo(teamId, subject)
-    .catch(() => 0);
+  try {
+    for (const share of await getDataStore().teams.grantSharesTo(teamId, subject)) {
+      await wrapFor(share.kind, share.resourceId, share.ownerSubject, subject);
+    }
+  } catch {
+    // They are in; a grant with no wrapping is healed when they open the thing.
+  }
+}
+
+/** A team is being deleted: everything it was shared is unshared first. Never throws. */
+export async function teamGoing(teamId: string): Promise<void> {
+  try {
+    const store = getDataStore().teams;
+    for (const share of await store.sharesWith(teamId)) {
+      const lost = (await store.unshare(teamId, share.kind, share.resourceId)) ?? [];
+      for (const subject of lost) await unwrapFor(share.kind, share.resourceId, subject);
+    }
+  } catch {
+    // The team's deletion takes its grants with it all the same.
+  }
 }
 
 /**
@@ -179,10 +222,11 @@ export async function joinedTeam(teamId: string, subject: string): Promise<void>
 export async function leftTeam(teamId: string, subject: string): Promise<void> {
   try {
     const store = getDataStore().teams;
-    await store.revokeSharesFrom(teamId, subject);
+    const lost = await store.revokeSharesFrom(teamId, subject);
     for (const team of await store.listForSubject(subject)) {
       if (team.status === 'active') await store.grantSharesTo(team.id, subject);
     }
+    for (const share of lost) await unwrapFor(share.kind, share.resourceId, subject);
   } catch {
     // The membership is already gone; a grant left behind is taken by the next unshare.
   }

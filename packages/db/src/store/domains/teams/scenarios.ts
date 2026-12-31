@@ -56,8 +56,6 @@ const fixture = {
       context: 'sealed-finance',
       context_version: 2,
       context_updated_by: 'ann',
-      condensed: 'sealed-finance-short',
-      condensed_version: 1,
       created_at: AT,
       updated_at: AT,
     },
@@ -111,6 +109,22 @@ const settled = async (store: DataStore, teamId: string) => {
   if (!row) return null;
   const { createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = row;
   return rest;
+};
+
+const EARLIER = new Date('2026-12-01T08:10:00.000Z');
+const EARLY = new Date('2026-12-01T08:40:00.000Z');
+const HOUR = new Date('2026-12-01T09:00:00.000Z');
+const LATER = new Date('2026-12-01T09:20:00.000Z');
+const NEXT_HOUR = new Date('2026-12-01T10:00:00.000Z');
+
+/** Ann and cat are due a rewrite from before the hour; bob's is current. */
+const summaries = {
+  ...fixture,
+  person_team_summaries: [
+    { subject: 'ann', summary: 'sealed-ann', built_at: AT, stale_since: EARLY },
+    { subject: 'bob', summary: 'sealed-bob', built_at: AT, stale_since: null },
+    { subject: 'cat', summary: null, built_at: null, stale_since: EARLIER },
+  ],
 };
 
 export const teamScenarios: Scenario<DataStore>[] = [
@@ -257,13 +271,73 @@ export const teamScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
-    method: 'teams.saveCondensed',
-    name: 'kept for the version it was written from, refused for an older one',
+    method: 'teams.summariesStaleForTeam',
+    name: 'every active member is marked, and nobody only asked or gone',
+    fixture: summaries,
+    run: async (store) => [
+      await store.teams.summariesStaleForTeam(FINANCE, LATER),
+      await store.teams.summariesStaleForTeam(NOBODY, LATER),
+      await store.teams.staleSummaries(NEXT_HOUR, 10),
+      await store.teams.summariesStaleForTeam(FINANCE, LATER, true),
+      await store.teams.summaryOf('bob'),
+    ],
+  },
+  {
+    method: 'teams.summaryStaleFor',
+    name: 'one person is marked, with or without a summary so far',
+    fixture: summaries,
+    run: async (store) => {
+      await store.teams.summaryStaleFor('bob', LATER);
+      await store.teams.summaryStaleFor('zed', LATER);
+      // Ann left a team: what she carried goes at once.
+      await store.teams.summaryStaleFor('ann', LATER, true);
+      return [
+        await store.teams.summaryOf('bob'),
+        await store.teams.summaryOf('zed'),
+        await store.teams.summaryOf('ann'),
+      ];
+    },
+  },
+  {
+    method: 'teams.staleSummaries',
+    name: 'those due since before the hour, longest first, up to the limit',
+    fixture: summaries,
+    run: async (store) => [
+      await store.teams.staleSummaries(HOUR, 10),
+      await store.teams.staleSummaries(HOUR, 1),
+      await store.teams.staleSummaries(EARLIER, 10),
+    ],
+  },
+  {
+    method: 'teams.saveSummary',
+    name: 'kept and current again, unless it was marked again while it was written',
+    fixture: summaries,
+    run: async (store) => [
+      await store.teams.saveSummary('ann', 'sealed-ann-2', EARLY, LATER),
+      // Cat was marked at another moment than the writer read.
+      await store.teams.saveSummary('cat', 'sealed-cat', EARLY, LATER),
+      await store.teams.saveSummary('zed', 'sealed', EARLY, LATER),
+      await store.teams.summaryOf('ann'),
+      await store.teams.summaryOf('cat'),
+    ],
+  },
+  {
+    method: 'teams.summaryOf',
+    name: 'a person’s summary, or null when they never had one',
+    fixture: summaries,
+    run: async (store) => [
+      await store.teams.summaryOf('ann'),
+      await store.teams.summaryOf('bob'),
+      await store.teams.summaryOf('zed'),
+    ],
+  },
+  {
+    method: 'teams.sharesWith',
+    name: 'everything a team is shared',
     fixture,
     run: async (store) => [
-      await store.teams.saveCondensed(FINANCE, 1, 'sealed-stale'),
-      await store.teams.saveCondensed(FINANCE, 2, 'sealed-finance-short-2'),
-      await settled(store, FINANCE),
+      await store.teams.sharesWith(FINANCE),
+      await store.teams.sharesWith(DESIGN),
     ],
   },
   {

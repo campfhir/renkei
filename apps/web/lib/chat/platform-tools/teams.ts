@@ -89,7 +89,7 @@ export function teamTools(): LocalTool[] {
       def: {
         name: GET_TEAM_CONTEXT_TOOL,
         description:
-          'A team’s context as its leaders wrote it, in full: the markdown the members’ chats and bots carry a shorter version of. Read it before changing it.',
+          'A team’s context as its leaders wrote it, in full: the markdown a summary of which the members’ chats and bots carry. Read it before changing it.',
         inputSchema: { type: 'object', properties: { team: TEAM_INPUT }, required: ['team'] },
       },
       async execute(input, context) {

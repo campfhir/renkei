@@ -15,13 +15,18 @@ import { randomUUID } from 'node:crypto';
 import { getDataStore, type TeamMemberRecord, type TeamRecord } from '@renkei/db';
 import { loadKeyring } from '@renkei/crypto';
 import { sendPush } from '@renkei/notifications';
-import { readTeamContext, TEAM_CONTEXT_MAX_CHARS } from '@renkei/agents/team-context';
+import {
+  readTeamContext,
+  teamChanged,
+  teamsChangedFor,
+  TEAM_CONTEXT_MAX_CHARS,
+  writeTeamContext,
+} from '@renkei/agents/team-context';
 import { ROLE_OPERATOR } from '@/lib/access';
 import { getIdentityDisplay, listIdentities } from '@/lib/identity';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
-import { saveTeamContext } from './context';
-import { joinedTeam, leftTeam } from './shares';
+import { joinedTeam, leftTeam, teamGoing } from './shares';
 import {
   canAnswer,
   canLeave,
@@ -228,6 +233,8 @@ export async function renameTeam(
   const outcome = await getDataStore().teams.rename(teamId, name);
   if (outcome === 'taken') return NAME_TAKEN;
   if (outcome === 'missing') return NOT_FOUND;
+  // Its members' summaries name it.
+  await teamChanged(teamId);
   logger.info('{actor} renamed the team "{team}" to "{name}"', {
     ...(await about(actor, seen.team)),
     name,
@@ -239,6 +246,9 @@ export async function deleteTeam(actor: Actor, teamId: string): Promise<Done | R
   const seen = await see(actor, teamId);
   if (!seen) return NOT_FOUND;
   if (!canManage(seen.standing)) return canRead(seen.standing) ? NOT_YOURS : NOT_FOUND;
+  // What it was shared goes back, and its members stop carrying its context.
+  await teamGoing(teamId);
+  await teamChanged(teamId, true);
   await getDataStore().teams.delete(teamId);
   logger.info('{actor} deleted the team "{team}"', await about(actor, seen.team));
   return { ok: true };
@@ -323,7 +333,10 @@ export async function answerInvitation(
   const answered = await getDataStore().teams.respond(teamId, actor.subject, accept);
   if (!answered) return refused(404, 'You have not been asked to join.');
   // What the team is shared becomes theirs with the team.
-  if (accept) await joinedTeam(teamId, actor.subject);
+  if (accept) {
+    await joinedTeam(teamId, actor.subject);
+    await teamsChangedFor(actor.subject);
+  }
   await getDataStore()
     .notifications.markReadByRef(actor.subject, 'team_invite', teamId)
     .catch(() => 0);
@@ -354,6 +367,7 @@ export async function removeFromTeam(
   if (outcome === 'missing') return refused(404, 'They are not on the team.');
   // What the team gave them goes with the team.
   await leftTeam(teamId, subject);
+  await teamsChangedFor(subject, true);
   const removed = await whoIs(subject);
   logger.info(
     self ? '{actor} left the team "{team}"' : '{actor} took {removed} off the team "{team}"',
@@ -407,8 +421,7 @@ export async function readContextOfTeam(
 export async function writeContextOfTeam(
   actor: Actor,
   teamId: string,
-  markdown: unknown,
-  defer?: (task: () => Promise<void>) => void
+  markdown: unknown
 ): Promise<Done<{ markdown: string }> | Refused> {
   const seen = await see(actor, teamId);
   if (!seen) return NOT_FOUND;
@@ -417,7 +430,9 @@ export async function writeContextOfTeam(
   if (markdown.length > TEAM_CONTEXT_MAX_CHARS) {
     return refused(400, `Keep it under ${TEAM_CONTEXT_MAX_CHARS} characters.`);
   }
-  const saved = await saveTeamContext(seen.team, markdown, actor.subject, defer);
+  const saved = await writeTeamContext(teamId, markdown, actor.subject);
+  // Each member's summary of their teams is rewritten on the hour.
+  if (saved) await teamChanged(teamId);
   if (!saved) {
     logger.warn(
       '{actor} changed the context of the team "{team}", but it could not be encrypted; nothing was saved',

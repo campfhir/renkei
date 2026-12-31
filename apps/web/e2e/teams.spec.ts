@@ -14,6 +14,7 @@ import { recordOrNull } from '@renkei/guards';
 import { test, expect } from './fixtures';
 import { APP_BASE_URL } from './constants';
 import { createAgent } from './support/agents';
+import { upload } from './support/digests';
 import { createPerson } from './support/person';
 import { choosePerson } from './support/people';
 import { hydrated } from './support/settle';
@@ -185,4 +186,62 @@ test('teams: a bot shared with a team is shared with each of its people', async 
   } finally {
     await page.request.delete(`/api/agents/${agentId}`);
   }
+});
+
+test('teams: a file is shared with a team from its Share dialog', async ({
+  page,
+  person: _person,
+  request,
+}) => {
+  const tag = `${test.info().project.name}-${randomUUID().slice(0, 6)}`;
+  const colleague = await createPerson(request, { displayName: `Fay Filer ${tag}` });
+  const teamName = `Records ${tag}`;
+  const made = await page.request.post('/api/teams', { data: { name: teamName } });
+  const teamId = recordOrNull(await made.json())?.id;
+  if (typeof teamId !== 'string') throw new Error('POST /api/teams answered no id');
+  await page.request.post(`/api/teams/${teamId}/members`, { data: { subject: colleague.subject } });
+  await request.post(`${APP_BASE_URL}/api/teams/${teamId}/invitation`, {
+    headers: colleague.headers,
+    data: { accept: true },
+  });
+  const filename = `handover-${tag}.md`;
+  const fileId = await upload(page.request, {
+    name: filename,
+    type: 'text/markdown',
+    body: '# Handover\nWho does what.',
+  });
+
+  await page.goto('/chat/artifacts');
+  await hydrated(page);
+  await page
+    .getByRole('region', { name: 'Artifacts' })
+    .getByRole('button', { name: filename })
+    .click();
+  await page
+    .getByRole('complementary', { name: 'Selected artifact' })
+    .getByRole('button', { name: 'Share…' })
+    .click();
+  const dialog = page.getByRole('dialog');
+  const teams = dialog.getByRole('region', { name: 'Teams' });
+  await teams
+    .getByRole('combobox', { name: 'Share with a team' })
+    .selectOption({ label: teamName });
+  const shared = page.waitForRequest(
+    (sent) => sent.method() === 'POST' && sent.url().endsWith(`/api/teams/${teamId}/shares`)
+  );
+  await teams.getByRole('button', { name: 'Share with team' }).click();
+  expect((await shared).postDataJSON()).toEqual({
+    kind: 'artifact',
+    resourceId: fileId,
+    access: 'viewer',
+  });
+  // The team is listed, and its member under who has access.
+  await expect(teams.getByRole('listitem').filter({ hasText: teamName })).toBeVisible();
+  await expect(dialog.getByText(colleague.displayName)).toBeVisible();
+
+  // The member reaches it as if it had been shared with them by name.
+  const theirs = await request.get(`${APP_BASE_URL}/api/chat/artifacts/${fileId}`, {
+    headers: colleague.headers,
+  });
+  expect(theirs.status()).toBe(200);
 });

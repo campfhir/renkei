@@ -418,9 +418,9 @@ export interface OrgSettings {
    */
   admanagerProductName: string;
   /**
-   * What the model is told when it writes the shorter version of a team's
-   * context that the members' chats and bots carry (apps/web/lib/teams/
-   * context.ts). '' is the built-in wording.
+   * What the model is told when it writes the one summary of a person's
+   * teams that their chats and bots carry (@renkei/agents/team-context).
+   * '' is the built-in wording.
    */
   teamContextPrompt: string;
   /**

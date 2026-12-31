@@ -1674,6 +1674,13 @@ export interface PersonContexts {
   version: Generated<number>;
 }
 
+export interface PersonTeamSummaries {
+  built_at: Timestamp | null;
+  stale_since: Timestamp | null;
+  subject: string;
+  summary: string | null;
+}
+
 export interface TeamShares {
   access: string;
   changes: string | null;
@@ -1695,8 +1702,6 @@ export interface TeamMembers {
 }
 
 export interface Teams {
-  condensed: string | null;
-  condensed_version: number | null;
   context: string | null;
   context_updated_by: string | null;
   context_version: Generated<number>;
@@ -2650,6 +2655,7 @@ export interface DB {
   pending_oidc_signin: PendingOidcSignin;
   person_photos: PersonPhotos;
   person_contexts: PersonContexts;
+  person_team_summaries: PersonTeamSummaries;
   team_members: TeamMembers;
   team_shares: TeamShares;
   teams: Teams;

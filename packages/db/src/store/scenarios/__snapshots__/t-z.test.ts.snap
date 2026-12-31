@@ -14,8 +14,6 @@ exports[`scenarios: t-z teams.contextsFor: the written contexts of the teams a p
 [
   [
     {
-      "condensed": "sealed-finance-short",
-      "condensedVersion": 1,
       "context": "sealed-finance",
       "contextVersion": 2,
       "name": "Finance",
@@ -32,8 +30,6 @@ exports[`scenarios: t-z teams.create: its maker leads it; a name is one team’s
   "Payroll",
   null,
   {
-    "condensed": null,
-    "condensedVersion": null,
     "context": null,
     "contextUpdatedBy": null,
     "contextVersion": 0,
@@ -68,8 +64,6 @@ exports[`scenarios: t-z teams.delete: the team and its members go 1`] = `
 exports[`scenarios: t-z teams.get: a team with a context, one without, none 1`] = `
 [
   {
-    "condensed": "sealed-finance-short",
-    "condensedVersion": 1,
     "context": "sealed-finance",
     "contextUpdatedBy": "ann",
     "contextVersion": 2,
@@ -84,8 +78,6 @@ exports[`scenarios: t-z teams.get: a team with a context, one without, none 1`] 
     },
   },
   {
-    "condensed": null,
-    "condensedVersion": null,
     "context": null,
     "contextUpdatedBy": null,
     "contextVersion": 0,
@@ -105,9 +97,26 @@ exports[`scenarios: t-z teams.get: a team with a context, one without, none 1`] 
 
 exports[`scenarios: t-z teams.grantSharesTo: a joiner is granted what the team is shared, but not what they own or already hold 1`] = `
 [
-  2,
-  0,
-  1,
+  [
+    {
+      "kind": "prompt_library",
+      "ownerSubject": "bob",
+      "resourceId": "00000000-0000-4000-8000-0000000000d0",
+    },
+    {
+      "kind": "space",
+      "ownerSubject": "ann",
+      "resourceId": "00000000-0000-4000-8000-0000000000c0",
+    },
+  ],
+  [],
+  [
+    {
+      "kind": "prompt_library",
+      "ownerSubject": "bob",
+      "resourceId": "00000000-0000-4000-8000-0000000000d0",
+    },
+  ],
   [
     "bob: space c0 viewer",
     "cat: space c0 viewer",
@@ -304,28 +313,17 @@ exports[`scenarios: t-z teams.respond: asked: in or declined; not asked: nothing
 
 exports[`scenarios: t-z teams.revokeSharesFrom: a leaver loses what the team gave them, not what they were given by name 1`] = `
 [
-  1,
-  0,
+  [
+    {
+      "kind": "space",
+      "ownerSubject": "ann",
+      "resourceId": "00000000-0000-4000-8000-0000000000c0",
+    },
+  ],
+  [],
   [
     "dan: space c0 viewer",
   ],
-]
-`;
-
-exports[`scenarios: t-z teams.saveCondensed: kept for the version it was written from, refused for an older one 1`] = `
-[
-  false,
-  true,
-  {
-    "condensed": "sealed-finance-short-2",
-    "condensedVersion": 2,
-    "context": "sealed-finance",
-    "contextUpdatedBy": "ann",
-    "contextVersion": 2,
-    "createdBy": "ann",
-    "id": "00000000-0000-4000-8000-00000000f1a0",
-    "name": "Finance",
-  },
 ]
 `;
 
@@ -336,8 +334,6 @@ exports[`scenarios: t-z teams.saveContext: each change is a new version; cleared
   2,
   null,
   {
-    "condensed": "sealed-finance-short",
-    "condensedVersion": 1,
     "context": "sealed-finance-3",
     "contextUpdatedBy": "bob",
     "contextVersion": 3,
@@ -346,14 +342,36 @@ exports[`scenarios: t-z teams.saveContext: each change is a new version; cleared
     "name": "Finance",
   },
   {
-    "condensed": null,
-    "condensedVersion": null,
     "context": null,
     "contextUpdatedBy": "ann",
     "contextVersion": 2,
     "createdBy": "ann",
     "id": "00000000-0000-4000-8000-00000000de51",
     "name": "design",
+  },
+]
+`;
+
+exports[`scenarios: t-z teams.saveSummary: kept and current again, unless it was marked again while it was written 1`] = `
+[
+  true,
+  false,
+  false,
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "staleSince": null,
+    "summary": "sealed-ann-2",
+  },
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "staleSince": {
+      "$date": "2026-12-01T08:10:00.000Z",
+    },
+    "summary": "sealed-cat",
   },
 ]
 `;
@@ -401,10 +419,153 @@ exports[`scenarios: t-z teams.sharesOf: the teams a thing is shared with 1`] = `
 ]
 `;
 
+exports[`scenarios: t-z teams.sharesWith: everything a team is shared 1`] = `
+[
+  [
+    {
+      "access": "editor",
+      "changes": null,
+      "kind": "prompt_library",
+      "ownerSubject": "bob",
+      "resourceId": "00000000-0000-4000-8000-0000000000d0",
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+    },
+    {
+      "access": "viewer",
+      "changes": null,
+      "kind": "space",
+      "ownerSubject": "ann",
+      "resourceId": "00000000-0000-4000-8000-0000000000c0",
+      "teamId": "00000000-0000-4000-8000-00000000f1a0",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.staleSummaries: those due since before the hour, longest first, up to the limit 1`] = `
+[
+  [
+    {
+      "staleSince": {
+        "$date": "2026-12-01T08:10:00.000Z",
+      },
+      "subject": "cat",
+    },
+    {
+      "staleSince": {
+        "$date": "2026-12-01T08:40:00.000Z",
+      },
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "staleSince": {
+        "$date": "2026-12-01T08:10:00.000Z",
+      },
+      "subject": "cat",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z teams.summariesStaleForTeam: every active member is marked, and nobody only asked or gone 1`] = `
+[
+  2,
+  0,
+  [
+    {
+      "staleSince": {
+        "$date": "2026-12-01T08:10:00.000Z",
+      },
+      "subject": "cat",
+    },
+    {
+      "staleSince": {
+        "$date": "2026-12-01T09:20:00.000Z",
+      },
+      "subject": "ann",
+    },
+    {
+      "staleSince": {
+        "$date": "2026-12-01T09:20:00.000Z",
+      },
+      "subject": "bob",
+    },
+  ],
+  2,
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "staleSince": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "summary": null,
+  },
+]
+`;
+
+exports[`scenarios: t-z teams.summaryOf: a person’s summary, or null when they never had one 1`] = `
+[
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "staleSince": {
+      "$date": "2026-12-01T08:40:00.000Z",
+    },
+    "summary": "sealed-ann",
+  },
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "staleSince": null,
+    "summary": "sealed-bob",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: t-z teams.summaryStaleFor: one person is marked, with or without a summary so far 1`] = `
+[
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "staleSince": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "summary": "sealed-bob",
+  },
+  {
+    "builtAt": null,
+    "staleSince": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "summary": null,
+  },
+  {
+    "builtAt": {
+      "$date": "2026-12-01T09:00:00.000Z",
+    },
+    "staleSince": {
+      "$date": "2026-12-01T09:20:00.000Z",
+    },
+    "summary": null,
+  },
+]
+`;
+
 exports[`scenarios: t-z teams.unshare: the share and the grants it made go; a grant given by name stays 1`] = `
 [
-  true,
-  false,
+  [
+    "bob",
+  ],
+  null,
   [
     "dan: space c0 viewer",
   ],

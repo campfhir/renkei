@@ -1,26 +1,18 @@
-/* eslint-disable @typescript-eslint/consistent-type-assertions -- a fake model, and a bare context for tools that read only who is asking and where */
+/* eslint-disable @typescript-eslint/consistent-type-assertions -- a bare context for tools that read only who is asking and where */
 /**
  * Teams of people, against a real database: anyone forms a team and leads
  * it; people are asked and say yes or no; a member leaves and can be asked
  * again; only a leader — or an administrator, who is on no list — manages
  * people and writes the context; and what a member's chats and bots carry
- * of a team is its shorter version, once for everyone, until the context
- * changes.
+ * is one summary of all their teams, rewritten when a change makes it due.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import { ok } from '@campfhir/safe-functions/helpers';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
-import type { ResolvedLlm } from '@renkei/agent-llm';
-import {
-  readTeamContext,
-  teamsForPrompt,
-  writeCondensedTeamContext,
-} from '@renkei/agents/team-context';
+import { buildTeamSummary, readTeamContext, teamsForPrompt } from '@renkei/agents/team-context';
 import { ROLE_OPERATOR, ROLE_USER } from '@/lib/access';
 import { upsertIdentity } from '@/lib/identity';
-import { condenseContext } from '@/lib/context/condense';
 import { createLocalToolSet, type LocalToolContext } from '@/lib/chat/local-tools';
 import {
   GET_TEAM_CONTEXT_TOOL,
@@ -28,7 +20,6 @@ import {
   SET_TEAM_CONTEXT_TOOL,
   teamTools,
 } from '@/lib/chat/platform-tools/teams';
-import { DEFAULT_TEAM_CONDENSE_PROMPT, teamCondensePrompt } from './context';
 import {
   answerInvitation,
   createTeam,
@@ -80,7 +71,6 @@ describe('teams of people', () => {
     await answerInvitation(bob, team.id, true);
     return { ann, bob, team };
   };
-  const none = () => {};
 
   it('whoever forms a team leads it; a name is one team’s', async () => {
     const ann = await person('Ann');
@@ -152,7 +142,7 @@ describe('teams of people', () => {
       await setTeamRole(bob, team.id, bob.subject, 'leader'),
       await renameTeam(bob, team.id, 'Bob’s team'),
       await deleteTeam(bob, team.id),
-      await writeContextOfTeam(bob, team.id, CONTEXT, none),
+      await writeContextOfTeam(bob, team.id, CONTEXT),
     ]) {
       expect(refused).toMatchObject({ ok: false, status: 403 });
     }
@@ -191,42 +181,22 @@ describe('teams of people', () => {
 
     expect(await setTeamRole(admin, team.id, bob.subject, 'leader')).toEqual({ ok: true });
     expect(await removeFromTeam(admin, team.id, ann.subject)).toEqual({ ok: true });
-    expect(await writeContextOfTeam(admin, team.id, CONTEXT, none)).toMatchObject({ ok: true });
+    expect(await writeContextOfTeam(admin, team.id, CONTEXT)).toMatchObject({ ok: true });
     // A plain person who is on no team sees no others.
     expect((await listTeams(await person('Dee'))).others).toEqual([]);
   });
 
   describe('its context', () => {
-    const deferred = () => {
-      const tasks: (() => Promise<void>)[] = [];
-      return { defer: (task: () => Promise<void>) => void tasks.push(task), tasks };
-    };
-    const modelAnswering = (text: string) => {
-      const complete = jest.fn(async () =>
-        ok({
-          usage: { inputTokens: 700, outputTokens: 40 },
-          content: [{ type: 'text' as const, text }],
-        })
-      );
-      return {
-        llm: {
-          provider: { complete },
-          providerName: 'stub',
-          model: 'stub-1',
-        } as unknown as ResolvedLlm,
-        complete,
-      };
-    };
-
     it('is kept encrypted, bound to its team, and read back as written by its members', async () => {
       const { ann, bob, team } = await staffed();
-      const { defer, tasks } = deferred();
-      expect(await writeContextOfTeam(ann, team.id, `  ${CONTEXT}\r\n`, defer)).toEqual({
+      expect(await writeContextOfTeam(ann, team.id, `  ${CONTEXT}\r\n`)).toEqual({
         ok: true,
         markdown: CONTEXT,
       });
-      // Every change has a shorter version written, after the answer has gone back.
-      expect(tasks).toHaveLength(1);
+      // Every member's summary of their teams is due a rewrite.
+      for (const member of [ann, bob]) {
+        expect((await getDataStore().teams.summaryOf(member.subject))?.staleSince).not.toBeNull();
+      }
 
       const row = await getDataStore().teams.get(team.id);
       expect(row?.context).not.toContain('close the books');
@@ -239,45 +209,57 @@ describe('teams of people', () => {
       expect((await readTeamContext(other.id)).unavailable).toBe(true);
     });
 
-    it('goes with every member as its shorter version, until the context changes', async () => {
+    it('goes with a member as one summary of all their teams, rewritten when it is due', async () => {
       const { ann, bob, team } = await staffed();
-      const saved = await writeContextOfTeam(ann, team.id, CONTEXT, none);
-      if (!saved.ok) throw new Error(saved.error);
-      // Until the shorter version is written, the context itself is carried.
-      expect(await teamsForPrompt(bob.subject)).toBe(`Team “${team.name}”:\n${CONTEXT}`);
+      await writeContextOfTeam(ann, team.id, CONTEXT);
+      const first = `Team “${team.name}”:\n${CONTEXT}`;
+      // Before a summary is written, the context itself is carried.
+      expect(await teamsForPrompt(bob.subject)).toBe(first);
 
-      const { llm, complete } = modelAnswering('Closes the books; numbers first.');
-      const ledger = jest.spyOn(getDataStore().usage, 'recordLlmCall');
-      const condensed = await condenseContext({
-        markdown: saved.markdown,
-        ledger: { purpose: 'team_context' },
-        prompt: await teamCondensePrompt(),
-        llm,
-      });
-      // Under the built-in wording while the organization has none of its own.
-      expect(complete).toHaveBeenCalledWith(
-        expect.objectContaining({ system: DEFAULT_TEAM_CONDENSE_PROMPT })
+      const due = async () => {
+        const since = (await getDataStore().teams.summaryOf(bob.subject))?.staleSince;
+        if (!since) throw new Error('not due');
+        return since;
+      };
+      const summarize = jest.fn(async (_contexts: string) => 'Closes the books; ships the ledger.');
+      // What fits is carried as it is: no model is asked.
+      expect(await buildTeamSummary(bob.subject, await due(), new Date(), summarize)).toBe(
+        'copied'
       );
-      // On the ledger as the organization's, under no person's name.
-      expect(ledger).toHaveBeenCalledWith(
-        expect.objectContaining({ purpose: 'team_context', agentId: null })
+      expect(summarize).not.toHaveBeenCalled();
+      expect(await teamsForPrompt(bob.subject)).toBe(first);
+
+      // A second team with a long context: until the rewrite, what they had.
+      const second = await teamNamed(ann);
+      await inviteToTeam(ann, second.id, bob.subject);
+      await answerInvitation(bob, second.id, true);
+      await writeContextOfTeam(ann, second.id, `We ship the ledger. ${'Detail. '.repeat(250)}`);
+      expect(await teamsForPrompt(bob.subject)).toBe(first);
+      expect(await buildTeamSummary(bob.subject, await due(), new Date(), summarize)).toBe(
+        'written'
       );
-      expect(ledger.mock.calls.at(-1)?.[0].subject).not.toBe(ann.subject);
-      ledger.mockRestore();
+      // One call for the person, with every team of theirs in it.
+      expect(summarize).toHaveBeenCalledTimes(1);
+      expect(summarize.mock.calls[0]?.[0]).toContain(team.name);
+      expect(summarize.mock.calls[0]?.[0]).toContain(second.name);
+      expect(await teamsForPrompt(bob.subject)).toBe('Closes the books; ships the ledger.');
+      // Another's summary does not open as theirs.
+      const sealed = (await getDataStore().teams.summaryOf(bob.subject))?.summary ?? null;
+      expect(sealed).not.toContain('ledger');
 
-      expect(await writeCondensedTeamContext(team.id, 1, condensed ?? '')).toBe(true);
-      const carried = `Team “${team.name}”:\nCloses the books; numbers first.`;
-      // Written once, read by every member.
-      expect(await teamsForPrompt(bob.subject)).toBe(carried);
-      expect(await teamsForPrompt(ann.subject)).toBe(carried);
+      // No model to ask: it stays due, and they keep what they had.
+      await writeContextOfTeam(ann, team.id, `${CONTEXT}\nAlso payroll.`);
+      expect(await buildTeamSummary(bob.subject, await due(), new Date(), async () => null)).toBe(
+        'deferred'
+      );
+      expect(await teamsForPrompt(bob.subject)).toBe('Closes the books; ships the ledger.');
 
-      await writeContextOfTeam(ann, team.id, `${CONTEXT}\nAlso payroll.`, none);
-      expect(await teamsForPrompt(bob.subject)).toContain('Also payroll.');
-      expect(await writeCondensedTeamContext(team.id, 1, 'stale')).toBe(false);
-
-      // Someone who leaves stops carrying it.
+      // Someone who leaves stops carrying it at once: what is left is their other team's.
+      await removeFromTeam(bob, second.id, bob.subject);
+      expect(await teamsForPrompt(bob.subject)).toBe(`${first}\nAlso payroll.`);
       await removeFromTeam(bob, team.id, bob.subject);
       expect(await teamsForPrompt(bob.subject)).toBeNull();
+      expect(await buildTeamSummary(bob.subject, await due(), new Date(), summarize)).toBe('empty');
     });
 
     describe('from a chat', () => {

@@ -11,9 +11,6 @@ export interface TeamRecord {
   /** Counts every change to the context, from 0. */
   contextVersion: number;
   contextUpdatedBy: string | null;
-  /** The shorter version, sealed, and the context version it was written from. */
-  condensed: string | null;
-  condensedVersion: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -53,8 +50,23 @@ export interface TeamContextRecord {
   name: string;
   context: string;
   contextVersion: number;
-  condensed: string | null;
-  condensedVersion: number | null;
+}
+
+/** What a person's chats carry of all their teams together (migration 273). */
+export interface TeamSummaryRecord {
+  /** Sealed; null when none of their teams has a context, or none is written yet. */
+  summary: string | null;
+  /** When it was last written; null before the first time. */
+  builtAt: Date | null;
+  /** Since when it is due a rewrite; null when it is current. */
+  staleSince: Date | null;
+}
+
+/** A thing a team is shared, as a grant names it. */
+export interface TeamShareRef {
+  kind: TeamShareKind;
+  resourceId: string;
+  ownerSubject: string;
 }
 
 /** What can be shared with a team: a bot, or one of the things `resource_access_grants` covers. */
@@ -126,8 +138,6 @@ export interface TeamStore {
   ): Promise<'changed' | 'last_leader' | 'missing'>;
   /** Replace the context (null clears it); the new version, or null for no such team. */
   saveContext(teamId: string, sealed: string | null, by: string): Promise<number | null>;
-  /** Keep the shorter version if the context is still at `version`. */
-  saveCondensed(teamId: string, version: number, sealed: string): Promise<boolean>;
   /** The written contexts of the teams a person is active in, by team name. */
   contextsFor(subject: string): Promise<TeamContextRecord[]>;
   /** The active members' subjects, in order. */
@@ -139,15 +149,42 @@ export interface TeamStore {
    * in order.
    */
   shareWith(share: TeamShare): Promise<string[]>;
-  /** Stop sharing: the share and every grant it made go. True when it was shared. */
-  unshare(teamId: string, kind: TeamShareKind, resourceId: string): Promise<boolean>;
+  /**
+   * Stop sharing: the share and every grant it made go. Who lost theirs,
+   * in order; null when it was not shared.
+   */
+  unshare(teamId: string, kind: TeamShareKind, resourceId: string): Promise<string[] | null>;
+  /** Everything a team is shared, by kind and id. */
+  sharesWith(teamId: string): Promise<TeamShare[]>;
   /** The teams a thing is shared with, by team name. */
   sharesOf(kind: TeamShareKind, resourceId: string): Promise<TeamShareOfResource[]>;
   /**
    * Give a person the grants of everything shared with a team, as when
-   * they join: all but what they own or already have. How many were made.
+   * they join: all but what they own or already have. What they were newly
+   * granted, by kind and id.
    */
-  grantSharesTo(teamId: string, subject: string): Promise<number>;
-  /** Take from a person every grant a team gave them, as when they leave. How many went. */
-  revokeSharesFrom(teamId: string, subject: string): Promise<number>;
+  grantSharesTo(teamId: string, subject: string): Promise<TeamShareRef[]>;
+  /** Take from a person every grant a team gave them, as when they leave. What went, by kind and id. */
+  revokeSharesFrom(teamId: string, subject: string): Promise<TeamShareRef[]>;
+  /**
+   * Mark the summary of every active member of a team as due a rewrite.
+   * `drop` also takes the summary they have, when it may say what is no
+   * longer theirs to carry (the team is going). How many.
+   */
+  summariesStaleForTeam(teamId: string, now: Date, drop?: boolean): Promise<number>;
+  /** Mark one person's summary as due a rewrite; `drop` as above (they left a team). */
+  summaryStaleFor(subject: string, now: Date, drop?: boolean): Promise<void>;
+  /** Whose summaries have been due since before `before`, longest first. */
+  staleSummaries(before: Date, limit: number): Promise<{ subject: string; staleSince: Date }[]>;
+  /**
+   * Keep a person's summary (null: their teams say nothing). It is current
+   * again only if nothing marked it after `staleSince`; true when it is.
+   */
+  saveSummary(
+    subject: string,
+    sealed: string | null,
+    staleSince: Date,
+    now: Date
+  ): Promise<boolean>;
+  summaryOf(subject: string): Promise<TeamSummaryRecord | null>;
 }
