@@ -187,6 +187,7 @@ describe('registerKnowledgeTools', () => {
       metadata: { title: 'On-call' },
       distance: 0.2,
       matched: 'both',
+      words: 'all',
     };
     mockSearch.mockResolvedValueOnce({
       ok: true,

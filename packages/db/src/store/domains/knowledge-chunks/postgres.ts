@@ -21,6 +21,7 @@ interface CandidateRow {
   score?: number | string | null;
   semantic_hit?: boolean | null;
   lexical_hit?: boolean | null;
+  every_word?: boolean | null;
 }
 
 function candidateFromRow(row: CandidateRow): ChunkCandidate {
@@ -37,6 +38,7 @@ function candidateFromRow(row: CandidateRow): ChunkCandidate {
     score: row.score === undefined || row.score === null ? null : Number(row.score),
     semanticHit: row.semantic_hit ?? null,
     lexicalHit: row.lexical_hit ?? null,
+    everyWord: row.every_word ?? null,
   };
 }
 
@@ -231,6 +233,14 @@ export function postgresKnowledgeChunks(db: () => Kysely<DB>): KnowledgeChunkSto
       // backfill has not reached (search_text NULL) never match that arm.
       // The fused score is RRF over the two rank positions; a row only one
       // arm proposed scores as if the other ranked it nowhere.
+      //
+      // A websearch parse asks for every word, which a long query seldom
+      // finds. So when nothing has them all, and only then (the NOT EXISTS
+      // is a one-time filter: the second scan is not run otherwise), the
+      // arm takes rows holding at least half of the query's words, those
+      // with more of them first. A row with every word is listed before
+      // any other: the nearest vector is near whatever was asked, and RRF
+      // alone ties it with the one row that says what was typed.
       const iterative = await canScanIteratively();
       const rows = await db()
         .transaction()
@@ -246,7 +256,16 @@ export function postgresKnowledgeChunks(db: () => Kysely<DB>): KnowledgeChunkSto
           // strict order, because the arm's rank is its row order.
           if (iterative) await sql`SET LOCAL hnsw.iterative_scan = strict_order`.execute(trx);
           return sql<CandidateRow>`
-          WITH semantic AS (
+          WITH words AS (
+            SELECT websearch_to_tsquery(${lexicalConfig}::regconfig, ${text}) AS every,
+                   lexemes,
+                   (SELECT string_agg(
+                             '''' || replace(replace(lexeme, '\\', '\\\\'), '''', '''''') || '''',
+                             ' | ')::tsquery
+                    FROM unnest(lexemes) AS lexeme) AS some
+            FROM (SELECT tsvector_to_array(to_tsvector(${lexicalConfig}::regconfig, ${text})) AS lexemes) AS parsed
+          ),
+          semantic AS (
             SELECT id,
                    (embedding <=> ${vector}::vector) AS distance,
                    row_number() OVER (ORDER BY embedding <=> ${vector}::vector) AS rank
@@ -255,14 +274,41 @@ export function postgresKnowledgeChunks(db: () => Kysely<DB>): KnowledgeChunkSto
             ORDER BY distance
             LIMIT ${overfetch}
           ),
-          lexical AS (
+          every_word AS (
             SELECT id,
-                   row_number() OVER (ORDER BY ts_rank_cd(search_text, query) DESC) AS rank
-            FROM knowledge_chunks, websearch_to_tsquery(${lexicalConfig}::regconfig, ${text}) AS query
+                   row_number() OVER (ORDER BY ts_rank_cd(search_text, words.every) DESC) AS rank
+            FROM knowledge_chunks, words
             WHERE ${where}
-              AND search_text @@ query
-            ORDER BY ts_rank_cd(search_text, query) DESC
+              AND search_text @@ words.every
+            ORDER BY ts_rank_cd(search_text, words.every) DESC
             LIMIT ${overfetch}
+          ),
+          most_words AS (
+            SELECT id,
+                   row_number() OVER (ORDER BY held DESC, density DESC) AS rank
+            FROM (
+              SELECT id,
+                     ts_rank_cd(search_text, words.some) AS density,
+                     cardinality(ARRAY(
+                       SELECT unnest(words.lexemes)
+                       INTERSECT
+                       SELECT unnest(tsvector_to_array(search_text))
+                     )) AS held,
+                     cardinality(words.lexemes) AS asked
+              FROM knowledge_chunks, words
+              WHERE NOT EXISTS (SELECT 1 FROM every_word)
+                AND cardinality(words.lexemes) > 1
+                AND ${where}
+                AND search_text @@ words.some
+            ) AS partial
+            WHERE held * 2 >= asked
+            ORDER BY held DESC, density DESC
+            LIMIT ${overfetch}
+          ),
+          lexical AS (
+            SELECT id, rank, true AS every_word FROM every_word
+            UNION ALL
+            SELECT id, rank, false AS every_word FROM most_words
           ),
           fused AS (
             SELECT COALESCE(semantic.id, lexical.id) AS id,
@@ -270,14 +316,15 @@ export function postgresKnowledgeChunks(db: () => Kysely<DB>): KnowledgeChunkSto
                      + COALESCE(1.0 / (${rrfK} + lexical.rank), 0) AS score,
                    semantic.distance AS distance,
                    (semantic.id IS NOT NULL) AS semantic_hit,
-                   (lexical.id IS NOT NULL) AS lexical_hit
+                   (lexical.id IS NOT NULL) AS lexical_hit,
+                   COALESCE(lexical.every_word, false) AS every_word
             FROM semantic FULL OUTER JOIN lexical ON semantic.id = lexical.id
           )
           SELECT c.provider, c.ref_id, c.content, c.metadata, c.keywords, c.source_at,
                  COALESCE(fused.distance, c.embedding <=> ${vector}::vector) AS distance,
-                 fused.score, fused.semantic_hit, fused.lexical_hit
+                 fused.score, fused.semantic_hit, fused.lexical_hit, fused.every_word
           FROM fused JOIN knowledge_chunks c ON c.id = fused.id
-          ORDER BY fused.score DESC, distance ASC
+          ORDER BY fused.every_word DESC, fused.score DESC, distance ASC
           LIMIT ${overfetch}
         `.execute(trx);
         });

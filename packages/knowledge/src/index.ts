@@ -80,11 +80,15 @@ export {
   type BatchOutcome,
 } from './reindex';
 
+import { closeDistance, type WordsMatched } from './relevance';
+
 export {
   relevanceOf,
+  closeDistance,
   RELEVANCE_LABELS,
   DEFAULT_RELEVANCE_BANDS,
   type Relevance,
+  type WordsMatched,
 } from './relevance';
 
 export {
@@ -118,6 +122,8 @@ export interface KnowledgeHit {
    */
   score: number;
   matched: MatchKind;
+  /** How many of the query's words it holds; `none` when meaning alone found it, or on a browse row. */
+  words: WordsMatched;
   /** The object's LLM-extracted search terms (keywords.ts); empty when none were extracted. */
   keywords: string[];
   /** The source document's own date, when the connector recorded one. */
@@ -146,7 +152,7 @@ export interface KnowledgeSearchResult {
    */
   unverified: number;
   /**
-   * Candidates the vector proposed beyond `maxDistance` with no lexical
+   * Candidates the vector proposed beyond the close band of `maxDistance` with no lexical
    * match to vouch for them — dropped before the gate (never verified,
    * never disclosed) and counted, so a caller can say "there were weaker
    * matches" instead of presenting nothing as if nothing were near.
@@ -192,8 +198,9 @@ export interface SearchOptions {
   /** The sources the reader has taken up — see CandidateFilters. */
   memberScopes?: readonly MemberScope[];
   /**
-   * Cosine distance past which a semantic-only candidate is dropped and
-   * counted in `weak` (KnowledgeTuning.maxDistance). A candidate the
+   * The organization's cutoff (KnowledgeTuning.maxDistance). A
+   * semantic-only candidate past its "good" band (closeDistance) is
+   * dropped and counted in `weak`. A candidate the
    * lexical arm matched is kept whatever its distance: an exact token
    * match is precisely the case where the vector is wrong about distance.
    * Omitted/null means no cutoff.
@@ -308,6 +315,7 @@ function toHit(row: ChunkCandidate, contentKey: Buffer | null): KnowledgeHit {
     distance: Number(row.distance),
     score: Number.isFinite(score) ? score : 0,
     matched: matchKindOf(row),
+    words: row.lexicalHit !== true ? 'none' : row.everyWord === true ? 'all' : 'some',
     keywords: Array.isArray(row.keywords)
       ? row.keywords.filter((keyword): keyword is string => typeof keyword === 'string')
       : [],
@@ -492,6 +500,7 @@ export async function searchKnowledge(
       ? options.maxDistance
       : null;
 
+  const close = closeDistance(maxDistance);
   // Rows the vector proposed beyond the relevance cutoff. They are counted
   // only after the access gate, so the figure never includes a document the
   // reader may not see.
@@ -505,10 +514,11 @@ export async function searchKnowledge(
     ) {
       return false;
     }
-    // The cutoff applies to what the vector alone proposed. A lexical
-    // match vouches for a row whatever its distance — that IS the case
-    // the lexical arm exists for.
-    if (maxDistance !== null && row.lexicalHit !== true && row.distance > maxDistance) {
+    // The cutoff applies to what the vector alone proposed, and for those
+    // it is the "good" band, not the whole cutoff (closeDistance). A
+    // lexical match vouches for a row whatever its distance — that IS the
+    // case the lexical arm exists for.
+    if (close !== null && row.lexicalHit !== true && row.distance > close) {
       weakRows.push(row);
       return false;
     }

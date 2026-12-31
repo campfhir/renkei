@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-31',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Library search ranks what holds your words first',
+        detail:
+          'A search now lists the items that contain every word you typed before anything found by meaning alone, and when nothing has every word it looks for items with most of them. Results found by meaning alone are listed only when they are a close match; the rest sit behind the weaker-matches link. Each row says whether every word or only some of your words appear. Mail, calendar, Teams and SharePoint are asked without filler words such as "and".',
+      },
+      {
+        kind: 'changed',
+        title: 'Library: Meetings and Messages',
+        detail:
+          "The Library's Meetings tab now holds your calendar's events together with Zoom's summaries and transcripts, and a new Messages tab holds WebEx messages and, searched live, your Teams chats and channels. The Events tab is gone. The words of your search are highlighted only where a word starts with one, and filler words like \"and\" are no longer highlighted.",
+      },
+      {
         kind: 'added',
         title: 'Network share files in the Library',
         detail:

@@ -197,9 +197,11 @@ export function EmbeddingsForm() {
             className={`${inputClass} font-mono`}
           />
           <p className={hintClass}>
-            Matches farther than this are dropped and reported as a count, and result grades (strong
-            / good / possible) are scaled to it. Model-specific: around 0.55 suits bge or e5, around
-            0.75 suits text-embedding-3. Keyword matches are always kept.
+            Result grades (strong / good / possible) are scaled to it. A result found by meaning
+            alone is listed only when it grades good or better, within three quarters of this
+            distance; the rest are reported as a count. Model-specific: around 0.55 suits bge or e5,
+            around 0.75 suits text-embedding-3. Results holding the words searched for are always
+            kept.
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm">

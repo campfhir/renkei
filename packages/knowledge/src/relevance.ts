@@ -27,7 +27,42 @@ export const RELEVANCE_LABELS: Record<Relevance, string> = {
   weak: 'Weak match',
 };
 
-export function relevanceOf(distance: number, maxDistance?: number | null): Relevance {
+/** How many of the query's words a hit holds: all of them, at least half, or it was found by meaning alone. */
+export type WordsMatched = 'all' | 'some' | 'none';
+
+/**
+ * Past this distance a hit found by meaning alone is not listed: where
+ * "good" ends, as a fraction of the configured cutoff. The nearest vectors
+ * are near whatever was asked, so everything up to the cutoff is far more
+ * than what answers the question. Null with no cutoff configured.
+ */
+export function closeDistance(maxDistance?: number | null): number | null {
+  return typeof maxDistance === 'number' && Number.isFinite(maxDistance) && maxDistance > 0
+    ? maxDistance * RELATIVE_BANDS.good
+    : null;
+}
+
+const ORDER: readonly Relevance[] = ['weak', 'possible', 'good', 'strong'];
+const atLeast = (grade: Relevance, floor: Relevance): Relevance =>
+  ORDER.indexOf(grade) < ORDER.indexOf(floor) ? floor : grade;
+
+/**
+ * The distance's band, raised by the words: a hit holding every word of
+ * the query is a good match however far its vector sits, and one holding
+ * most of them is at least a possible one.
+ */
+export function relevanceOf(
+  distance: number,
+  maxDistance?: number | null,
+  words: WordsMatched = 'none'
+): Relevance {
+  const byDistance = distanceBand(distance, maxDistance);
+  if (words === 'all') return atLeast(byDistance, 'good');
+  if (words === 'some') return atLeast(byDistance, 'possible');
+  return byDistance;
+}
+
+function distanceBand(distance: number, maxDistance?: number | null): Relevance {
   if (!Number.isFinite(distance)) return 'weak';
   const bands =
     typeof maxDistance === 'number' && Number.isFinite(maxDistance) && maxDistance > 0

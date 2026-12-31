@@ -135,7 +135,7 @@ const embedder = { embed: async () => ({ ok: true as const, val: [[0.1, 0.2]] })
 function row(
   refId: string,
   distance: number,
-  arms: { semantic?: boolean; lexical?: boolean } = { semantic: true }
+  arms: { semantic?: boolean; lexical?: boolean; every?: boolean } = { semantic: true }
 ): Record<string, unknown> {
   return {
     provider: 'confluence',
@@ -146,6 +146,7 @@ function row(
     score: 1 / (60 + 1),
     semantic_hit: arms.semantic ?? false,
     lexical_hit: arms.lexical ?? false,
+    every_word: arms.every ?? arms.lexical ?? false,
     source_at: null,
   };
 }
@@ -297,17 +298,20 @@ describe('hybrid retrieval', () => {
     const sqlText = renderedSql();
     expect(sqlText).toContain('embedding <=>');
     expect(sqlText).toContain('websearch_to_tsquery');
-    expect(sqlText).toContain('search_text @@ query');
+    expect(sqlText).toContain('search_text @@ words.every');
+    // Most of the words, asked only when nothing holds them all.
+    expect(sqlText).toContain('NOT EXISTS (SELECT 1 FROM every_word)');
     expect(sqlText).toContain('FULL OUTER JOIN');
-    expect(sqlText).toContain('ORDER BY fused.score DESC');
+    expect(sqlText).toContain('ORDER BY fused.every_word DESC, fused.score DESC');
     // The raw query reaches the lexical parser as a bound value, never as SQL text.
     expect(allValues()).toContain('ENG-787 printers');
   });
 
-  it('applies the same filters to both arms', async () => {
+  it('applies the same filters to every arm', async () => {
     await searchKnowledge({ ...baseOptions, sources: [{ provider: 'jira' }] });
     const sqlText = renderedSql();
-    expect(sqlText.split('provider =').length - 1).toBe(2);
+    // The vector's, every word's and most words'.
+    expect(sqlText.split('provider =').length - 1).toBe(3);
   });
 
   it('raises hnsw.ef_search before running the query, every search is filtered', async () => {
@@ -352,6 +356,17 @@ describe('hybrid retrieval', () => {
     if (!result.ok) return;
     expect(result.val.hits.map((hit) => hit.matched)).toEqual(['both', 'lexical', 'semantic']);
   });
+
+  it('says how many of the query’s words each hit holds', async () => {
+    rows = [
+      row('every', 0.9, { lexical: true }),
+      row('most', 0.9, { lexical: true, every: false }),
+      row('meaning', 0.2),
+    ];
+    const result = await searchKnowledge({ ...baseOptions });
+    if (!result.ok) throw new Error('the search failed');
+    expect(result.val.hits.map((hit) => hit.words)).toEqual(['all', 'some', 'none']);
+  });
 });
 
 describe('distance cutoff', () => {
@@ -362,6 +377,18 @@ describe('distance cutoff', () => {
     if (!result.ok) return;
     expect(result.val.hits.map((hit) => hit.refId)).toEqual(['near']);
     expect(result.val.weak).toBe(2);
+  });
+
+  it('lists what meaning alone found only where it is close: three quarters of the cutoff', async () => {
+    rows = [
+      row('close', 0.59),
+      row('inside the cutoff', 0.7),
+      row('most words', 0.7, { lexical: true, every: false }),
+    ];
+    const result = await searchKnowledge({ ...baseOptions, maxDistance: 0.8 });
+    if (!result.ok) throw new Error('the search failed');
+    expect(result.val.hits.map((hit) => hit.refId)).toEqual(['close', 'most words']);
+    expect(result.val.weak).toBe(1);
   });
 
   it('keeps a lexical match whatever its distance', async () => {
