@@ -641,7 +641,7 @@ RUN : "forced refresh 2026-12-30" && \
     apt-get update && \
     apt-get upgrade -y --no-install-recommends && \
     apt-get install -y --no-install-recommends \
-      dumb-init ca-certificates util-linux \
+      dumb-init ca-certificates libnss3-tools util-linux \
       git ripgrep openssh-client \
       python3 python3-venv python3-pip \
       build-essential pkg-config \
@@ -649,7 +649,7 @@ RUN : "forced refresh 2026-12-30" && \
       podman netavark aardvark-dns iptables && \
     rm -rf /var/lib/apt/lists/* && \
     npm install -g pnpm@${PNPM_VERSION} && \
-    setpriv --version >/dev/null && podman --version >/dev/null
+    setpriv --version >/dev/null && podman --version >/dev/null && command -v certutil >/dev/null
 
 # Podman: the container engine an ORCHESTRATED sandbox runs inside itself
 # for code project services (docker/sandbox-entrypoint.sh starts it;

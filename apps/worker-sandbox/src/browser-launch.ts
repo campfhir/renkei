@@ -12,9 +12,14 @@
  * script runner's `userns` network isolation needs); where it cannot, the
  * browser still runs unprivileged, and the log says its own sandbox is off.
  * SANDBOX_BROWSER_CHROMIUM_SANDBOX=true|false overrides the probe.
+ *
+ * The certificate authorities this machine was given beyond the public
+ * ones (an egress proxy that re-signs https) reach the browser as an NSS
+ * database under its HOME: browser-trust.ts.
  */
 import { spawn } from 'node:child_process';
 import { chromium, type LaunchOptions } from 'playwright-core';
+import { browserTrustHome } from './browser-trust';
 import { logger } from './logger';
 
 const DEFAULT_BROWSER_UID = 1002;
@@ -32,23 +37,32 @@ export function planBrowserLaunch(input: {
   isRoot: boolean;
   /** Whether the browser uid can create a user namespace. */
   userns: boolean;
+  /** Where `.pki/nssdb` with the machine's added authorities is, if any. */
+  trustHome?: string | null;
 }): BrowserLaunchPlan {
-  const { env, isRoot, userns } = input;
+  const { env, isRoot, userns, trustHome } = input;
   const pinned = env.SANDBOX_BROWSER_EXECUTABLE?.trim() || undefined;
   const launcher = env.SANDBOX_BROWSER_LAUNCHER?.trim() || undefined;
   const override = env.SANDBOX_BROWSER_CHROMIUM_SANDBOX?.trim().toLowerCase();
   const wantSandbox = override === 'true' ? true : override === 'false' ? false : userns;
 
   if (isRoot && launcher) {
+    const launcherEnv = {
+      // Unset, the launcher finds the headless shell the image installs.
+      ...(pinned ? { SANDBOX_BROWSER_BINARY: pinned } : {}),
+      // The launcher gives each browser a HOME of its own and copies this in.
+      ...(trustHome ? { SANDBOX_BROWSER_TRUST_HOME: trustHome } : {}),
+    };
     return {
       executablePath: launcher,
-      // Unset, the launcher finds the headless shell the image installs.
-      ...(pinned ? { env: { SANDBOX_BROWSER_BINARY: pinned } } : {}),
+      ...(Object.keys(launcherEnv).length > 0 ? { env: launcherEnv } : {}),
       chromiumSandbox: wantSandbox,
     };
   }
   return {
     ...(pinned ? { executablePath: pinned } : {}),
+    // No launcher: the browser reads the database where it was made.
+    ...(trustHome ? { env: { HOME: trustHome } } : {}),
     // Without the launcher a root browser cannot use Chromium's sandbox
     // (it refuses to start as root with it on).
     chromiumSandbox: isRoot ? false : wantSandbox,
@@ -92,6 +106,7 @@ export async function launchChromium(options: LaunchOptions) {
     env: process.env,
     isRoot,
     userns: await browserUserNamespaces(),
+    trustHome: await browserTrustHome(),
   });
   if (plan.warning) logger.warn('{warning}', { warning: plan.warning });
   if (!plan.chromiumSandbox) {
