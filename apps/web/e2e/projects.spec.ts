@@ -1072,7 +1072,9 @@ test.describe('a public project', () => {
       // Brought into view first: the card goes when the page moves under it.
       await timeline.scrollIntoViewIfNeeded();
       await painted(page);
-      await timeline.getByText('Design signed off', { exact: true }).hover();
+      // The row's own name: the card names the row too, and may already be
+      // up, the pointer resting where the colour button was pressed.
+      await timeline.getByText('Design signed off', { exact: true }).first().hover();
       await expect(timeline.getByRole('tooltip')).toContainText('0 of 1 deliverable done');
       await reviewShot(page, { path: testInfo.outputPath('timeline.png') });
 
