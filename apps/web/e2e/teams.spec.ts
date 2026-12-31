@@ -24,7 +24,7 @@ test('teams: form one, ask someone in, write its context', async ({ page, person
   const colleague = await createPerson(request, { displayName: `Cora Colleague ${tag}` });
   const teamName = `Finance ${tag}`;
 
-  await page.goto('/teams');
+  await page.goto('/preferences/teams');
   await hydrated(page);
   const main = page.getByRole('main');
   await main.getByRole('button', { name: 'New team' }).click();
@@ -33,7 +33,7 @@ test('teams: form one, ask someone in, write its context', async ({ page, person
   await dialog.getByRole('textbox', { name: 'Team name' }).fill(teamName);
   await dialog.getByRole('button', { name: 'Create' }).click();
 
-  await page.waitForURL(/\/teams\/[0-9a-f-]{36}$/);
+  await page.waitForURL(/\/preferences\/teams\/[0-9a-f-]{36}$/);
   await hydrated(page);
   await expect(main.getByRole('heading', { name: teamName })).toBeVisible();
   const people = main.getByRole('region', { name: 'People' });
@@ -46,7 +46,7 @@ test('teams: form one, ask someone in, write its context', async ({ page, person
     (sent) => sent.method() === 'POST' && /\/api\/teams\/[0-9a-f-]+\/members$/.test(sent.url())
   );
   await people.getByRole('button', { name: 'Invite' }).click();
-  expect((await asked).postDataJSON()).toEqual({ subject: colleague.subject });
+  expect((await asked).postDataJSON()).toEqual({ subject: colleague.subject, role: 'member' });
   const theirs = people.getByRole('listitem').filter({ hasText: colleague.displayName });
   await expect(theirs.getByText('Invited')).toBeVisible();
 
@@ -100,7 +100,7 @@ test('teams: an invitation is accepted on Teams; a member reads the context and 
     expect(staged.ok()).toBe(true);
   }
 
-  await page.goto('/teams');
+  await page.goto('/preferences/teams');
   await hydrated(page);
   const main = page.getByRole('main');
   const invitations = main.getByRole('region', { name: 'Invitations' });
@@ -114,7 +114,7 @@ test('teams: an invitation is accepted on Teams; a member reads the context and 
 
   const yours = main.getByRole('region', { name: 'Your teams' });
   await yours.getByRole('link', { name: new RegExp(teamName) }).click();
-  await page.waitForURL(`**/teams/${id}`);
+  await page.waitForURL(`**/preferences/teams/${id}`);
   await hydrated(page);
 
   // A member reads the context; nothing on the page lets them change the team.
@@ -127,7 +127,7 @@ test('teams: an invitation is accepted on Teams; a member reads the context and 
 
   await main.getByRole('button', { name: 'Leave' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
-  await page.waitForURL(/\/teams$/);
+  await page.waitForURL(/\/preferences\/teams$/);
   await expect(page.getByRole('main').getByText(teamName)).toHaveCount(0);
 });
 

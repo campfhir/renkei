@@ -9,7 +9,7 @@
 import { useReducer } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Input, Notice, Textarea, cardClass } from '@renkei/ui';
+import { Badge, Button, Input, Notice, Textarea, cardClass, fieldClass } from '@renkei/ui';
 import Modal from '@/components/modal';
 import { sendTeams as send } from '@/lib/teams/client';
 import PersonFace from '@/components/person-face';
@@ -68,7 +68,7 @@ export default function TeamScreen(props: {
     void act(
       'invite',
       () => send(`${base}/members`, 'POST', inviteRequest(state)),
-      () => dispatch({ type: 'invited', person })
+      () => dispatch({ type: 'invited', person, role: state.pickRole })
     );
   };
 
@@ -95,7 +95,7 @@ export default function TeamScreen(props: {
       'leave',
       () => send(`${base}/members/${encodeURIComponent(state.me)}`, 'DELETE'),
       () => {
-        router.push('/teams');
+        router.push('/preferences/teams');
         router.refresh();
       }
     );
@@ -105,7 +105,7 @@ export default function TeamScreen(props: {
       'delete',
       () => send(base, 'DELETE'),
       () => {
-        router.push('/teams');
+        router.push('/preferences/teams');
         router.refresh();
       }
     );
@@ -141,13 +141,16 @@ export default function TeamScreen(props: {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1">
-          <Link href="/teams" className="text-xs text-gray-500 hover:underline dark:text-gray-400">
+          <Link
+            href="/preferences/teams"
+            className="text-xs text-gray-500 hover:underline dark:text-gray-400"
+          >
             Teams
           </Link>
-          <h1 className="truncate text-xl font-bold">{state.name}</h1>
+          <h2 className="truncate text-lg font-semibold">{state.name}</h2>
         </div>
         {state.canManage ? (
           <Button
@@ -222,6 +225,20 @@ export default function TeamScreen(props: {
               onChange={(subject) => dispatch({ type: 'picked', subject })}
               className="min-w-0 flex-1"
             />
+            <select
+              className={fieldClass('md', true)}
+              aria-label="Ask them in as"
+              value={state.pickRole}
+              onChange={(event) =>
+                dispatch({
+                  type: 'pickRoleChanged',
+                  role: event.target.value === 'leader' ? 'leader' : 'member',
+                })
+              }
+            >
+              <option value="member">As a member</option>
+              <option value="leader">As a leader</option>
+            </select>
             <Button onClick={invite} disabled={!canInvite(state)}>
               Invite
             </Button>

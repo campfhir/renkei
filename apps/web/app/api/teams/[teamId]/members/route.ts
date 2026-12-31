@@ -10,7 +10,6 @@ export async function POST(
 ): Promise<NextResponse> {
   const session = await signedIn(request);
   if (session instanceof NextResponse) return session;
-  return answer(
-    await inviteToTeam(session, (await params).teamId, (await bodyOf(request)).subject)
-  );
+  const sent = await bodyOf(request);
+  return answer(await inviteToTeam(session, (await params).teamId, sent.subject, sent.role));
 }

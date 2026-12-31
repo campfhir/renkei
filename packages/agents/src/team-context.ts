@@ -30,11 +30,14 @@ export const TEAM_SUMMARY_MAX_CHARS = 1_500;
 
 /** What the model is told when the organization has not written its own. */
 export const DEFAULT_TEAM_SUMMARY_PROMPT =
-  'You are given the context documents of the teams one person is on, each under its team’s name. Write one ' +
+  'You are given the teams one person is on, each under its name: its members (the person is marked “you”) and ' +
+  'the team’s context document. Write one ' +
   'summary an assistant can carry in every conversation with that person. Keep what changes how the assistant ' +
   'should help them: what each team is for and working toward, how it works, the systems and words it uses, how ' +
   'it wants work written and handed over, and its standing do’s and don’ts. Say which team a point is about ' +
-  'where it matters, and say once what several teams share. Drop history, pleasantries and anything said twice. ' +
+  'where it matters, and say once what several teams share. Name who the person works with: each colleague once, ' +
+  'with the teams they share, even when they are on several of them, and who leads each team; leave the person ' +
+  'out of their own list. Drop history, pleasantries and anything said twice. ' +
   'Keep the teams’ own terms. Write plain short lines or bullets, in the language of the documents, under ' +
   `${TEAM_SUMMARY_MAX_CHARS} characters. Reply with the summary only.`;
 
@@ -119,12 +122,24 @@ export async function teamsChangedFor(subject: string, left = false): Promise<vo
     .catch(() => undefined);
 }
 
-/** The contexts of the teams a person is on, each under its team's name; '' when none says anything. */
+/**
+ * The teams a person is on, each under its name: who is in it (the person
+ * marked as "you") and what it says of itself. '' when they are on none.
+ */
 async function contextsOf(subject: string): Promise<string> {
   const parts: string[] = [];
   for (const row of await getDataStore().teams.contextsFor(subject)) {
-    const text = (open(row.teamId, row.context) ?? '').trim();
-    if (text) parts.push(`Team “${row.name}”:\n${text}`);
+    const members = row.members
+      .map((member) => {
+        const notes = [
+          ...(member.subject === subject ? ['you'] : []),
+          ...(member.role === 'leader' ? ['leader'] : []),
+        ];
+        return notes.length > 0 ? `${member.name} (${notes.join(', ')})` : member.name;
+      })
+      .join(', ');
+    const text = row.context ? (open(row.teamId, row.context) ?? '').trim() : '';
+    parts.push([`Team “${row.name}”:`, `Members: ${members}`, ...(text ? [text] : [])].join('\n'));
   }
   return parts.join('\n\n');
 }

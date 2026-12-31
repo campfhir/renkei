@@ -10,12 +10,42 @@ exports[`scenarios: t-z teams.activeSubjects: who is in, in order 1`] = `
 ]
 `;
 
-exports[`scenarios: t-z teams.contextsFor: the written contexts of the teams a person is in, not ones they are only asked into 1`] = `
+exports[`scenarios: t-z teams.contextsFor: the teams a person is in, each with its context and who is in it; not ones they are only asked into 1`] = `
 [
   [
     {
+      "context": null,
+      "contextVersion": 0,
+      "members": [
+        {
+          "name": "Ann Lee",
+          "role": "leader",
+          "subject": "ann",
+        },
+        {
+          "name": "bob@example.test",
+          "role": "leader",
+          "subject": "bob",
+        },
+      ],
+      "name": "design",
+      "teamId": "00000000-0000-4000-8000-00000000de51",
+    },
+    {
       "context": "sealed-finance",
       "contextVersion": 2,
+      "members": [
+        {
+          "name": "Ann Lee",
+          "role": "leader",
+          "subject": "ann",
+        },
+        {
+          "name": "bob@example.test",
+          "role": "member",
+          "subject": "bob",
+        },
+      ],
       "name": "Finance",
       "teamId": "00000000-0000-4000-8000-00000000f1a0",
     },
@@ -127,7 +157,7 @@ exports[`scenarios: t-z teams.grantSharesTo: a joiner is granted what the team i
 ]
 `;
 
-exports[`scenarios: t-z teams.invite: someone new and someone who left are asked; someone in or asked is not asked twice 1`] = `
+exports[`scenarios: t-z teams.invite: someone new and someone who left are asked, as a member or a leader; someone in or asked is not asked twice 1`] = `
 [
   "invited",
   "invited",
@@ -137,7 +167,7 @@ exports[`scenarios: t-z teams.invite: someone new and someone who left are asked
   [
     "zed: member, invited, by bob",
     "dan: member, invited, by bob",
-    "eve: member, invited, by bob",
+    "eve: leader, invited, by bob",
     "bob: member, active, by ann",
     "cat: member, invited, by ann",
   ],

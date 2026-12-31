@@ -268,7 +268,7 @@ function notifyInvited(actor: Actor, team: { id: string; name: string }, subject
       tool: null,
       entity: 'team',
       headline,
-      refUrl: '/teams',
+      refUrl: '/preferences/teams',
       refId: team.id,
       agentId: null,
       agentName: null,
@@ -280,7 +280,13 @@ function notifyInvited(actor: Actor, team: { id: string; name: string }, subject
     void sendPush(
       subject,
       keyring.val,
-      { title: headline, body: team.name, tag: id, refUrl: '/teams', notificationId: id },
+      {
+        title: headline,
+        body: team.name,
+        tag: id,
+        refUrl: '/preferences/teams',
+        notificationId: id,
+      },
       { log: () => undefined }
     );
   })().catch(async (error: unknown) => {
@@ -301,21 +307,25 @@ function notifyInvited(actor: Actor, team: { id: string; name: string }, subject
 export async function inviteToTeam(
   actor: Actor,
   teamId: string,
-  subject: unknown
+  subject: unknown,
+  /** What they will be once they accept: a member unless `leader`. */
+  as: unknown = 'member'
 ): Promise<Done | Refused> {
   const seen = await see(actor, teamId);
   if (!seen) return NOT_FOUND;
   if (!canManage(seen.standing)) return canRead(seen.standing) ? NOT_YOURS : NOT_FOUND;
   if (typeof subject !== 'string' || !subject) return refused(400, 'Choose someone to ask.');
+  const role = as === 'leader' ? 'leader' : 'member';
   if (!(await getIdentityDisplay(subject))) {
     return refused(400, 'Only someone who has signed in can be asked.');
   }
-  const outcome = await getDataStore().teams.invite(teamId, subject, actor.subject);
+  const outcome = await getDataStore().teams.invite(teamId, subject, actor.subject, role);
   if (outcome === 'already') return refused(409, 'They are already on the team, or already asked.');
   notifyInvited(actor, seen.team, subject);
   const invited = await whoIs(subject);
-  logger.info('{actor} asked {invited} to join the team "{team}"', {
+  logger.info('{actor} asked {invited} to join the team "{team}" as a {role}', {
     ...(await about(actor, seen.team)),
+    role,
     invited: invited.actor,
     invitedSubject: invited.subject,
   });
@@ -335,7 +345,8 @@ export async function answerInvitation(
   // What the team is shared becomes theirs with the team.
   if (accept) {
     await joinedTeam(teamId, actor.subject);
-    await teamsChangedFor(actor.subject);
+    // Everyone on the team now works with them.
+    await teamChanged(teamId);
   }
   await getDataStore()
     .notifications.markReadByRef(actor.subject, 'team_invite', teamId)
@@ -368,6 +379,7 @@ export async function removeFromTeam(
   // What the team gave them goes with the team.
   await leftTeam(teamId, subject);
   await teamsChangedFor(subject, true);
+  await teamChanged(teamId);
   const removed = await whoIs(subject);
   logger.info(
     self ? '{actor} left the team "{team}"' : '{actor} took {removed} off the team "{team}"',
@@ -390,6 +402,8 @@ export async function setTeamRole(
   const outcome = await getDataStore().teams.setRole(teamId, subject, role);
   if (outcome === 'last_leader') return LAST_LEADER;
   if (outcome === 'missing') return refused(404, 'Only someone who has joined can be a leader.');
+  // Its members' summaries say who leads it.
+  await teamChanged(teamId);
   const changed = await whoIs(subject);
   logger.info('{actor} made {changed} a {role} of the team "{team}"', {
     ...(await about(actor, seen.team)),

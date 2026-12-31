@@ -83,7 +83,7 @@ describe('which row a path is on', () => {
 describe('the account menu', () => {
   it('holds what a person sets up, what is kept for them, their records, and About', () => {
     expect(account(PERSON)).toEqual([
-      ['Notifications', 'Preferences', 'Connectors', 'Teams'],
+      ['Notifications', 'Preferences', 'Connectors'],
       ['Prompt libraries', 'Memory'],
       ['My usage', 'Activity'],
       ['About'],

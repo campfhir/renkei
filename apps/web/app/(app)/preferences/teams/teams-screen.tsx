@@ -42,7 +42,7 @@ function TeamList({ label, teams }: { label: string; teams: TeamRow[] }) {
             className={index > 0 ? 'border-t border-gray-200 dark:border-gray-800' : ''}
           >
             <Link
-              href={`/teams/${team.id}`}
+              href={`/preferences/teams/${team.id}`}
               className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-900"
             >
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{team.name}</span>
@@ -79,7 +79,7 @@ export default function TeamsScreen(props: {
     dispatch({ type: 'dialogSent' });
     const result = await send('/api/teams', 'POST', createRequest(state));
     const id = recordOrNull(result.body)?.id;
-    if (result.ok && typeof id === 'string') router.push(`/teams/${id}`);
+    if (result.ok && typeof id === 'string') router.push(`/preferences/teams/${id}`);
     else dispatch({ type: 'dialogFailed', problem: refusalWords(result.body) });
   }
 
@@ -92,9 +92,9 @@ export default function TeamsScreen(props: {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-2">
-        <h1 className="min-w-0 flex-1 text-xl font-bold">Teams</h1>
+        <h2 className="min-w-0 flex-1 text-lg font-semibold">Teams</h2>
         {state.prompt !== null ? (
           <Button variant="secondary" onClick={() => dispatch({ type: 'promptOpened' })}>
             Context prompt

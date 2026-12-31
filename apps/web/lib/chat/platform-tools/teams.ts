@@ -61,14 +61,14 @@ export function teamTools(): LocalTool[] {
       def: {
         name: LIST_MY_TEAMS_TOOL,
         description:
-          'The teams of people this person is on, whether they lead each, and the teams they have been asked to join. Teams are formed and joined on the Teams page; an invitation is answered there.',
+          'The teams of people this person is on, whether they lead each, and the teams they have been asked to join. Teams are formed and joined in Preferences › Teams; an invitation is answered there.',
         inputSchema: { type: 'object', properties: {} },
       },
       async execute(_input, context) {
         const refused = refusal(context);
         if (refused) return errorResult(refused);
         const { teams, invitations } = await listTeams(actorOf(context));
-        const page = markdownLink(context, 'Teams', '/teams');
+        const page = markdownLink(context, 'Teams', '/preferences/teams');
         if (teams.length === 0 && invitations.length === 0) {
           return textResult(`This person is on no team. They can form one on ${page}.`);
         }

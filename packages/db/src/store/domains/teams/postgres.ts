@@ -187,13 +187,13 @@ export function postgresTeams(db: () => Kysely<DB>): TeamStore {
         .executeTakeFirst();
       return row ? memberOf(row) : null;
     },
-    async invite(teamId, subject, invitedBy) {
+    async invite(teamId, subject, invitedBy, role = 'member') {
       const row = await db()
         .insertInto('team_members')
         .values({
           team_id: teamId,
           subject,
-          role: 'member',
+          role,
           status: 'invited',
           invited_by: invitedBy,
         })
@@ -201,7 +201,7 @@ export function postgresTeams(db: () => Kysely<DB>): TeamStore {
           oc
             .columns(['team_id', 'subject'])
             .doUpdateSet({
-              role: 'member',
+              role,
               status: 'invited',
               invited_by: invitedBy,
               invited_at: sql<Date>`NOW()`,
@@ -353,15 +353,43 @@ export function postgresTeams(db: () => Kysely<DB>): TeamStore {
         .select(['teams.id', 'teams.name', 'teams.context', 'teams.context_version'])
         .where('team_members.subject', '=', subject)
         .where('team_members.status', '=', 'active')
-        .where('teams.context', 'is not', null)
         .orderBy(sql`LOWER(teams.name)`)
         .orderBy('teams.id')
+        .execute();
+      if (rows.length === 0) return [];
+      const people = await db()
+        .selectFrom('team_members')
+        .leftJoin('identities', 'identities.subject', 'team_members.subject')
+        .select([
+          'team_members.team_id',
+          'team_members.subject',
+          'team_members.role',
+          sql<string>`COALESCE(NULLIF(identities.display_name, ''), identities.email, team_members.subject)`.as(
+            'name'
+          ),
+        ])
+        .where(
+          'team_members.team_id',
+          'in',
+          rows.map((row) => row.id)
+        )
+        .where('team_members.status', '=', 'active')
+        .orderBy(sql`team_members.role = 'leader' DESC`)
+        .orderBy('name')
+        .orderBy('team_members.subject')
         .execute();
       return rows.map((row) => ({
         teamId: row.id,
         name: row.name,
-        context: row.context ?? '',
+        context: row.context,
         contextVersion: row.context_version,
+        members: people
+          .filter((person) => person.team_id === row.id)
+          .map((person) => ({
+            subject: person.subject,
+            name: person.name,
+            role: roleOf(person.role),
+          })),
       }));
     },
     async shareWith(share) {

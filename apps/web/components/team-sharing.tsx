@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useReducer } from 'react';
-import { Button, Select } from '@renkei/ui';
+import { Button, fieldClass } from '@renkei/ui';
 import { sendTeams } from '@/lib/teams/client';
 import {
   canShare,
@@ -64,12 +64,11 @@ export default function TeamSharing({
       <p className="text-xs font-medium text-gray-500">Teams</p>
       {offered.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Select
-            uiSize="sm"
+          <select
             aria-label="Share with a team"
             value={state.chosen}
             onChange={(event) => dispatch({ type: 'chosen', teamId: event.target.value })}
-            className="min-w-0 flex-1"
+            className={`${fieldClass('sm', true)} min-w-0 flex-1`}
           >
             <option value="">Share with a team</option>
             {offered.map((team) => (
@@ -77,10 +76,10 @@ export default function TeamSharing({
                 {team.name}
               </option>
             ))}
-          </Select>
+          </select>
           {hasRoles(kind) ? (
-            <Select
-              uiSize="sm"
+            <select
+              className={fieldClass('sm', true)}
               aria-label="What the team can do"
               value={state.role}
               onChange={(event) =>
@@ -92,7 +91,7 @@ export default function TeamSharing({
             >
               <option value="viewer">Can view</option>
               <option value="editor">Can edit</option>
-            </Select>
+            </select>
           ) : null}
           <Button
             size="sm"

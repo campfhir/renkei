@@ -85,6 +85,17 @@ describe('teams of people', () => {
     expect(await createTeam(ann, '   ')).toMatchObject({ ok: false, status: 400 });
   });
 
+  it('someone asked in as a leader leads once they accept, not before', async () => {
+    const [ann, bob, cat] = [await person('Ann'), await person('Bob'), await person('Cat')];
+    const team = await teamNamed(ann);
+    expect(await inviteToTeam(ann, team.id, bob.subject, 'leader')).toEqual({ ok: true });
+    // Asked is not in: they manage nothing yet.
+    expect(await inviteToTeam(bob, team.id, cat.subject)).toMatchObject({ ok: false });
+    await answerInvitation(bob, team.id, true);
+    expect(await inviteToTeam(bob, team.id, cat.subject)).toEqual({ ok: true });
+    expect((await listTeams(bob)).teams).toMatchObject([{ id: team.id, role: 'leader' }]);
+  });
+
   it('someone asked is not a member until they accept, and hears of it', async () => {
     const [ann, bob] = [await person('Ann'), await person('Bob')];
     const team = await teamNamed(ann);
@@ -212,8 +223,8 @@ describe('teams of people', () => {
     it('goes with a member as one summary of all their teams, rewritten when it is due', async () => {
       const { ann, bob, team } = await staffed();
       await writeContextOfTeam(ann, team.id, CONTEXT);
-      const first = `Team “${team.name}”:\n${CONTEXT}`;
-      // Before a summary is written, the context itself is carried.
+      const first = `Team “${team.name}”:\nMembers: Ann (leader), Bob (you)\n${CONTEXT}`;
+      // Before a summary is written, the team itself is carried: who is in it, and its context.
       expect(await teamsForPrompt(bob.subject)).toBe(first);
 
       const due = async () => {
@@ -242,6 +253,10 @@ describe('teams of people', () => {
       expect(summarize).toHaveBeenCalledTimes(1);
       expect(summarize.mock.calls[0]?.[0]).toContain(team.name);
       expect(summarize.mock.calls[0]?.[0]).toContain(second.name);
+      // Each team lists its people, the reader marked, for the model to name colleagues once.
+      expect(
+        summarize.mock.calls[0]?.[0]?.match(/Members: Ann \(leader\), Bob \(you\)/g)
+      ).toHaveLength(2);
       expect(await teamsForPrompt(bob.subject)).toBe('Closes the books; ships the ledger.');
       // Another's summary does not open as theirs.
       const sealed = (await getDataStore().teams.summaryOf(bob.subject))?.summary ?? null;
@@ -257,6 +272,8 @@ describe('teams of people', () => {
       // Someone who leaves stops carrying it at once: what is left is their other team's.
       await removeFromTeam(bob, second.id, bob.subject);
       expect(await teamsForPrompt(bob.subject)).toBe(`${first}\nAlso payroll.`);
+      // Ann's summary is due too: who she works with changed.
+      expect((await getDataStore().teams.summaryOf(ann.subject))?.staleSince).not.toBeNull();
       await removeFromTeam(bob, team.id, bob.subject);
       expect(await teamsForPrompt(bob.subject)).toBeNull();
       expect(await buildTeamSummary(bob.subject, await due(), new Date(), summarize)).toBe('empty');

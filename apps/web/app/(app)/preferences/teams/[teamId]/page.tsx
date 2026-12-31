@@ -14,7 +14,7 @@ export default async function TeamPage({
 }): Promise<React.ReactNode> {
   const { teamId } = await params;
   const session = await getSessionFromCookies();
-  if (!session) redirect(signInUrl(`/teams/${teamId}`));
+  if (!session) redirect(signInUrl(`/preferences/teams/${teamId}`));
   const detail = await teamDetail(session, teamId);
   if ('ok' in detail) notFound();
   // Only a leader asks people in, so only a leader is handed the people to choose from.

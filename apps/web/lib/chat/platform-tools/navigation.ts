@@ -88,7 +88,7 @@ export const APP_PAGES: readonly AppPage[] = [
   },
   {
     title: 'Teams',
-    href: '/teams',
+    href: '/preferences/teams',
     about:
       'Teams of people: form a team, ask people to join, answer an invitation, leave, and (a leader) write the team’s context that its members’ chats and bots carry.',
     keywords: 'team teams people members leaders invite invitation join leave team context group',

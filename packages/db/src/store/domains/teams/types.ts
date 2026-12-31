@@ -48,8 +48,11 @@ export interface TeamSummary {
 export interface TeamContextRecord {
   teamId: string;
   name: string;
-  context: string;
+  /** Sealed; null when the team has written none. */
+  context: string | null;
   contextVersion: number;
+  /** Who is in, leaders first, then by name. */
+  members: { subject: string; name: string; role: TeamRole }[];
 }
 
 /** What a person's chats carry of all their teams together (migration 273). */
@@ -119,10 +122,15 @@ export interface TeamStore {
   /** One person's row with a team, whatever its status. */
   membership(teamId: string, subject: string): Promise<TeamMemberRecord | null>;
   /**
-   * Ask a person in, as a member. `already`: they are in, or already
-   * asked. Someone who declined or left is asked again.
+   * Ask a person in, as a member unless as a leader. `already`: they are
+   * in, or already asked. Someone who declined or left is asked again.
    */
-  invite(teamId: string, subject: string, invitedBy: string): Promise<'invited' | 'already'>;
+  invite(
+    teamId: string,
+    subject: string,
+    invitedBy: string,
+    role?: TeamRole
+  ): Promise<'invited' | 'already'>;
   /** A person's answer to being asked. False when they were not asked. */
   respond(teamId: string, subject: string, accept: boolean): Promise<boolean>;
   /**
@@ -138,7 +146,7 @@ export interface TeamStore {
   ): Promise<'changed' | 'last_leader' | 'missing'>;
   /** Replace the context (null clears it); the new version, or null for no such team. */
   saveContext(teamId: string, sealed: string | null, by: string): Promise<number | null>;
-  /** The written contexts of the teams a person is active in, by team name. */
+  /** The teams a person is active in, by team name: each one's context and who is in it. */
   contextsFor(subject: string): Promise<TeamContextRecord[]>;
   /** The active members' subjects, in order. */
   activeSubjects(teamId: string): Promise<string[]>;

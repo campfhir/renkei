@@ -67,11 +67,11 @@ describe('a team', () => {
     expect(canInvite(start())).toBe(false);
     const chosen = run([{ type: 'picked', subject: 'dan' }]);
     expect(canInvite(chosen)).toBe(true);
-    expect(inviteRequest(chosen)).toEqual({ subject: 'dan' });
+    expect(inviteRequest(chosen)).toEqual({ subject: 'dan', role: 'member' });
     const asked = run(
       [
         { type: 'sent', what: 'invite' },
-        { type: 'invited', person: people[3]! },
+        { type: 'invited', person: people[3]!, role: 'member' },
       ],
       chosen
     );
@@ -83,6 +83,20 @@ describe('a team', () => {
       'Dan:invited',
     ]);
     expect(pickable(asked)).toEqual([]);
+  });
+
+  it('someone can be asked in as a leader; the next is asked as a member again', () => {
+    const chosen = run([
+      { type: 'picked', subject: 'dan' },
+      { type: 'pickRoleChanged', role: 'leader' },
+    ]);
+    expect(inviteRequest(chosen)).toEqual({ subject: 'dan', role: 'leader' });
+    const asked = run([{ type: 'invited', person: people[3]!, role: 'leader' }], chosen);
+    expect(asked.members.find((row) => row.subject === 'dan')).toMatchObject({
+      role: 'leader',
+      status: 'invited',
+    });
+    expect(asked.pickRole).toBe('member');
   });
 
   it('a leader makes a member a leader, takes them off, and takes back an invitation', () => {

@@ -47,6 +47,10 @@ const granted = async (store: DataStore) => {
 };
 
 const fixture = {
+  identities: [
+    { subject: 'ann', email: 'ann@example.test', display_name: 'Ann Lee' },
+    { subject: 'bob', email: 'bob@example.test', display_name: null },
+  ],
   agents: [{ id: BOT, name: 'Ledger', owner_subject: 'ann' }],
   teams: [
     {
@@ -205,12 +209,12 @@ export const teamScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'teams.invite',
-    name: 'someone new and someone who left are asked; someone in or asked is not asked twice',
+    name: 'someone new and someone who left are asked, as a member or a leader; someone in or asked is not asked twice',
     fixture,
     run: async (store) => [
       await store.teams.invite(FINANCE, 'zed', 'bob'),
       await store.teams.invite(FINANCE, 'dan', 'bob'),
-      await store.teams.invite(FINANCE, 'eve', 'bob'),
+      await store.teams.invite(FINANCE, 'eve', 'bob', 'leader'),
       await store.teams.invite(FINANCE, 'bob', 'bob'),
       await store.teams.invite(FINANCE, 'cat', 'bob'),
       await standing(store, FINANCE, ['zed', 'dan', 'eve', 'bob', 'cat']),
@@ -342,7 +346,7 @@ export const teamScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'teams.contextsFor',
-    name: 'the written contexts of the teams a person is in, not ones they are only asked into',
+    name: 'the teams a person is in, each with its context and who is in it; not ones they are only asked into',
     fixture,
     run: async (store) => [
       await store.teams.contextsFor('bob'),

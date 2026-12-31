@@ -36,6 +36,8 @@ export interface TeamState {
   people: PickablePerson[];
   /** The person chosen to ask, or ''. */
   pick: string;
+  /** What they are asked in as. */
+  pickRole: 'leader' | 'member';
   context: string;
   contextMax: number;
   dialog: Dialog | null;
@@ -48,9 +50,10 @@ export interface TeamState {
 
 export type TeamAction =
   | { type: 'picked'; subject: string }
+  | { type: 'pickRoleChanged'; role: 'leader' | 'member' }
   | { type: 'sent'; what: string }
   | { type: 'failed'; problem: string }
-  | { type: 'invited'; person: PickablePerson }
+  | { type: 'invited'; person: PickablePerson; role: 'leader' | 'member' }
   | { type: 'roleChanged'; subject: string; role: 'leader' | 'member' }
   | { type: 'removed'; subject: string }
   | { type: 'dialogOpened'; kind: Dialog['kind'] }
@@ -74,7 +77,15 @@ export function initTeam(input: {
   context: string;
   contextMax: number;
 }): TeamState {
-  return { ...input, pick: '', dialog: null, busy: null, problem: null, opening: false };
+  return {
+    ...input,
+    pick: '',
+    pickRole: 'member',
+    dialog: null,
+    busy: null,
+    problem: null,
+    opening: false,
+  };
 }
 
 /** Leaders first, then by name: the order the server lists in, kept as rows change. */
@@ -90,6 +101,8 @@ export function teamReducer(state: TeamState, action: TeamAction): TeamState {
   switch (action.type) {
     case 'picked':
       return { ...state, pick: action.subject, problem: null };
+    case 'pickRoleChanged':
+      return { ...state, pickRole: action.role };
     case 'sent':
       return { ...state, busy: action.what, problem: null };
     case 'failed':
@@ -100,13 +113,15 @@ export function teamReducer(state: TeamState, action: TeamAction): TeamState {
         ...state,
         busy: null,
         pick: '',
+        // The next person is asked in as a member unless said again.
+        pickRole: 'member',
         members: inOrder([
           ...state.members.filter((row) => row.subject !== action.person.subject),
           {
             subject: action.person.subject,
             name: action.person.displayName || action.person.email || action.person.subject,
             email: action.person.email ?? null,
-            role: 'member',
+            role: action.role,
             status: 'invited',
           },
         ]),
@@ -163,8 +178,11 @@ export function canInvite(state: TeamState): boolean {
 }
 
 /** What Invite POSTs to /api/teams/<id>/members. */
-export function inviteRequest(state: TeamState): { subject: string } {
-  return { subject: state.pick };
+export function inviteRequest(state: TeamState): {
+  subject: string;
+  role: 'leader' | 'member';
+} {
+  return { subject: state.pick, role: state.pickRole };
 }
 
 export type RowAction = 'lead' | 'unlead' | 'remove' | 'withdraw';
@@ -190,7 +208,7 @@ export const ROW_ACTION_LABEL: Record<RowAction, string> = {
   lead: 'Make leader',
   unlead: 'Make member',
   remove: 'Remove',
-  withdraw: 'Take back',
+  withdraw: 'Cancel',
 };
 
 export function canRename(state: TeamState): boolean {
