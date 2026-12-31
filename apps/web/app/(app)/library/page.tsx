@@ -13,7 +13,7 @@ import LibrarySources from './library-sources';
 
 /**
  * The Library: one search over everything Renkei has indexed for this
- * person (their tools' documents, tickets, pages and conversations, and
+ * person (their tools' documents, tickets, pages, meetings and messages, and
  * their own files and notes) and, live, over what their connected tools
  * find themselves. The searching identity is the session's, so the
  * results are always the person's own view (actions.ts).

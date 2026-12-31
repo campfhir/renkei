@@ -29,7 +29,7 @@ describe('the Library’s kinds', () => {
     expect(sourcesOfKinds([])).toEqual([]);
     expect(sourcesOfKinds(['tickets', 'notes'])).toEqual(['jira', 'notes']);
     expect(liveOfKinds(['tickets'])).toEqual(['jira']);
-    expect(liveOfKinds(['conversations'])).toEqual([]);
+    expect(liveOfKinds(['notes'])).toEqual([]);
   });
 
   it('a file is a file wherever it is kept: a library, a OneDrive, a network share or an upload', () => {
@@ -42,9 +42,17 @@ describe('the Library’s kinds', () => {
     expect(kindOfLive('microsoft')).toBe('files');
   });
 
-  it('mail and events are live only: with nothing else chosen the index is not asked', () => {
-    expect(liveOfKinds(['mail', 'events'])).toEqual(['mail', 'events']);
-    expect(asksIndex(['mail', 'events'])).toBe(false);
+  it('a meeting is on the calendar or one Zoom kept; a message is WebEx’s or Teams’', () => {
+    expect(kindOfSource('zoom')).toBe('meetings');
+    expect(kindOfLive('events')).toBe('meetings');
+    expect(kindOfSource('webex')).toBe('messages');
+    expect(kindOfLive('teams')).toBe('messages');
+  });
+
+  it('mail is live only: with nothing else chosen the index is not asked', () => {
+    expect(liveOfKinds(['mail'])).toEqual(['mail']);
+    expect(asksIndex(['mail'])).toBe(false);
+    expect(asksIndex(['meetings'])).toBe(true);
     expect(asksIndex(['mail', 'tickets'])).toBe(true);
     expect(asksIndex([])).toBe(true);
   });

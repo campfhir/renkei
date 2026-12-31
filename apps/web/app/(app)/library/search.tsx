@@ -120,14 +120,14 @@ function QueryHelpButton() {
   useDismiss(open, ref, () => setOpen(false));
 
   return (
-    <div ref={ref} className="group relative">
+    <div ref={ref} className="group relative flex shrink-0">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label="Search syntax help"
         title="How to search"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-gray-300 text-gray-500 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-900"
+        className="flex w-10 items-center justify-center rounded-md border border-gray-300 text-gray-500 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-900"
       >
         <Icon path={ICONS.info} className="h-4 w-4" />
       </button>
@@ -462,7 +462,7 @@ export default function LibrarySearch() {
           dispatch({ type: 'liveAnswered', query: currentQuery, answers })
         );
       }
-      // Mail and events alone: the index holds neither and is not asked.
+      // Mail alone: the index holds none and is not asked.
       const result = indexAsked({ kinds })
         ? await searchMyKnowledge(request.query, request.k, request.filters)
         : unindexedAnswer(currentQuery);

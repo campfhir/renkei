@@ -240,6 +240,7 @@ const PROVIDER: Record<string, { label: string; tone: SourceTone; option: string
   // Live only: Outlook is never indexed.
   mail: { label: 'Mail', tone: 'blue', option: 'mail' },
   event: { label: 'Calendar', tone: 'blue', option: 'events' },
+  teams: { label: 'Teams', tone: 'purple', option: 'teams' },
   artifact: { label: 'File', tone: 'orange', option: 'files' },
   fileshare: { label: 'Network share', tone: 'orange', option: 'shares' },
 };
@@ -388,14 +389,40 @@ export function groupByDocument(hits: readonly KnowledgeSearchHit[]): DocumentGr
 
 // ——— highlights ———
 
-/** Query words worth marking: short filler words would light up everything. */
+/** Words the search itself drops: marking them would light up every passage. */
+const FILLER = new Set([
+  'and',
+  'are',
+  'but',
+  'for',
+  'from',
+  'has',
+  'have',
+  'not',
+  'that',
+  'the',
+  'this',
+  'was',
+  'were',
+  'what',
+  'when',
+  'where',
+  'which',
+  'who',
+  'will',
+  'with',
+  'you',
+  'your',
+]);
+
+/** Query words worth marking: short and filler words would light up everything. */
 export function highlightTerms(query: string): string[] {
   return [
     ...new Set(
       query
         .toLowerCase()
         .split(/[^\p{L}\p{N}]+/u)
-        .filter((term) => term.length > 2)
+        .filter((term) => term.length > 2 && !FILLER.has(term))
     ),
   ];
 }
@@ -407,9 +434,10 @@ export interface TextPart {
 }
 
 /**
- * A text cut into runs, the query's words marked. Terms are escaped before
- * they reach a RegExp: the query is what a person typed and must never
- * compile as a pattern.
+ * A text cut into runs, the query's words marked where a word starts with
+ * one ("holiday" in "holidays", never "and" in "Wanda"). Terms are escaped
+ * before they reach a RegExp: the query is what a person typed and must
+ * never compile as a pattern.
  */
 export function markedParts(text: string, terms: readonly string[]): TextPart[] {
   if (terms.length === 0) return text ? [{ text, hit: false }] : [];
@@ -417,7 +445,7 @@ export function markedParts(text: string, terms: readonly string[]): TextPart[] 
   // split() with ONE capture group puts the captured separators at odd
   // indices: that parity is the match test.
   return text
-    .split(new RegExp(`(${escaped.join('|')})`, 'gi'))
+    .split(new RegExp(`(?<![\\p{L}\\p{N}])(${escaped.join('|')})`, 'giu'))
     .map((part, index) => ({ text: part, hit: index % 2 === 1 }))
     .filter((part) => part.text !== '');
 }
@@ -514,8 +542,8 @@ export function emptyText(state: SearchState): string | null {
   if (!result || result.error || result.hits.length > 0) return null;
   const narrowed = state.kinds.length > 0 || state.date !== 'any';
   if (result.browsing) {
-    // Mail and events are found by words only: there is no newest to browse.
-    if (!indexAsked(state)) return 'Search to find mail and events.';
+    // Mail is found by words only: there is no newest to browse.
+    if (!indexAsked(state)) return 'Search to find mail.';
     return narrowed
       ? 'Nothing indexed yet for those filters.'
       : 'Nothing indexed for you yet. Add a source under Sources.';
@@ -601,6 +629,7 @@ const LIVE_NAME: Record<LiveSourceId, string> = {
   microsoft: 'Microsoft 365',
   mail: 'Outlook mail',
   events: 'Outlook calendar',
+  teams: 'Teams',
   jira: 'Jira',
   confluence: 'Confluence',
 };

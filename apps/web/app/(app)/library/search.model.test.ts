@@ -221,6 +221,22 @@ describe('marking the words searched for', () => {
     ]);
   });
 
+  it('marks a word where it starts, never inside another, and no filler words', () => {
+    expect(highlightTerms('Tony Liang PTO and holiday')).toEqual([
+      'tony',
+      'liang',
+      'pto',
+      'holiday',
+    ]);
+    expect(markedParts('Wanda and random holidays', ['and', 'holiday'])).toEqual([
+      { text: 'Wanda ', hit: false },
+      { text: 'and', hit: true },
+      { text: ' random ', hit: false },
+      { text: 'holiday', hit: true },
+      { text: 's', hit: false },
+    ]);
+  });
+
   it('what was typed is never read as a pattern', () => {
     expect(markedParts('a.b and axb', ['a.b'])).toEqual([
       { text: 'a.b', hit: true },
@@ -279,10 +295,10 @@ describe('the kind tabs', () => {
       'All',
       'Files',
       'Mail',
-      'Events',
+      'Meetings',
+      'Messages',
       'Tickets',
       'Pages',
-      'Meetings',
       'Notes',
     ]);
     expect(tabs.filter((tab) => tab.chosen).map((tab) => tab.label)).toEqual(['All']);
@@ -294,10 +310,10 @@ describe('the kind tabs', () => {
       All: null,
       Files: 0,
       Mail: 0,
-      Events: 0,
+      Meetings: 0,
+      Messages: 0,
       Tickets: 1,
       Pages: 1,
-      Meetings: 0,
       Notes: 1,
     });
   });
@@ -332,10 +348,10 @@ describe('the kind tabs', () => {
       phoneLabel: 'Notes',
       phoneChosen: true,
     });
-    expect(moreTab(kindTabs(fold([{ type: 'kindChosen', kind: 'events' }])))).toEqual({
+    expect(moreTab(kindTabs(fold([{ type: 'kindChosen', kind: 'messages' }])))).toEqual({
       label: 'More',
       chosen: false,
-      phoneLabel: 'Events',
+      phoneLabel: 'Messages',
       phoneChosen: true,
     });
   });
@@ -365,6 +381,7 @@ describe('what the person’s tools add', () => {
       'microsoft',
       'mail',
       'events',
+      'teams',
       'jira',
       'confluence',
     ]);
@@ -373,7 +390,7 @@ describe('what the person’s tools add', () => {
     expect(liveRequestOf(fold([{ type: 'kindChosen', kind: 'notes' }]), 'vpn')).toEqual([]);
     expect(liveRequestOf(initialSearch, '  ')).toEqual([]);
     expect(liveRequestOf(initialSearch, 'reporter:Evan && space:Eng')).toEqual([]);
-    expect(liveRequestOf(initialSearch, 'printers ticket:ENG-787')).toHaveLength(5);
+    expect(liveRequestOf(initialSearch, 'printers ticket:ENG-787')).toHaveLength(6);
   });
 
   it('the tools are being asked from the send until they answer, and the index is not kept waiting', () => {
@@ -438,7 +455,7 @@ describe('what the person’s tools add', () => {
     expect(section.rows[0].source).toBe('OneDrive');
   });
 
-  it('mail and events are Outlook’s, found live and counted on their own tabs', () => {
+  it('mail and the calendar are Outlook’s, found live; an event counts as a meeting', () => {
     const state = searched([
       {
         id: 'mail',
@@ -451,15 +468,45 @@ describe('what the person’s tools add', () => {
     expect(mail.rows[0]).toMatchObject({ source: 'Mail', where: 'Evan Jeing' });
     expect(events.problem).toBe('Outlook calendar did not answer in time.');
     const chips = Object.fromEntries(kindTabs(state).map((tab) => [tab.label, tab.count]));
-    expect(chips).toMatchObject({ Mail: 1, Events: 0 });
+    expect(chips).toMatchObject({ Mail: 1, Meetings: 0 });
   });
 
-  it('with only mail or events pressed the index is not asked, and browsing says to search', () => {
+  it('a Teams message is a message, beside WebEx’s; a calendar event is a meeting, beside Zoom’s', () => {
+    const state = searched([
+      {
+        id: 'teams',
+        status: 'ok',
+        hits: [live({ provider: 'teams', refId: 't1', title: 'vpn is back', where: 'Evan Jeing' })],
+      },
+      {
+        id: 'events',
+        status: 'ok',
+        hits: [live({ provider: 'event', refId: 'e1', title: 'VPN review' })],
+      },
+    ]);
+    const [teams, events] = liveSections(state);
+    expect(teams.rows[0]).toMatchObject({ source: 'Teams', where: 'Evan Jeing' });
+    expect(events.rows[0]).toMatchObject({ source: 'Calendar' });
+    const chips = Object.fromEntries(kindTabs(state).map((tab) => [tab.label, tab.count]));
+    expect(chips).toMatchObject({ Messages: 1, Meetings: 1 });
+    const indexed = answered(
+      answer({
+        hits: [
+          hit({ provider: 'webex', refId: 'w1', metadata: { room: 'Ops' } }),
+          hit({ provider: 'zoom', refId: 'z1', metadata: { kind: 'summary' } }),
+        ],
+      })
+    );
+    const counts = Object.fromEntries(kindTabs(indexed).map((tab) => [tab.label, tab.count]));
+    expect(counts).toMatchObject({ Messages: 1, Meetings: 1 });
+  });
+
+  it('with only mail pressed the index is not asked, and browsing says to search', () => {
     const mailOnly = fold([{ type: 'kindChosen', kind: 'mail' }]);
     expect(indexAsked(mailOnly)).toBe(false);
     expect(indexAsked(fold([{ type: 'kindChosen', kind: 'tickets' }], mailOnly))).toBe(true);
     const browsing = fold([{ type: 'answered', query: '', result: unindexedAnswer('') }], mailOnly);
-    expect(emptyText(browsing)).toBe('Search to find mail and events.');
+    expect(emptyText(browsing)).toBe('Search to find mail.');
     expect(unindexedAnswer('vpn')).toEqual({ hits: [], elided: 0, error: null, browsing: false });
   });
 

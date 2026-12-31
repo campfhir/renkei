@@ -11,6 +11,7 @@ import {
   jiraSearchHits,
   liveSourcesFor,
   mailSearchHits,
+  teamsSearchHits,
   renderLiveAnswers,
   plainSnippet,
   searchLive,
@@ -122,6 +123,56 @@ describe('what a tool’s answer becomes', () => {
       ],
     });
     expect(hit).toMatchObject({ refId: 'd/i', onedrive: true });
+  });
+
+  it('a Teams message is named by what it says, with who said it and when', () => {
+    const body = {
+      value: [
+        {
+          hitsContainers: [
+            {
+              hits: [
+                {
+                  hitId: 'msg-1',
+                  summary: 'the <c0>VPN</c0> is back',
+                  resource: {
+                    createdDateTime: '2026-12-20T10:00:00Z',
+                    webLink: 'https://teams.microsoft.com/l/message/1',
+                    from: { emailAddress: { name: 'Evan Jeing', address: 'evan@example.com' } },
+                  },
+                },
+                {
+                  hitId: 'msg-2',
+                  summary: 'moved to Tuesday',
+                  resource: { subject: 'VPN cutover', from: { user: { displayName: 'Ann Li' } } },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(teamsSearchHits(body)).toEqual([
+      {
+        provider: 'teams',
+        refId: 'msg-1',
+        title: 'the VPN is back',
+        snippet: '',
+        url: 'https://teams.microsoft.com/l/message/1',
+        where: 'Evan Jeing',
+        updatedAt: '2026-12-20T10:00:00Z',
+      },
+      {
+        provider: 'teams',
+        refId: 'msg-2',
+        title: 'VPN cutover',
+        snippet: 'moved to Tuesday',
+        url: null,
+        where: 'Ann Li',
+        updatedAt: null,
+      },
+    ]);
+    expect(teamsSearchHits({})).toEqual([]);
   });
 
   it('Outlook: a message by its subject and sender, an event by its title, place and start', () => {
@@ -276,6 +327,20 @@ describe('searchLive', () => {
     });
     expect(answers.map((answer) => answer.id)).toEqual(['events']);
     expect(JSON.parse(asked[0].body).requests[0].entityTypes).toEqual(['event']);
+  });
+
+  it('Teams is asked with a consent to read chats or channels, and not on one that only sends', async () => {
+    const ask = (scopes: string[]) =>
+      searchLive({
+        subject: 'ann',
+        query: 'vpn',
+        sources: ['teams'],
+        grants: async () => grant(answering({ value: [] }), scopes),
+      });
+    expect(await ask(['ChatMessage.Send', 'Chat.Create'])).toEqual([]);
+    expect((await ask(['ChannelMessage.Read.All'])).map((answer) => answer.id)).toEqual(['teams']);
+    expect((await ask(['Chat.Read'])).map((answer) => answer.id)).toEqual(['teams']);
+    expect(JSON.parse(asked[0].body).requests[0].entityTypes).toEqual(['chatMessage']);
   });
 
   it('a tool that does not answer in time is said to have timed out, and the others still answer', async () => {
