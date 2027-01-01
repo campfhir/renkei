@@ -13,7 +13,6 @@ import {
   E2E_LOG_ENCRYPTION_KEY,
   E2E_SEED_TOKEN,
   E2E_SETUP_SECRET,
-  E2E_SUPER_ADMIN_SECRET,
   E2E_TOKEN_ENCRYPTION_KEY,
   SANDBOX_STUB_URL,
 } from './constants';
@@ -92,7 +91,6 @@ export function e2eBuildEnv(): Record<string, string> {
     SANDBOX_WORKER_URL: SANDBOX_STUB_URL,
     SANDBOX_WORKER_API_KEY: 'e2e-sandbox-key',
     SETUP_SECRET: E2E_SETUP_SECRET,
-    SUPER_ADMIN_SECRET: E2E_SUPER_ADMIN_SECRET,
     RENKEI_CLI_DIST: E2E_CLI_DIST,
     // Every vendor API the server calls is pointed at the stub, which
     // answers what the suite asks of it: the servers may not reach the

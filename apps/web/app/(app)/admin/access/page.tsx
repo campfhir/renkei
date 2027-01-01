@@ -10,7 +10,7 @@ import RevokeGrantButton from './revoke-grant-button';
 import ShredKeyButton from './shred-key-button';
 import { removeKeyOffered } from './shred-key-button.model';
 import RevokeSessionsButton from './revoke-sessions-button';
-import PersonAccess from './person-access';
+import PersonRoles from './person-roles';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { cardClass } from '@renkei/ui';
 
@@ -72,7 +72,9 @@ export default async function AccessPage(): Promise<React.ReactNode> {
     // Who holds an encryption key (docs/delegate-key-design.md): the one
     // thing an operator may remove for a person who is gone for good.
     store.orgAccess.listKeyHolders(),
-    store.personAccess.list(),
+    store.roles.list(),
+    store.roles.listPeople(),
+    store.identities.externalSubjects(),
   ]).catch(() => null);
   if (!loaded) {
     return (
@@ -84,8 +86,13 @@ export default async function AccessPage(): Promise<React.ReactNode> {
       </div>
     );
   }
-  const [identities, grants, activity, keyRows, accessRows] = loaded;
-  const accessBySubject = new Map(accessRows.map((row) => [row.subject, row]));
+  const [identities, grants, activity, keyRows, roles, personRoles, externals] = loaded;
+  const roleChoices = roles.map(({ id, name }) => ({ id, name }));
+  const external = new Set(externals);
+  const rolesOf = (subject: string, fromIdp: boolean) =>
+    personRoles
+      .filter((row) => row.subject === subject && row.fromIdp === fromIdp)
+      .map((row) => row.roleId);
   const keyModeBySubject = new Map(keyRows.map((row) => [row.subject, row.mode]));
 
   const people = new Map<string, Person>();
@@ -183,13 +190,14 @@ export default async function AccessPage(): Promise<React.ReactNode> {
                           {person.email}
                         </span>
                       )}
-                      <PersonAccess
+                      <PersonRoles
                         subject={person.subject}
                         displayName={person.name}
-                        access={{
-                          roles: accessBySubject.get(person.subject)?.roles ?? [],
-                          idpRoles: accessBySubject.get(person.subject)?.idpRoles ?? [],
-                          areas: accessBySubject.get(person.subject)?.areas ?? null,
+                        roles={roleChoices}
+                        held={{
+                          given: rolesOf(person.subject, false),
+                          fromIdp: rolesOf(person.subject, true),
+                          external: external.has(person.subject),
                         }}
                         editable={person.subject !== session.subject}
                       />

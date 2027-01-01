@@ -221,6 +221,12 @@ export function adminSections(): AdminSection[] {
             'Who is connected to what — every person and the connectors they hold, with disconnect.',
         },
         {
+          href: `${admin}/roles`,
+          icon: 'shield',
+          label: 'Roles',
+          detail: 'What each role may do: the permissions a person gets with it.',
+        },
+        {
           href: `${admin}/reports`,
           icon: 'flag',
           label: 'Reports',

@@ -9,7 +9,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { actorAttrs, getDataStore } from '@renkei/db';
-import { accessAtSignIn } from '@/lib/person-access';
+import { permissionsAtSignIn } from '@/lib/roles';
 import { logger } from '@/lib/logger';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { getOrigin } from '@/lib/get-origin';
@@ -133,8 +133,8 @@ export async function GET(
     }
     const actor = await actorAttrs(subject);
 
-    const access = await accessAtSignIn(subject, new Date());
-    const session = await createSession(subject, access.roles, SESSION_TTL_SECONDS, access.areas);
+    const permissions = await permissionsAtSignIn(subject, new Date());
+    const session = await createSession(subject, permissions, SESSION_TTL_SECONDS);
     if (!session.ok) {
       logger.error(
         '{actor} could not be signed in through {provider}: no session was created, and they were sent back to the sign-in page',

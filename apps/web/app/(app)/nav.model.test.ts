@@ -25,13 +25,13 @@ const place = (label: string) => {
   return found;
 };
 
-describe('the menu of someone given only some of the app', () => {
+describe('the menu of someone who may use only some of the app', () => {
   const facts = {
     isOperator: false,
     toursEnabled: true,
     hasCodeHost: true,
     seesBatchJobs: true,
-    areas: ['projects'],
+    permissions: ['projects.use'],
   };
 
   it('has a row for what they were given and none for the rest', () => {
@@ -53,8 +53,8 @@ describe('the menu of someone given only some of the app', () => {
     expect(found).not.toContain('/activity');
   });
 
-  it('is the whole menu for someone given everything', () => {
-    const everything = { ...facts, areas: null };
+  it('is the whole menu for an administrator', () => {
+    const everything = { ...facts, permissions: ['*'] };
     expect(columnPlaces(everything)).toEqual(columnPlaces({ hasCodeHost: true }));
     expect(columnPlaces(everything).length).toBeGreaterThan(5);
   });

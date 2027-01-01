@@ -78,10 +78,10 @@ export const sessionScenarios: Scenario<DataStore>[] = [
     name: 'changes every session of the subject and nobody else’s',
     fixture: subjectFixture,
     run: async (store) => ({
-      changed: await store.sessions.setAccess('ann', ['renkei-user'], ['projects']),
-      ann: (await store.sessions.find(sid(1)))?.areas,
+      changed: await store.sessions.setAccess('ann', ['renkei-user'], ['projects.use']),
+      ann: (await store.sessions.find(sid(1)))?.permissions,
       annRoles: (await store.sessions.find(sid(2)))?.roles,
-      bob: (await store.sessions.find(sid(3)))?.areas,
+      bob: (await store.sessions.find(sid(3)))?.permissions,
     }),
   },
   {

@@ -1,7 +1,8 @@
 /**
  * The identity provider CLI: see or change the organization's OIDC record
  * straight in the database, for when nobody can sign in to do it in the
- * app (an expired client secret, a re-registered client). What it does is
+ * app (an expired client secret, a re-registered client), and make
+ * someone an administrator when no administrator can (./admin.ts). What it does is
  * ./idp.ts; DEPLOYMENT.md, "Replacing the identity provider's client
  * secret when nobody can sign in", is the runbook.
  *
@@ -10,6 +11,7 @@
  *
  *   pnpm --filter @renkei/idp-cli idp show
  *   pnpm --filter @renkei/idp-cli idp set --client-secret
+ *   pnpm --filter @renkei/idp-cli idp admin ada@example.com
  *
  * It ships in no image: holding the database and the key is the authority.
  */
@@ -18,6 +20,7 @@ import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { loadKeyring } from '@renkei/crypto';
 import { closeDataStore, getDataStore } from '@renkei/db';
+import { makeAdministrator } from './admin';
 import { USAGE, UsageError, applyChange, parseArgs, showIdp, summaryLines } from './idp';
 
 /** A changed field, as the summary below names it. */
@@ -74,6 +77,27 @@ async function main(): Promise<void> {
   }
 
   if (!process.env.DATABASE_URL) fail('Database unavailable: set DATABASE_URL.');
+  if (command.kind === 'admin') {
+    try {
+      const result = await makeAdministrator(getDataStore(), command.person, new Date());
+      if (!result.ok) {
+        fail(
+          result.reason === 'nobody'
+            ? `Nobody has signed in with the email or subject "${command.person}"; nothing was changed.`
+            : 'The Administrator role is missing: run the migrations; nothing was changed.'
+        );
+      }
+      console.log(
+        result.already
+          ? `${result.name} (${result.subject}) is already an administrator.`
+          : `${result.name} (${result.subject}) is now an administrator.`
+      );
+      if (result.sessions > 0) console.log('It holds from their next request; no sign-in needed.');
+    } finally {
+      await closeDataStore();
+    }
+    return;
+  }
   const keyring = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!keyring.ok) fail(`Keys: ${keyring.err.message ?? 'TOKEN_ENCRYPTION_KEY is not set'}`);
 

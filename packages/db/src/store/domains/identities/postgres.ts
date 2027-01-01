@@ -52,6 +52,23 @@ export function postgresIdentities(db: () => Kysely<DB>): IdentityStore {
         )
         .execute();
     },
+    async setExternal(subject, external) {
+      const result = await db()
+        .updateTable('identities')
+        .set({ external })
+        .where('subject', '=', subject)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async externalSubjects() {
+      const rows = await db()
+        .selectFrom('identities')
+        .select('subject')
+        .where('external', '=', true)
+        .orderBy('subject')
+        .execute();
+      return rows.map((row) => row.subject);
+    },
     async clearGroups(subject) {
       await db()
         .updateTable('identities')

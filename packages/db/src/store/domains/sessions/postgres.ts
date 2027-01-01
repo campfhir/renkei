@@ -4,16 +4,24 @@ import type { SessionStore } from './types';
 
 export function postgresSessions(db: () => Kysely<DB>): SessionStore {
   return {
-    async create({ id, subject, roles, areas = null, expiresAt }) {
+    async create({ id, subject, roles, permissions = [], expiresAt }) {
       await db()
         .insertInto('sessions')
-        .values({ id, subject, roles, areas, expires_at: expiresAt })
+        .values({ id, subject, roles, permissions, expires_at: expiresAt })
         .execute();
     },
     async find(id) {
       const row = await db()
         .selectFrom('sessions')
-        .select(['id', 'subject', 'roles', 'areas', 'expires_at', 'created_at', 'last_used_at'])
+        .select([
+          'id',
+          'subject',
+          'roles',
+          'permissions',
+          'expires_at',
+          'created_at',
+          'last_used_at',
+        ])
         .where('id', '=', id)
         .executeTakeFirst();
       if (!row) return null;
@@ -21,7 +29,7 @@ export function postgresSessions(db: () => Kysely<DB>): SessionStore {
         id: row.id,
         subject: row.subject,
         roles: row.roles,
-        areas: row.areas,
+        permissions: row.permissions,
         expiresAt: new Date(row.expires_at),
         createdAt: new Date(row.created_at),
         lastUsedAt: new Date(row.last_used_at),
@@ -72,10 +80,10 @@ export function postgresSessions(db: () => Kysely<DB>): SessionStore {
         .execute();
       return rows.map((row) => row.subject);
     },
-    async setAccess(subject, roles, areas) {
+    async setAccess(subject, roles, permissions) {
       const result = await db()
         .updateTable('sessions')
-        .set({ roles, areas })
+        .set({ roles, permissions })
         .where('subject', '=', subject)
         .executeTakeFirst();
       return Number(result.numUpdatedRows);

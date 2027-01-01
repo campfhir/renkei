@@ -38,6 +38,24 @@ export const identityScenarios: Scenario<DataStore>[] = [
     },
   },
   {
+    method: 'identities.setExternal',
+    name: 'marks one person, and unmarks; nobody for an unknown subject',
+    fixture,
+    run: async (store) => ({
+      marked: await store.identities.setExternal('s-b', true),
+      unknown: await store.identities.setExternal('nobody', true),
+      external: await store.identities.externalSubjects(),
+      unmarked: await store.identities.setExternal('s-b', false),
+      after: await store.identities.externalSubjects(),
+    }),
+  },
+  {
+    method: 'identities.externalSubjects',
+    name: 'nobody until someone is marked',
+    fixture,
+    run: (store) => store.identities.externalSubjects(),
+  },
+  {
     method: 'identities.clearGroups',
     name: 'empties one subject’s groups only',
     fixture,

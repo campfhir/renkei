@@ -95,7 +95,14 @@ export function grantRow(
 export function identityRow(
   values: Pick<Row<'identities'>, 'subject' | 'email'> & Partial<Row<'identities'>>
 ): Row<'identities'> {
-  return { display_name: null, idp_groups: [], created_at: at(0), updated_at: at(0), ...values };
+  return {
+    display_name: null,
+    idp_groups: [],
+    external: false,
+    created_at: at(0),
+    updated_at: at(0),
+    ...values,
+  };
 }
 
 /** Spaces, chats and grants: ann owns most of it, bob shares, cat stands outside. */

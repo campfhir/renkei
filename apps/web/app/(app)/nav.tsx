@@ -40,8 +40,8 @@ interface NavProps {
   hasCodeHost: boolean;
   /** Batch jobs is shown to this person. */
   seesBatchJobs: boolean;
-  /** The parts of the app the person was given; null is all of them. */
-  areas: readonly string[] | null;
+  /** What the person may do (lib/permissions.ts): the menu has a row only for what they may open. */
+  permissions: readonly string[];
   /** The person's chats, for the Chat section's list; null when the database is down. */
   chats: ChatSidebarData | null;
   /** Version + commit hash for display in sidebar. */
@@ -72,7 +72,7 @@ export default function AppNav({
   isOperator,
   hasCodeHost,
   seesBatchJobs,
-  areas,
+  permissions,
   chats,
   version,
   children,
@@ -176,8 +176,8 @@ export default function AppNav({
   // for themselves is behind their avatar, and what they run for the
   // organization is the Organization page.
   const facts: NavFacts = useMemo(
-    () => ({ isOperator, toursEnabled, hasCodeHost, seesBatchJobs, areas }),
-    [isOperator, toursEnabled, hasCodeHost, seesBatchJobs, areas]
+    () => ({ isOperator, toursEnabled, hasCodeHost, seesBatchJobs, permissions }),
+    [isOperator, toursEnabled, hasCodeHost, seesBatchJobs, permissions]
   );
   const places = columnPlaces(facts);
 

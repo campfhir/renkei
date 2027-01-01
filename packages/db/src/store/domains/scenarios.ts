@@ -59,7 +59,7 @@ import { firstRunScenarios } from './first-run/scenarios';
 import { personContextScenarios } from './person-context/scenarios';
 import { teamScenarios } from './teams/scenarios';
 import { loginScenarios } from './logins/scenarios';
-import { personAccessScenarios } from './person-access/scenarios';
+import { roleScenarios } from './roles/scenarios';
 import { signInProviderScenarios } from './sign-in-providers/scenarios';
 import { oauthConsentScenarios } from './oauth-consents/scenarios';
 import { deviceKeyRequestScenarios } from './device-key-requests/scenarios';
@@ -175,7 +175,7 @@ export const SCENARIOS: Scenario<DataStore>[] = [
   ...personContextScenarios,
   ...teamScenarios,
   ...loginScenarios,
-  ...personAccessScenarios,
+  ...roleScenarios,
   ...signInProviderScenarios,
   ...oauthConsentScenarios,
   ...deviceKeyRequestScenarios,

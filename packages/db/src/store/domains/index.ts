@@ -60,7 +60,7 @@ import { firstRun } from './first-run';
 import { personContext } from './person-context';
 import { teams } from './teams';
 import { logins } from './logins';
-import { personAccess } from './person-access';
+import { roles } from './roles';
 import { signInProviders } from './sign-in-providers';
 import { oauthConsents } from './oauth-consents';
 import { deviceKeyRequests } from './device-key-requests';
@@ -173,7 +173,7 @@ export const DOMAINS = {
   personContext,
   teams,
   logins,
-  personAccess,
+  roles,
   signInProviders,
   oauthConsents,
   deviceKeyRequests,

@@ -124,11 +124,18 @@ describe('the consent step of the authorization endpoint', () => {
       grantTypes: ['authorization_code', 'refresh_token'],
     });
     const expiresAt = new Date(Date.now() + 3_600_000);
-    await store.sessions.create({ id: sessionId, subject, roles: ['renkei-user'], expiresAt });
+    await store.sessions.create({
+      id: sessionId,
+      subject,
+      roles: ['renkei-user'],
+      permissions: ['connectors.use'],
+      expiresAt,
+    });
     await store.sessions.create({
       id: otherSessionId,
       subject: someoneElse,
       roles: ['renkei-user'],
+      permissions: ['connectors.use'],
       expiresAt,
     });
   });

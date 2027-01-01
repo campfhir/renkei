@@ -50,9 +50,9 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
-        title: 'Roles and areas are given to people on the Access page',
+        title: 'Roles with permissions',
         detail:
-          'An administrator can now give a person the user or administrator role, and choose which parts of Renkei they may use, under Organization, Access. What is given belongs to the person, whichever way they sign in. Roles your identity provider gives keep working as before.',
+          'Under Organization, Roles, an administrator can now make roles and tick what each may do. Roles are given to people under Organization, Access, and belong to the person whichever way they sign in. Administrator and User are built in, and roles your identity provider gives keep working as before.',
       },
       {
         kind: 'changed',

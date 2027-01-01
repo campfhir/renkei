@@ -20,14 +20,6 @@ Create a `.env.local` file with production values:
 # characters; remove it once the provider is configured.
 SETUP_SECRET=<openssl rand -base64 32>
 
-# Optional: the super admin's way in, for when nobody else can give a role
-# (the last administrator left, the identity provider is down). Whoever has
-# it signs in at /sign-in/super-admin as an administrator of the
-# Organization pages only, for one hour; every use is in the audit trail.
-# At least 32 characters. Unset, there is no such sign-in. Keep it with the
-# encryption keys, and rotate it after it has been used.
-SUPER_ADMIN_SECRET=<openssl rand -base64 48>
-
 # Encryption
 # Generate each with: openssl rand -base64 32
 TOKEN_ENCRYPTION_KEY=<32-byte-base64-key>
@@ -1287,6 +1279,22 @@ an email shared by two subjects resolves to nobody.
 
 The organization's name, shown on the consent page, is the `organizationName`
 org setting (default "Renkei").
+
+### Making someone an administrator when no administrator can sign in
+
+Roles are given to people in Renkei (Organization → Access), by an
+administrator. When there is none who can sign in — the last one left, or
+the identity provider's claim stopped giving the role — the identity
+provider CLI (`tools/idp`, below) gives it straight in the database, to
+someone who has signed in at least once, by their sign-in email or subject:
+
+```bash
+DATABASE_URL=... pnpm --filter @renkei/idp-cli idp admin ada@example.com
+```
+
+It needs the database URL and nothing else, works with the app stopped, and
+takes effect at the person's next request. Holding the database is the
+authority: there is no standing super admin account and no secret to keep.
 
 ### Replacing the identity provider's client secret when nobody can sign in
 

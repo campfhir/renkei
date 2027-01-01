@@ -9,7 +9,7 @@
  * server action is reachable on its own.
  */
 
-import { getSessionForArea } from '@/lib/session';
+import { getSessionWith } from '@/lib/session';
 import { ROLE_OPERATOR } from '@/lib/access';
 import { safeTimeZone } from '../../usage/window';
 import {
@@ -173,7 +173,7 @@ export async function getOrgUsageReport(
     selectedImageUser: null,
   };
 
-  const session = await getSessionForArea('admin');
+  const session = await getSessionWith('organization.manage');
   if (!session) return { ...empty, error: 'Sign in to see organization usage', signedOut: true };
   if (!session.roles.includes(ROLE_OPERATOR)) {
     return { ...empty, error: 'Operator access required', forbidden: true };

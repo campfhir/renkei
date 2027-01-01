@@ -3,8 +3,8 @@ export interface SessionRecord {
   id: string;
   subject: string;
   roles: string[];
-  /** The parts of the app the session may use; null is all of them. */
-  areas: string[] | null;
+  /** What the session may do: permission ids, `*` for every one. */
+  permissions: string[];
   expiresAt: Date;
   /** When the person signed in: the session row's creation time. */
   createdAt: Date;
@@ -12,12 +12,12 @@ export interface SessionRecord {
 }
 
 export interface SessionStore {
-  /** `areas` left out is all of them. */
+  /** `permissions` left out is none. */
   create(session: {
     id: string;
     subject: string;
     roles: string[];
-    areas?: string[] | null;
+    permissions?: string[];
     expiresAt: Date;
   }): Promise<void>;
   /** Null when no such session exists — expiry is the caller's rule, not the store's. */
@@ -36,8 +36,8 @@ export interface SessionStore {
    * role, by subject: the people signed in as, say, administrators.
    */
   subjectsWithRole(role: string, now: Date): Promise<string[]>;
-  /** Give every browser session of a subject these roles and areas; returns how many changed. */
-  setAccess(subject: string, roles: string[], areas: string[] | null): Promise<number>;
+  /** Give every browser session of a subject these roles and permissions; returns how many changed. */
+  setAccess(subject: string, roles: string[], permissions: string[]): Promise<number>;
   /** End every browser session of a subject; returns how many went. */
   deleteForSubject(subject: string): Promise<number>;
   /**

@@ -16,7 +16,7 @@ import { DEFAULT_ORG_SETTINGS, getOrgSettings } from '@renkei/settings';
 import { ok, err, wrapAsync } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import { logger } from '@/lib/logger';
-import { mayUse, type Area } from '@/lib/areas';
+import { EVERYTHING, has, legacyRoles, mayUse, type Permission } from '@/lib/permissions';
 import { PATHNAME_HEADER } from '@/lib/return-path';
 
 const COOKIE_NAME = 'renkei_session';
@@ -58,10 +58,12 @@ export interface Session {
   subject: string;
   roles: string[];
   /**
-   * The parts of the app the person may use (lib/areas.ts); null is all of
-   * them. The two ways to a session below already hold an address to it.
+   * What the person may do: the permissions their roles add up to
+   * (lib/permissions.ts). `roles` above is the two names older checks
+   * still ask by, worked out from these. The two ways to a session below
+   * already hold an address to them.
    */
-  areas: string[] | null;
+  permissions: string[];
   expiresAt: Date;
   /**
    * Who the subject is, for log lines and audit rows: the recorded display
@@ -86,17 +88,17 @@ export function sessionCookieOptions(maxAgeSeconds: number) {
 
 export async function createSession(
   subject: string,
-  roles: string[],
-  ttlSeconds: number,
-  areas: string[] | null = null
+  permissions: string[],
+  ttlSeconds: number
 ): Promise<Result<Session, 'SESSION_ERROR'>> {
+  const roles = legacyRoles(permissions);
   const id = randomUUID();
   const createdAt = new Date();
   const expiresAt = new Date(createdAt.getTime() + ttlSeconds * 1000);
 
   const actor = await describeActor(subject);
   try {
-    await getDataStore().sessions.create({ id, subject, roles, areas, expiresAt });
+    await getDataStore().sessions.create({ id, subject, roles, permissions, expiresAt });
   } catch (error) {
     logger.error('{actor} could not be signed in: the session row was not written: {error}', {
       component: 'auth/session',
@@ -113,7 +115,7 @@ export async function createSession(
     roles,
     expiresAt: expiresAt.toISOString(),
   });
-  return ok({ id, subject, roles, areas, expiresAt, actor, createdAt });
+  return ok({ id, subject, roles, permissions, expiresAt, actor, createdAt });
 }
 
 /**
@@ -162,7 +164,7 @@ export async function getSessionById(sessionId: string): Promise<Session | null>
     id: row.id,
     subject: row.subject,
     roles: row.roles,
-    areas: row.areas,
+    permissions: row.permissions,
     expiresAt: row.expiresAt,
     actor: await describeActor(row.subject),
     createdAt: row.createdAt,
@@ -170,17 +172,17 @@ export async function getSessionById(sessionId: string): Promise<Session | null>
 }
 
 /**
- * A session where its person may be: null for an address outside the
- * areas they were given, as for no session at all, so every guard fails
- * closed the way it already does. Someone with every area is never asked.
+ * A session where its person may be: null for an address that asks for
+ * a permission they do not hold, as for no session at all, so every
+ * guard fails closed the way it already does.
  */
 async function where(session: Session | null, pathname: string | null): Promise<Session | null> {
-  if (!session || mayUse(session.areas, pathname)) return session;
-  logger.debug('{actor} asked for {pathname}, outside the areas they were given; refused', {
+  if (!session || mayUse(session.permissions, pathname)) return session;
+  logger.debug('{actor} asked for {pathname} without the permission it needs; refused', {
     component: 'auth/session',
     ...actorFields(session.actor),
     pathname: pathname ?? '(no address)',
-    areas: session.areas,
+    permissions: session.permissions,
   });
   return null;
 }
@@ -195,7 +197,7 @@ export async function getSessionFromRequest(request: NextRequest): Promise<Sessi
 /**
  * The browser's session whatever address it is on. Only for deciding
  * where to send someone a page turned away (the app layout), and for a
- * guard that names its own area (`getSessionForArea`): nothing is shown
+ * guard that names its own permission (`getSessionWith`): nothing is shown
  * on the strength of it.
  */
 export const getSessionAnywhere = cache(async (): Promise<Session | null> => {
@@ -207,13 +209,12 @@ export const getSessionAnywhere = cache(async (): Promise<Session | null> => {
 
 /**
  * For a server action, which is posted to whatever page the browser is on
- * and so cannot be placed by its address: the action names the area it
- * belongs to.
+ * and so cannot be placed by its address: the action names the
+ * permission it needs.
  */
-export async function getSessionForArea(area: Area): Promise<Session | null> {
+export async function getSessionWith(permission: Permission): Promise<Session | null> {
   const session = await getSessionAnywhere();
-  if (!session) return null;
-  return session.areas === null || session.areas.includes(area) ? session : null;
+  return session && has(session.permissions, permission) ? session : null;
 }
 
 /**
@@ -226,9 +227,9 @@ export async function getSessionForArea(area: Area): Promise<Session | null> {
  */
 export const getSessionFromCookies = cache(async (): Promise<Session | null> => {
   const session = await getSessionAnywhere();
-  // The address is only read for someone whose areas are listed: it is the
-  // proxy's header (proxy.ts), which a client cannot set.
-  if (!session || session.areas === null) return session;
+  // The address is the proxy's header (proxy.ts), which a client cannot
+  // set. An administrator may be anywhere, so theirs is not read.
+  if (!session || session.permissions.includes(EVERYTHING)) return session;
   const requested = (await headers()).get(PATHNAME_HEADER);
   return where(session, requested);
 });

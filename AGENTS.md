@@ -215,6 +215,28 @@ screenshot, a phone-width pass); its form's rules are
   `CrawlPage` entry in `e2e/crawl/<area>.ts` (the crawl is the floor for
   pages no spec opens: it renders, no error page, its data shows).
 
+# Permissions: one question, asked in one place
+
+What a person may do is theirs, whichever way they signed in: they hold
+roles, a role is a name and a list of permissions (data, edited on
+Organization › Roles), and a session carries what those add up to.
+
+- **The catalogue is `lib/permissions.ts`.** A permission means something
+  only where code asks for it, so it is code: an id, a label, a group. A
+  finer rule is a new entry there and a call below, nothing else.
+- **Ask with `requirePermissions([...])`** (`lib/access.ts`): the signed-in
+  person, when they hold every permission named, else null. `can(session,
+...)` for a session already in hand. A server action, which cannot be
+  placed by its address, asks with `getSessionWith(permission)`.
+  `checkAccess([ROLE_OPERATOR])` is the older form and still answers: an
+  operator is whoever holds `organization.manage`.
+- **Every address asks for one.** The session guards refuse a page or
+  route whose permission the person lacks, by its first path segment
+  (`PERMISSION_OF_SEGMENT`); `lib/route-auth-coverage.test.ts` fails a new
+  top-level page or route until it is placed there.
+- **Nothing decides by how someone signed in**, or by `external`, which is
+  a fact about a person and grants nothing.
+
 # Type guards: `@renkei/guards`
 
 Narrowing an `unknown` (a JSON body, a vendor's answer, a postMessage, an

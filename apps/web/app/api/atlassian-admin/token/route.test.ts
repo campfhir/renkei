@@ -60,7 +60,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getSessionFromRequest).mockResolvedValue({
     id: 'session-1',
-    areas: null,
+    permissions: ['*'],
     subject: 'owner',
     roles: [],
     expiresAt: new Date(Date.now() + 3_600_000),

@@ -55,10 +55,11 @@ export type AuditAction =
   | 'agent.audience_changed'
   | 'agent.copied'
   | 'settings.updated'
-  /** Whoever runs the deployment signed in with its super admin secret (details: expiresAt). */
-  | 'super_admin.signed_in'
-  /** An administrator gave or took a person's roles or areas (details: subject, roles, areas). */
+  /** An administrator changed a person's roles, or marked them external or not (details: subject, roles, external). */
   | 'access.changed'
+  /** An administrator made, changed or removed a role (details: role, permissions). */
+  | 'role.saved'
+  | 'role.removed'
   /** An operator saved an LLM model config (details: modelId, provider, model, baseUrl, keyReplaced). */
   | 'llm_model.configured'
   | 'llm_model.deleted'

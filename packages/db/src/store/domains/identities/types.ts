@@ -18,6 +18,10 @@ export interface IdentityStore {
   list(): Promise<IdentityRecord[]>;
   /** The recorded ones among these subjects, by subject. Unknown subjects are left out. */
   listBySubjects(subjects: string[]): Promise<IdentityRecord[]>;
+  /** Mark a person as from outside the organization, or not; false when nobody has the subject. */
+  setExternal(subject: string, external: boolean): Promise<boolean>;
+  /** The subjects marked as from outside the organization, ascending. */
+  externalSubjects(): Promise<string[]>;
   /** Every distinct group value anyone carried at sign-in, ascending. */
   distinctGroups(): Promise<string[]>;
 }

@@ -3514,150 +3514,6 @@ exports[`scenarios: m-r pendingSignins.findByState: a sign-in, a connect, and an
 ]
 `;
 
-exports[`scenarios: m-r personAccess.get: a person with access, and one nobody has recorded 1`] = `
-[
-  {
-    "areas": [
-      "projects",
-    ],
-    "idpRoles": [],
-    "roles": [
-      "renkei-user",
-    ],
-    "subject": "bob",
-    "updatedAt": {
-      "$date": "2029-12-01T00:00:00.000Z",
-    },
-    "updatedBy": null,
-  },
-  null,
-]
-`;
-
-exports[`scenarios: m-r personAccess.give: replaces what was given and keeps what the identity provider said; makes a row for someone new 1`] = `
-[
-  {
-    "areas": [
-      "projects",
-      "chat",
-    ],
-    "idpRoles": [
-      "renkei-user",
-    ],
-    "roles": [
-      "renkei-user",
-    ],
-    "subject": "ann",
-    "updatedAt": {
-      "$date": "2029-12-02T00:00:00.000Z",
-    },
-    "updatedBy": "dee",
-  },
-  {
-    "areas": [
-      "projects",
-    ],
-    "idpRoles": [],
-    "roles": [
-      "renkei-user",
-    ],
-    "subject": "bob",
-    "updatedAt": {
-      "$date": "2029-12-01T00:00:00.000Z",
-    },
-    "updatedBy": null,
-  },
-  {
-    "areas": null,
-    "idpRoles": [],
-    "roles": [],
-    "subject": "cy",
-    "updatedAt": {
-      "$date": "2029-12-02T00:00:00.000Z",
-    },
-    "updatedBy": "dee",
-  },
-]
-`;
-
-exports[`scenarios: m-r personAccess.list: everyone, by subject 1`] = `
-[
-  {
-    "areas": null,
-    "idpRoles": [
-      "renkei-user",
-    ],
-    "roles": [
-      "renkei-operator",
-    ],
-    "subject": "ann",
-    "updatedAt": {
-      "$date": "2029-12-01T00:00:00.000Z",
-    },
-    "updatedBy": "root",
-  },
-  {
-    "areas": [
-      "projects",
-    ],
-    "idpRoles": [],
-    "roles": [
-      "renkei-user",
-    ],
-    "subject": "bob",
-    "updatedAt": {
-      "$date": "2029-12-01T00:00:00.000Z",
-    },
-    "updatedBy": null,
-  },
-]
-`;
-
-exports[`scenarios: m-r personAccess.recordIdpRoles: replaces what the identity provider said and keeps what was given; makes a row for someone new 1`] = `
-[
-  {
-    "areas": null,
-    "idpRoles": [
-      "renkei-operator",
-    ],
-    "roles": [
-      "renkei-operator",
-    ],
-    "subject": "ann",
-    "updatedAt": {
-      "$date": "2029-12-01T00:00:00.000Z",
-    },
-    "updatedBy": "root",
-  },
-  {
-    "areas": [
-      "projects",
-    ],
-    "idpRoles": [],
-    "roles": [
-      "renkei-user",
-    ],
-    "subject": "bob",
-    "updatedAt": {
-      "$date": "2029-12-01T00:00:00.000Z",
-    },
-    "updatedBy": null,
-  },
-  {
-    "areas": null,
-    "idpRoles": [
-      "renkei-user",
-    ],
-    "roles": [],
-    "subject": "cy",
-    "updatedAt": {
-      "$date": "2029-12-02T00:00:00.000Z",
-    },
-    "updatedBy": null,
-  },
-]
-`;
-
 exports[`scenarios: m-r personContext.claimSurvey: offered on the third prompt and standing after it; never for someone who has answered 1`] = `
 [
   false,
@@ -8739,6 +8595,256 @@ exports[`scenarios: m-r resourceKeys.wrappings: every wrapping of the keys asked
   [],
   [],
 ]
+`;
+
+exports[`scenarios: m-r roles.builtin: a built-in role by what it is, and a name that is none 1`] = `
+[
+  "00000000-0000-4000-8000-000000000001",
+  null,
+]
+`;
+
+exports[`scenarios: m-r roles.create: makes a role; refuses a name another has 1`] = `
+{
+  "all": [
+    "Administrator",
+    "User",
+    "Project guest",
+    "Reader",
+  ],
+  "made": true,
+  "reader": {
+    "builtin": null,
+    "id": "00000000-0000-4000-8000-000000000004",
+    "name": "Reader",
+    "permissions": [
+      "library.use",
+    ],
+    "updatedAt": {
+      "$date": "2029-12-02T00:00:00.000Z",
+    },
+    "updatedBy": "ann",
+  },
+  "taken": false,
+}
+`;
+
+exports[`scenarios: m-r roles.get: a role, and an id nothing has 1`] = `
+[
+  {
+    "builtin": null,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "Project guest",
+    "permissions": [
+      "projects.use",
+    ],
+    "updatedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "updatedBy": null,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r roles.give: replaces what an administrator gave and leaves what the identity provider gave 1`] = `
+[
+  [
+    {
+      "fromIdp": true,
+      "roleId": "00000000-0000-4000-8000-000000000002",
+      "subject": "ann",
+    },
+    {
+      "fromIdp": false,
+      "roleId": "00000000-0000-4000-8000-000000000003",
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "fromIdp": true,
+      "roleId": "00000000-0000-4000-8000-000000000002",
+      "subject": "cy",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r roles.holders: each holder once, whichever source gave it 1`] = `
+[
+  [
+    "ann",
+    "cy",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r roles.list: the built-in roles first, then by name 1`] = `
+[
+  {
+    "builtin": "administrator",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Administrator",
+    "permissions": [
+      "*",
+    ],
+    "updatedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "updatedBy": null,
+  },
+  {
+    "builtin": "user",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "name": "User",
+    "permissions": [
+      "chat.use",
+      "projects.use",
+    ],
+    "updatedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "updatedBy": null,
+  },
+  {
+    "builtin": null,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "Project guest",
+    "permissions": [
+      "projects.use",
+    ],
+    "updatedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "updatedBy": null,
+  },
+]
+`;
+
+exports[`scenarios: m-r roles.listPeople: everyone’s roles, by subject then role, a given one before the identity provider’s 1`] = `
+[
+  {
+    "fromIdp": false,
+    "roleId": "00000000-0000-4000-8000-000000000001",
+    "subject": "ann",
+  },
+  {
+    "fromIdp": true,
+    "roleId": "00000000-0000-4000-8000-000000000002",
+    "subject": "ann",
+  },
+  {
+    "fromIdp": false,
+    "roleId": "00000000-0000-4000-8000-000000000003",
+    "subject": "bob",
+  },
+  {
+    "fromIdp": false,
+    "roleId": "00000000-0000-4000-8000-000000000002",
+    "subject": "cy",
+  },
+  {
+    "fromIdp": true,
+    "roleId": "00000000-0000-4000-8000-000000000002",
+    "subject": "cy",
+  },
+]
+`;
+
+exports[`scenarios: m-r roles.ofPerson: one person’s roles from both sources; none for someone unknown 1`] = `
+[
+  [
+    {
+      "fromIdp": false,
+      "roleId": "00000000-0000-4000-8000-000000000002",
+      "subject": "cy",
+    },
+    {
+      "fromIdp": true,
+      "roleId": "00000000-0000-4000-8000-000000000002",
+      "subject": "cy",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r roles.permissionsOf: what a person’s roles add up to, each permission once; nothing for someone with no role 1`] = `
+{
+  "ann": [
+    "*",
+    "chat.use",
+    "projects.use",
+  ],
+  "bob": [
+    "projects.use",
+  ],
+  "cy": [
+    "chat.use",
+    "projects.use",
+  ],
+  "dee": [],
+}
+`;
+
+exports[`scenarios: m-r roles.remove: takes the role from whoever held it; a built-in role stays 1`] = `
+{
+  "bob": [],
+  "builtin": false,
+  "left": [
+    "Administrator",
+    "User",
+  ],
+  "removed": true,
+  "unknown": false,
+}
+`;
+
+exports[`scenarios: m-r roles.setFromIdp: replaces what the identity provider gave and leaves what an administrator gave 1`] = `
+[
+  [
+    {
+      "fromIdp": false,
+      "roleId": "00000000-0000-4000-8000-000000000001",
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "fromIdp": true,
+      "roleId": "00000000-0000-4000-8000-000000000002",
+      "subject": "bob",
+    },
+    {
+      "fromIdp": false,
+      "roleId": "00000000-0000-4000-8000-000000000003",
+      "subject": "bob",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r roles.update: renames and replaces the permissions; refuses a taken name and an unknown role 1`] = `
+{
+  "changed": true,
+  "guest": {
+    "builtin": null,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "Guest",
+    "permissions": [
+      "projects.use",
+      "library.use",
+    ],
+    "updatedAt": {
+      "$date": "2029-12-02T00:00:00.000Z",
+    },
+    "updatedBy": "ann",
+  },
+  "taken": false,
+  "unknown": false,
+}
 `;
 
 exports[`scenarios: m-r runTokens.delete: by digest only 1`] = `

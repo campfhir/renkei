@@ -49,7 +49,8 @@ test('an operator offers GitHub sign-in, and the sign-in page then offers it', a
     // ── The operator registers GitHub and switches it on ──
     await page.goto('/admin/settings/general');
     await hydrated(page);
-    const row = page.getByTestId('sign-in-provider-github');
+    // A built app can hold a hidden copy of a page's pieces: look at the one shown.
+    const row = page.getByRole('main').getByTestId('sign-in-provider-github');
     const save = row.getByRole('button', { name: 'Save' });
     await expect(save).toBeDisabled();
     await expect(row.getByText('/api/auth/sign-in/github/callback')).toBeVisible();

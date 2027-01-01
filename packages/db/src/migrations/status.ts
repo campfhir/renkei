@@ -301,7 +301,7 @@ export const EXPECTED_MIGRATIONS = [
   '275-chat-kind',
   '276-logins-and-sign-in-providers',
   '277-organization-sign-in-provider',
-  '278-person-access',
+  '278-roles-and-permissions',
 ];
 
 export interface MigrationStatus {

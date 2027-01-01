@@ -186,6 +186,7 @@ describe('after sign out everywhere, nothing the person held opens anything', ()
       id: sessionId,
       subject: TARGET,
       roles: ['renkei-user'],
+      permissions: ['connectors.use'],
       expiresAt: EXPIRES,
     });
     await store.oauthConsents.registerClient({

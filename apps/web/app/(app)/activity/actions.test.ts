@@ -8,7 +8,7 @@
  * phone-width fit.
  */
 
-jest.mock('@/lib/session', () => ({ getSessionForArea: jest.fn() }));
+jest.mock('@/lib/session', () => ({ getSessionWith: jest.fn() }));
 // No speech service configured (it would read an encryption key from the environment).
 jest.mock('@/lib/voice/config', () => ({ resolveVoiceProvider: jest.fn(async () => null) }));
 
@@ -18,8 +18,8 @@ import { useTestDataStore } from '@renkei/db/testing';
 import { recordLlmCall } from '@renkei/agents/runs';
 import { getUtilizationReport } from './actions';
 
-const { getSessionForArea: mockSession } = jest.requireMock<{
-  getSessionForArea: jest.Mock;
+const { getSessionWith: mockSession } = jest.requireMock<{
+  getSessionWith: jest.Mock;
 }>('@/lib/session');
 
 const model = { provider: 'openai', model: 'stub-model', llmModelId: null };

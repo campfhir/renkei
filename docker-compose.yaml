@@ -734,8 +734,6 @@ services:
       # credential; the app holds neither their addresses nor their keys.
       <<: [*runtime-database-urls, *delegate-web, *crypto-keys, *logging-env, *blob-store]
       SETUP_SECRET:
-      # Optional: the super admin's sign-in (DEPLOYMENT.md). Unset, there is none.
-      SUPER_ADMIN_SECRET:
       # Required: the https address people reach this app at. Registered with
       # the identity provider and every connector; the app refuses to start
       # without it rather than read an origin off request headers.
