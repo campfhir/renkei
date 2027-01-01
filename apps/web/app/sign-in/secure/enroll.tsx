@@ -12,6 +12,7 @@ import {
   type PublicKeyCredentialCreationOptionsJSON,
 } from '@simplewebauthn/browser';
 import { Button, buttonClass, Input, insetClass, labelClass } from '@renkei/ui';
+import QrCode from '@/components/qr-code';
 import { sendJsonFull } from '@/lib/fetch-json';
 import {
   canChoose,
@@ -20,8 +21,10 @@ import {
   codesText,
   confirmBody,
   init,
+  passkeyAsk,
   reducer,
   secretToRead,
+  type PasskeyDevice,
 } from './enroll.model';
 
 const ROUTE = '/api/auth/password/enroll';
@@ -68,11 +71,12 @@ export default function Enroll({ ready }: { ready: boolean }) {
     if (done?.recoveryCodes) dispatch({ type: 'setUp', recoveryCodes: done.recoveryCodes });
   }
 
-  async function makePasskey() {
+  async function makePasskey(device: PasskeyDevice) {
     dispatch({ type: 'sent' });
     const asked = await sendJsonFull<Answer & { options?: PublicKeyCredentialCreationOptionsJSON }>(
       '/api/auth/password/passkey-options',
-      'POST'
+      'POST',
+      passkeyAsk(device)
     );
     if (asked.error || !asked.data?.options) {
       dispatch({
@@ -119,6 +123,11 @@ export default function Enroll({ ready }: { ready: boolean }) {
         }}
       >
         <h1 className="text-xl font-semibold">Authenticator app</h1>
+        <QrCode
+          text={state.uri}
+          label="Scan with your authenticator app"
+          className="mx-auto h-44 w-44"
+        />
         <div>
           <span className={labelClass}>Setup key</span>
           <code
@@ -229,8 +238,16 @@ export default function Enroll({ ready }: { ready: boolean }) {
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Set up a second step</h1>
       <div className="flex flex-col gap-2">
-        <Button size="lg" disabled={!canChoose(state)} onClick={() => void makePasskey()}>
+        <Button size="lg" disabled={!canChoose(state)} onClick={() => void makePasskey('here')}>
           Passkey
+        </Button>
+        <Button
+          variant="secondary"
+          size="lg"
+          disabled={!canChoose(state)}
+          onClick={() => void makePasskey('phone')}
+        >
+          Passkey on a phone
         </Button>
         <Button
           variant="secondary"

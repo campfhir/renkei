@@ -136,11 +136,16 @@ const isRegistration = (value: unknown): value is RegistrationResponseJSON =>
 const isAuthentication = (value: unknown): value is AuthenticationResponseJSON =>
   answerOf(value, ['clientDataJSON', 'authenticatorData', 'signature']);
 
-/** What the browser is asked to make a passkey with. Its `challenge` is kept until the answer comes. */
+/**
+ * What the browser is asked to make a passkey with. Its `challenge` is
+ * kept until the answer comes. `onPhone` asks the browser to go straight
+ * to its own code for a phone to scan, and make the passkey there.
+ */
 export async function passkeyRegistrationOptions(
   subject: string,
   who: { name: string; account: string },
-  site: Site
+  site: Site,
+  onPhone = false
 ): Promise<PublicKeyCredentialCreationOptionsJSON> {
   const existing = await getDataStore().passwordLogins.passkeys(subject);
   return generateRegistrationOptions({
@@ -155,6 +160,7 @@ export async function passkeyRegistrationOptions(
       transports: passkey.transports,
     })),
     authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' },
+    ...(onPhone ? { preferredAuthenticatorType: 'remoteDevice' as const } : {}),
   });
 }
 

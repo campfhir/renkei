@@ -1,16 +1,18 @@
 /**
  * What the browser is asked before a passkey is used or made.
  *
- *   POST → { options }
+ *   POST { device?: 'phone' } → { options }
  *
  * For an attempt awaiting its second step, a challenge for one of the
  * person's passkeys; for one setting a second step up, what a new
- * passkey is made with. The challenge is kept on the attempt: the answer
+ * passkey is made with — on this device, or with `device: 'phone'` on a
+ * phone that scans the browser's own code. The challenge is kept on the attempt: the answer
  * must be to the one handed out last.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getDataStore } from '@renkei/db';
+import { recordOrNull } from '@renkei/guards';
 import {
   attemptFrom,
   attemptOver,
@@ -39,7 +41,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     options = await passkeyRegistrationOptions(
       attempt.subject,
       { name: me?.displayName || account, account },
-      site
+      site,
+      recordOrNull(await request.json().catch(() => null))?.device === 'phone'
     );
   } else {
     options = await passkeyAuthenticationOptions(attempt.subject, site);

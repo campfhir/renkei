@@ -96,6 +96,9 @@ test('someone invited chooses a password, sets a second step up, joins, and sign
     await guest.goto('/sign-in/secure');
     await signInReady(guest);
     await guest.getByRole('button', { name: 'Authenticator app' }).click();
+    await expect(
+      guest.getByRole('img', { name: 'Scan with your authenticator app' })
+    ).toBeVisible();
     const secret = (await guest.getByTestId('totp-secret').innerText()).replace(/\s/g, '');
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);
     await guest.getByLabel('Code').fill(totpCode(secret, totpStepAt(new Date())));

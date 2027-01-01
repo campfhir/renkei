@@ -325,6 +325,9 @@ describe('a passkey', () => {
     const device = softAuthenticator();
     const options = await passkeyRegistrationOptions(subject, who, SITE);
     expect(options.rp).toEqual({ id: 'renkei.test', name: 'Renkei' });
+    // On this device unless asked otherwise; on a phone, the browser shows its code to scan.
+    expect(options.hints).toEqual([]);
+    expect((await passkeyRegistrationOptions(subject, who, SITE, true)).hints).toEqual(['hybrid']);
 
     const other = device.register('a-challenge-nobody-handed-out', ORIGIN);
     expect(await addPasskey(subject, other, options.challenge, SITE, 'Laptop')).toBe(false);

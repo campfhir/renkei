@@ -5,6 +5,7 @@ import {
   codesText,
   confirmBody,
   init,
+  passkeyAsk,
   reducer,
   secretToRead,
   type EnrollAction,
@@ -72,6 +73,11 @@ describe('setting a second step up', () => {
     expect(canFinish(kept)).toBe(true);
     expect(canFinish(reducer(kept, { type: 'sent' }))).toBe(false);
     expect(canFinish(after({ type: 'keptChanged', kept: true }))).toBe(false);
+  });
+
+  it('asks for a passkey on this device, or on a phone that scans', () => {
+    expect(passkeyAsk('here')).toEqual({});
+    expect(passkeyAsk('phone')).toEqual({ device: 'phone' });
   });
 
   it('only goes on when a second step was set up on an earlier visit', () => {

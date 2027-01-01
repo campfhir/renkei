@@ -90,6 +90,13 @@ export const confirmBody = (state: EnrollState) => ({ totp: state.code.replace(/
 export const canFinish = (state: EnrollState): boolean =>
   canChoose(state) && (state.step === 'ready' || (state.step === 'codes' && state.kept));
 
+/** Where a passkey is made: on this device, or on a phone that scans the browser's code. */
+export type PasskeyDevice = 'here' | 'phone';
+
+/** What the browser's passkey request is asked for with. */
+export const passkeyAsk = (device: PasskeyDevice): { device?: 'phone' } =>
+  device === 'phone' ? { device: 'phone' } : {};
+
 /** The codes as one text to copy or keep in a file. */
 export const codesText = (state: EnrollState): string => state.recoveryCodes.join('\n');
 

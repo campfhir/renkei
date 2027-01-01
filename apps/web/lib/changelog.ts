@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-01',
     entries: [
       {
+        kind: 'changed',
+        title: 'Scan to set up an authenticator app or a passkey on a phone',
+        detail:
+          "Setting up an authenticator app for password sign-in now shows a code to scan, beside the setup key. Passkey on a phone makes the passkey on a phone that scans the browser's own code.",
+      },
+      {
         kind: 'added',
         title: 'Sign in with a password and a second step',
         detail:
