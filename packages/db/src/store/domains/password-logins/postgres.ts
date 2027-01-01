@@ -244,6 +244,58 @@ export function postgresPasswordLogins(db: () => Kysely<DB>): PasswordLoginStore
         });
     },
 
+    async createReset(reset) {
+      await db()
+        .transaction()
+        .execute(async (trx) => {
+          await trx.deleteFrom('password_resets').where('login_id', '=', reset.loginId).execute();
+          await trx
+            .insertInto('password_resets')
+            .values({
+              id: reset.id,
+              token_hash: reset.tokenHash,
+              login_id: reset.loginId,
+              created_by: reset.createdBy,
+              expires_at: reset.expiresAt,
+            })
+            .execute();
+        });
+    },
+    async reset(tokenHash) {
+      const row = await db()
+        .selectFrom('password_resets')
+        .innerJoin('logins', 'logins.id', 'password_resets.login_id')
+        .innerJoin('password_credentials', 'password_credentials.login_id', 'logins.id')
+        .select([
+          'password_resets.id',
+          'password_resets.login_id',
+          'password_resets.expires_at',
+          'password_resets.used_at',
+          'logins.subject',
+          'password_credentials.email',
+        ])
+        .where('password_resets.token_hash', '=', tokenHash)
+        .executeTakeFirst();
+      if (!row) return null;
+      return {
+        id: row.id,
+        loginId: row.login_id,
+        subject: row.subject,
+        email: row.email,
+        expiresAt: row.expires_at,
+        usedAt: row.used_at,
+      };
+    },
+    async spendReset(id, at) {
+      const result = await db()
+        .updateTable('password_resets')
+        .set({ used_at: at })
+        .where('id', '=', id)
+        .where('used_at', 'is', null)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+
     async createAttempt(attempt, now) {
       await db().deleteFrom('sign_in_attempts').where('expires_at', '<', now).execute();
       await db()

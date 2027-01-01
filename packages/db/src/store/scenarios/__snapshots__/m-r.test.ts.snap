@@ -3523,6 +3523,23 @@ exports[`scenarios: m-r passwordLogins.createCredential: a login gets its passwo
 }
 `;
 
+exports[`scenarios: m-r passwordLogins.createReset: a new link takes the place of the login’s earlier one, and nobody else’s 1`] = `
+{
+  "bobs": "00000000-0000-4000-8000-000000000042",
+  "fresh": {
+    "email": "ann@partner.test",
+    "expiresAt": {
+      "$date": "2030-01-01T13:30:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000043",
+    "loginId": "00000000-0000-4000-8000-000000000001",
+    "subject": "ann",
+    "usedAt": null,
+  },
+  "old": null,
+}
+`;
+
 exports[`scenarios: m-r passwordLogins.credentialByEmail: the credential an address is typed for, with whose it is, and an address with none 1`] = `
 [
   {
@@ -3647,6 +3664,34 @@ exports[`scenarios: m-r passwordLogins.removeTotp: a person’s app is taken awa
 }
 `;
 
+exports[`scenarios: m-r passwordLogins.reset: a link’s record with whose password it is, and no record for a token nobody made 1`] = `
+[
+  {
+    "email": "ann@partner.test",
+    "expiresAt": {
+      "$date": "2030-01-01T13:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000041",
+    "loginId": "00000000-0000-4000-8000-000000000001",
+    "subject": "ann",
+    "usedAt": null,
+  },
+  {
+    "email": "bob@partner.test",
+    "expiresAt": {
+      "$date": "2030-01-01T13:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000042",
+    "loginId": "00000000-0000-4000-8000-000000000002",
+    "subject": "bob",
+    "usedAt": {
+      "$date": "2030-01-01T12:02:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
 exports[`scenarios: m-r passwordLogins.setAttemptChallenge: the challenge handed out is kept, and cleared 1`] = `
 [
   "challenge-1",
@@ -3688,6 +3733,26 @@ exports[`scenarios: m-r passwordLogins.spendRecoveryCode: a code is good once, f
   "first": true,
   "someoneElses": false,
   "spent": false,
+}
+`;
+
+exports[`scenarios: m-r passwordLogins.spendReset: a link is used up once 1`] = `
+{
+  "again": false,
+  "alreadyUsed": false,
+  "first": true,
+  "row": {
+    "email": "ann@partner.test",
+    "expiresAt": {
+      "$date": "2030-01-01T13:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000041",
+    "loginId": "00000000-0000-4000-8000-000000000001",
+    "subject": "ann",
+    "usedAt": {
+      "$date": "2030-01-01T12:05:00.000Z",
+    },
+  },
 }
 `;
 

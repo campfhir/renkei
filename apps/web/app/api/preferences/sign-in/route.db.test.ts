@@ -22,13 +22,15 @@ import { hashPassword } from '@/lib/sign-in/password/passwords';
 import { softAuthenticator } from '@/lib/sign-in/password/soft-authenticator';
 import { totpCode, totpStepAt } from '@/lib/sign-in/password/totp';
 import { PASSWORD_ISSUER, PASSWORD_PROVIDER } from '@/lib/sign-in/providers';
-import { saveSignInRegistration } from '@/lib/sign-in/registrations';
+import { saveSignInRegistration, setPasswordSignIn } from '@/lib/sign-in/registrations';
+import { POST as resetLink } from '../../admin/access/[subject]/password-reset/route';
+import { POST as reset } from '../../auth/password/reset/route';
 import { POST as link } from '../../auth/link/route';
 import { GET as start } from '../../auth/sign-in/[provider]/route';
 import { DELETE as removeLogin } from './logins/[loginId]/route';
 import { DELETE as removePasskey } from './passkeys/[passkeyId]/route';
 import { POST as passkeys } from './passkeys/route';
-import { POST as password } from './password/route';
+import { POST as password, PUT as firstPassword } from './password/route';
 import { POST as recoveryCodes } from './recovery-codes/route';
 import { GET } from './route';
 import { DELETE as removeTotp, POST as totp } from './totp/route';
@@ -45,12 +47,12 @@ beforeAll(() => {
   process.env.PUBLIC_BASE_URL = ORIGIN;
 });
 
-const signIn = (subject: string, minutesAgo = 0) => {
+const signIn = (subject: string, minutesAgo = 0, permissions: string[] = []) => {
   current.session = {
     id: randomUUID(),
     subject,
     roles: [],
-    permissions: [],
+    permissions,
     createdAt: new Date(Date.now() - minutesAgo * 60_000),
     expiresAt: new Date(Date.now() + 3_600_000),
     actor: { subject, displayName: 'Ann', email: EMAIL, label: `Ann (${EMAIL})` },
@@ -267,5 +269,80 @@ describe('starting a link to another provider', () => {
     expect(stale.cookies.get('renkei_link')).toBeUndefined();
     current.session = null;
     expect(landed(await linkForm('google'))).toContain('/sign-in');
+  });
+});
+
+describe('a first password and a forgotten one', () => {
+  const put = (body: unknown) =>
+    new NextRequest(`${BASE}/password`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  beforeEach(async () => {
+    await setPasswordSignIn(true, new Date());
+  });
+
+  it('a first password is for someone with a second step, where passwords are offered', async () => {
+    const store = getDataStore();
+    await store.identities.upsert({
+      subject: 'cy',
+      email: 'cy@gmail.test',
+      displayName: 'Cy',
+      idpGroups: [],
+    });
+    await store.logins.createIfAbsent({
+      id: randomUUID(),
+      subject: 'cy',
+      provider: 'google',
+      issuer: 'https://accounts.google.com',
+      externalId: '1001',
+      email: 'cy@gmail.test',
+    });
+    signIn('cy');
+    const early = await firstPassword(put({ password: PASSWORD }));
+    expect(early.status).toBe(409);
+    expect((await early.json()).error).toBe('Add a passkey or an authenticator app first.');
+
+    await appSetUp();
+    const added = await firstPassword(put({ password: PASSWORD }));
+    expect((await added.json()).methods).toMatchObject({ password: true, totp: true });
+
+    await setPasswordSignIn(false, new Date());
+    expect((await firstPassword(put({ password: PASSWORD }))).status).toBe(404);
+  });
+
+  it('an administrator makes a reset link, and its holder chooses a new password without being signed in', async () => {
+    const link = (subject: string) =>
+      resetLink(post('/x'), { params: Promise.resolve({ subject }) });
+    signIn('admin');
+    expect((await link('ann')).status).toBe(401);
+    signIn('admin', 20, ['organization.manage']);
+    expect((await link('ann')).status).toBe(403);
+    signIn('admin', 0, ['organization.manage']);
+    expect((await link('admin')).status).toBe(400);
+    expect((await link('nobody')).status).toBe(404);
+    const made = await (await link('ann')).json();
+    const token = String(made.link).split('/').pop();
+    expect(made.link).toContain(`${ORIGIN}/sign-in/reset/`);
+
+    current.session = null;
+    const choose = (body: unknown) =>
+      reset(
+        new NextRequest(`${ORIGIN}/api/auth/password/reset`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+      );
+    expect((await choose({ token, password: 'short' })).status).toBe(400);
+    const chosen = await choose({ token, password: 'another long password' });
+    expect(await chosen.json()).toEqual({ next: '/sign-in' });
+    expect(chosen.cookies.get('renkei_session')).toBeUndefined();
+    expect((await choose({ token, password: 'yet another password' })).status).toBe(410);
+
+    await setPasswordSignIn(false, new Date());
+    expect((await choose({ token, password: 'another long password' })).status).toBe(404);
   });
 });

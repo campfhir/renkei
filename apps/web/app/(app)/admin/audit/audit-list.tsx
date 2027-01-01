@@ -35,6 +35,8 @@ function describe(event: AuditEventRow): string {
       return 'changed their password';
     case 'second_step.removed':
       return `removed ${typeof details.kind === 'string' ? details.kind : 'a second step'} from their sign-in`;
+    case 'password.reset_link':
+      return `made a password reset link for ${event.targetLabel ?? 'a person'}`;
     case 'second_step.reset':
       return `reset the second step of ${event.targetLabel ?? 'a person'}`;
     case 'user.second_step_added':

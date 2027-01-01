@@ -4,7 +4,7 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { keyStatusView } from '@/lib/keys/status';
 import { signInMethods } from '@/lib/sign-in/methods';
-import { offeredSignInProviders } from '@/lib/sign-in/registrations';
+import { offeredSignInProviders, passwordSignInOffered } from '@/lib/sign-in/registrations';
 import SignInMethods from '../sign-in-methods';
 import { PreferencesSectionBody } from '../section-body';
 import EncryptionKeySection from '../encryption-key-section';
@@ -23,10 +23,11 @@ export default async function SecurityPage({
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/preferences/security`));
   // The delegate answers; unreachable, and there is nothing to show.
-  const [keyStatus, methods, offered, query] = await Promise.all([
+  const [keyStatus, methods, offered, passwords, query] = await Promise.all([
     keyStatusView(session),
     signInMethods(session.subject),
     offeredSignInProviders(),
+    passwordSignInOffered(),
     searchParams,
   ]);
   const password = methods.logins.find((login) => login.provider === 'password');
@@ -38,6 +39,7 @@ export default async function SecurityPage({
       <SignInMethods
         initial={methods}
         linkable={offered.ok ? offered.val : []}
+        passwordOffered={passwords}
         email={password?.email ?? session.actor.email ?? ''}
         linked={typeof query.link === 'string' ? query.link : undefined}
       />

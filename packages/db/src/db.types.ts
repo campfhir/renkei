@@ -1889,6 +1889,15 @@ export interface RecoveryCodes {
   used_at: Timestamp | null;
 }
 
+export interface PasswordResets {
+  created_by: string;
+  expires_at: Timestamp;
+  id: string;
+  login_id: string;
+  token_hash: string;
+  used_at: Timestamp | null;
+}
+
 export interface SignInAttempts {
   challenge: string | null;
   expires_at: Timestamp;
@@ -2774,6 +2783,7 @@ export interface DB {
   password_credentials: PasswordCredentials;
   project_invites: ProjectInvites;
   recovery_codes: RecoveryCodes;
+  password_resets: PasswordResets;
   sign_in_attempts: SignInAttempts;
   totp_secrets: TotpSecrets;
   project_members: ProjectMembers;

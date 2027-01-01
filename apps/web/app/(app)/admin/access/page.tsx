@@ -10,6 +10,7 @@ import RevokeGrantButton from './revoke-grant-button';
 import ShredKeyButton from './shred-key-button';
 import { removeKeyOffered } from './shred-key-button.model';
 import RevokeSessionsButton from './revoke-sessions-button';
+import PasswordResetButton from './password-reset-button';
 import PersonRoles from './person-roles';
 import ResetSecondStepButton from './reset-second-step-button';
 import { resetOffered } from './reset-second-step-button.model';
@@ -217,6 +218,16 @@ export default async function AccessPage(): Promise<React.ReactNode> {
                             keyModeBySubject.has(person.subject)
                           ) ? (
                             <ShredKeyButton subject={person.subject} displayName={person.name} />
+                          ) : null}
+                          {resetOffered(
+                            person.subject,
+                            session.subject,
+                            withPassword.has(person.subject)
+                          ) ? (
+                            <PasswordResetButton
+                              subject={person.subject}
+                              displayName={person.name}
+                            />
                           ) : null}
                           {resetOffered(
                             person.subject,

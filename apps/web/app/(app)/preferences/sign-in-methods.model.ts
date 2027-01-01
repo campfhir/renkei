@@ -3,7 +3,9 @@
  * your password, and the second step a password asks for.
  *
  * Two things cannot be removed, and their buttons are off: your only
- * login, and the last second step while you have a password.
+ * login, and the last second step while you have a password. A first
+ * password is offered to someone who signs in another way once they
+ * have a second step.
  */
 
 import { passwordProblem } from '@/lib/sign-in/password/rules';
@@ -26,6 +28,7 @@ export interface Removal {
 export type Dialog =
   | null
   | { kind: 'password'; current: string; next: string; again: string }
+  | { kind: 'newPassword'; next: string; again: string }
   | { kind: 'totp'; secret: string; uri: string; code: string; copied: boolean }
   | { kind: 'codes'; codes: string[] }
   | ({ kind: 'remove' } & Removal);
@@ -40,6 +43,7 @@ export interface MethodsState {
 
 export type MethodsAction =
   | { type: 'passwordOpened' }
+  | { type: 'newPasswordOpened' }
   | { type: 'passwordTyped'; field: 'current' | 'next' | 'again'; value: string }
   | { type: 'removalAsked'; removal: Removal }
   | { type: 'totpStarted'; secret: string; uri: string }
@@ -65,7 +69,12 @@ export function reducer(state: MethodsState, action: MethodsAction): MethodsStat
         dialog: { kind: 'password', current: '', next: '', again: '' },
         error: null,
       };
+    case 'newPasswordOpened':
+      return { ...state, dialog: { kind: 'newPassword', next: '', again: '' }, error: null };
     case 'passwordTyped':
+      if (state.dialog?.kind === 'newPassword' && action.field !== 'current') {
+        return { ...state, dialog: { ...state.dialog, [action.field]: action.value }, error: null };
+      }
       return state.dialog?.kind === 'password'
         ? { ...state, dialog: { ...state.dialog, [action.field]: action.value }, error: null }
         : state;
@@ -118,9 +127,37 @@ export function canRemoveSecondStep(state: MethodsState): boolean {
   return !password || (totp ? 1 : 0) + passkeys.length > 1;
 }
 
+const secondSteps = (methods: Methods): number => (methods.totp ? 1 : 0) + methods.passkeys.length;
+
+/** A first password, for someone with none, where passwords are offered and a second step is set up. */
+export const canAddPassword = (state: MethodsState, offered: boolean): boolean =>
+  offered && !state.methods.password && secondSteps(state.methods) > 0;
+
+/** The second step is shown to whoever has a password, or could add one. */
+export const showsSecondStep = (state: MethodsState, offered: boolean): boolean =>
+  state.methods.password || offered;
+
+export function canSaveNewPassword(state: MethodsState, email: string): boolean {
+  const dialog = state.dialog;
+  return (
+    !state.busy &&
+    dialog?.kind === 'newPassword' &&
+    passwordProblem(dialog.next, email) === null &&
+    dialog.again === dialog.next
+  );
+}
+
+export const newPasswordBody = (state: MethodsState) =>
+  state.dialog?.kind === 'newPassword' ? { password: state.dialog.next } : null;
+
 /** What is wrong with the new password typed so far, or null. */
 export function newPasswordProblem(state: MethodsState, email: string): string | null {
-  if (state.dialog?.kind !== 'password' || state.dialog.next === '') return null;
+  if (
+    (state.dialog?.kind !== 'password' && state.dialog?.kind !== 'newPassword') ||
+    state.dialog.next === ''
+  ) {
+    return null;
+  }
   const rule = passwordProblem(state.dialog.next, email);
   if (rule) return rule;
   const { next, again } = state.dialog;

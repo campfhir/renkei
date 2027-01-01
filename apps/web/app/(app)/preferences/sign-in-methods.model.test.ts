@@ -1,5 +1,9 @@
 import {
+  canAddPassword,
   canChangePassword,
+  canSaveNewPassword,
+  newPasswordBody,
+  showsSecondStep,
   canConfirmTotp,
   canRemoveLogin,
   canRemoveSecondStep,
@@ -134,6 +138,36 @@ describe('how you sign in, in Preferences', () => {
     expect(
       reducer(refused, { type: 'passwordTyped', field: 'current', value: 'right' }).error
     ).toBeNull();
+  });
+
+  it('offers a first password to someone who signs in another way, once they have a second step', () => {
+    const google = methods({ logins: [login('l2', 'google')], password: false, totp: false });
+    expect(showsSecondStep(init(google), true)).toBe(true);
+    expect(showsSecondStep(init(google), false)).toBe(false);
+    expect(canAddPassword(init(google), true)).toBe(false);
+    const ready = init({ ...google, passkeys: [passkey('p1')] });
+    expect(canAddPassword(ready, true)).toBe(true);
+    expect(canAddPassword(ready, false)).toBe(false);
+    expect(canAddPassword(init(methods()), true)).toBe(false);
+  });
+
+  it('a first password is typed twice and sent alone', () => {
+    const google = methods({ logins: [login('l2', 'google')], password: false });
+    const typed = (next: string, again: string) =>
+      after(
+        google,
+        { type: 'newPasswordOpened' },
+        { type: 'passwordTyped', field: 'next', value: next },
+        { type: 'passwordTyped', field: 'again', value: again }
+      );
+    expect(canSaveNewPassword(typed('short', 'short'), EMAIL)).toBe(false);
+    expect(newPasswordProblem(typed('correct horse battery', 'nope'), EMAIL)).toBe(
+      'The two passwords differ.'
+    );
+    const good = typed('correct horse battery', 'correct horse battery');
+    expect(canSaveNewPassword(good, EMAIL)).toBe(true);
+    expect(newPasswordBody(good)).toEqual({ password: 'correct horse battery' });
+    expect(passwordBody(good)).toBeNull();
   });
 
   it('sets an app up: the key to read or copy, then its first code', () => {

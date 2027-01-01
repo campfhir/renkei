@@ -19,7 +19,11 @@ import SignInProviderIcon from '@/components/sign-in-provider-icon';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { isSignInProvider, PROVIDER_LABELS } from '@/lib/sign-in/providers';
 import {
+  canAddPassword,
   canChangePassword,
+  canSaveNewPassword,
+  newPasswordBody,
+  showsSecondStep,
   canConfirmTotp,
   canRemoveLogin,
   canRemoveSecondStep,
@@ -53,12 +57,15 @@ const labelOf = (provider: string): string =>
 export default function SignInMethods({
   initial,
   linkable,
+  passwordOffered,
   email,
   linked,
 }: {
   initial: Methods;
   /** The providers an account of which can be linked. */
   linkable: string[];
+  /** Whether the organization lets people sign in with a password. */
+  passwordOffered: boolean;
   /** The address the password is typed with, for its own rule. */
   email: string;
   /** What came of a link just made, from the page's address. */
@@ -69,7 +76,7 @@ export default function SignInMethods({
   const notice = linkNotice(linked);
 
   /** Send a change; the answer's methods replace what is shown. */
-  async function change(url: string, method: 'POST' | 'DELETE', body?: unknown) {
+  async function change(url: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown) {
     dispatch({ type: 'sent' });
     const sent = await sendJsonFull<Answer>(url, method, body);
     if (sent.error || !sent.data?.methods) {
@@ -170,8 +177,18 @@ export default function SignInMethods({
             </li>
           ))}
         </ul>
-        {linkable.length > 0 && (
+        {(linkable.length > 0 || canAddPassword(state, passwordOffered)) && (
           <div className="mt-3 flex flex-wrap gap-2">
+            {canAddPassword(state, passwordOffered) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={state.busy}
+                onClick={() => dispatch({ type: 'newPasswordOpened' })}
+              >
+                Add password
+              </Button>
+            )}
             {linkable.map((provider) => (
               <form key={provider} method="post" action="/api/auth/link">
                 <input type="hidden" name="provider" value={provider} />
@@ -192,7 +209,7 @@ export default function SignInMethods({
         )}
       </section>
 
-      {methods.password && (
+      {showsSecondStep(state, passwordOffered) && (
         <section className={cardClass()} aria-labelledby="second-step">
           <h3 id="second-step" className={HEADING}>
             Second step
@@ -331,6 +348,54 @@ export default function SignInMethods({
             <div className="flex justify-end">
               <Button type="submit" disabled={!canChangePassword(state, email)}>
                 Change
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {dialog?.kind === 'newPassword' && (
+        <Modal title="Add password" subtitle={email} size="sm" onClose={close}>
+          <form
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (canSaveNewPassword(state, email)) {
+                void change(`${BASE}/password`, 'PUT', newPasswordBody(state));
+              }
+            }}
+          >
+            <input type="email" autoComplete="username" value={email} readOnly hidden />
+            {(
+              [
+                ['next', 'Password'],
+                ['again', 'Password again'],
+              ] as const
+            ).map(([field, label]) => (
+              <div key={field}>
+                <label className={labelClass} htmlFor={`new-password-${field}`}>
+                  {label}
+                </label>
+                <Input
+                  id={`new-password-${field}`}
+                  type="password"
+                  className="w-full"
+                  autoComplete="new-password"
+                  value={dialog[field]}
+                  onChange={(event) =>
+                    dispatch({ type: 'passwordTyped', field, value: event.target.value })
+                  }
+                />
+              </div>
+            ))}
+            {dialogError || (
+              <p role="alert" className="text-sm text-red-700 empty:hidden dark:text-red-400">
+                {newPasswordProblem(state, email)}
+              </p>
+            )}
+            <div className="flex justify-end">
+              <Button type="submit" disabled={!canSaveNewPassword(state, email)}>
+                Add
               </Button>
             </div>
           </form>

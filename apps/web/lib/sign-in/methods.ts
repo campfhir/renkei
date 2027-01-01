@@ -8,10 +8,12 @@
  * app beside it.
  */
 
+import { randomUUID } from 'crypto';
 import { getDataStore, type LoginRecord, type PasskeyRecord } from '@renkei/db';
 import { hashPassword, passwordMatches } from './password/passwords';
 import { passwordProblem } from './password/rules';
-import { PASSWORD_PROVIDER } from './providers';
+import { normalEmail } from './password/sign-in';
+import { PASSWORD_ISSUER, PASSWORD_PROVIDER } from './providers';
 
 export interface SignInMethods {
   logins: { id: string; provider: string; email: string | null; lastUsedAt: string | null }[];
@@ -106,6 +108,42 @@ export async function changePassword(
   const problem = passwordProblem(next, credential.email);
   if (problem) return refuse(400, problem);
   await store.setPasswordHash(credential.loginId, await hashPassword(next), now);
+  return done;
+}
+
+export const SECOND_STEP_FIRST = 'Add a passkey or an authenticator app first.';
+
+/**
+ * A password for someone who signs in another way. It is typed with the
+ * address their account has here, and only once they have a second
+ * step: a password is never a person's only check.
+ */
+export async function addPassword(subject: string, password: string): Promise<Changed> {
+  const store = getDataStore();
+  const methods = await signInMethods(subject);
+  if (methods.password) return refuse(409, 'You already have a password.');
+  if (secondStepCount(methods) === 0) return refuse(409, SECOND_STEP_FIRST);
+  const identity = await store.identities.get(subject);
+  if (!identity?.email) return refuse(409, 'Your account has no email address to sign in with.');
+  const email = normalEmail(identity.email);
+  const problem = passwordProblem(password, email);
+  if (problem) return refuse(400, problem);
+  const taken = refuse(409, 'That address already has a password.');
+  if (await store.passwordLogins.credentialByEmail(email)) return taken;
+
+  const passwordHash = await hashPassword(password);
+  const login = await store.logins.createIfAbsent({
+    id: randomUUID(),
+    subject,
+    provider: PASSWORD_PROVIDER,
+    issuer: PASSWORD_ISSUER,
+    externalId: randomUUID(),
+    email,
+  });
+  if (!(await store.passwordLogins.createCredential({ loginId: login.id, email, passwordHash }))) {
+    await store.logins.remove(subject, login.id);
+    return taken;
+  }
   return done;
 }
 

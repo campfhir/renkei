@@ -304,6 +304,7 @@ export const EXPECTED_MIGRATIONS = [
   '278-roles-and-permissions',
   '279-project-invites',
   '280-password-logins',
+  '281-password-resets',
 ];
 
 export interface MigrationStatus {

@@ -167,6 +167,12 @@ const PUBLIC: Record<string, string> = {
   'api/auth/password/enroll/route.ts':
     'setting a second step up before a first password sign-in ends: authorized by the attempt ' +
     'cookie, and creates the session only once a second step exists',
+  'api/auth/password/reset/route.ts':
+    'choosing a new password with a reset link an administrator made: the link is the ' +
+    'credential, is used up, and the answer is the sign-in page, never a session',
+  'sign-in/reset/[token]/page.tsx':
+    'where a reset link leads: it shows only the address the link is for, and nothing for a ' +
+    'link that is used up or ran out',
   'sign-in/verify/page.tsx':
     'the second step of a password sign-in: shows only which kinds the attempt in the cookie ' +
     'may answer with, and sends anyone without an attempt back to the sign-in page',

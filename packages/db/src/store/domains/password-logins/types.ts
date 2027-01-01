@@ -80,6 +80,27 @@ export interface NewSignInAttempt {
   expiresAt: Date;
 }
 
+/** A link's claim on one password login: good until it runs out or is used. */
+export interface PasswordResetRecord {
+  id: string;
+  loginId: string;
+  subject: string;
+  /** The address the password is typed with. */
+  email: string;
+  expiresAt: Date;
+  usedAt: Date | null;
+}
+
+export interface NewPasswordReset {
+  id: string;
+  /** A hash of the token the link carries. */
+  tokenHash: string;
+  loginId: string;
+  /** Who made the link. */
+  createdBy: string;
+  expiresAt: Date;
+}
+
 export interface PasswordLoginStore {
   /** The credential typed with this address (lower case), or null. */
   credentialByEmail(email: string): Promise<PasswordCredentialRecord | null>;
@@ -134,6 +155,13 @@ export interface PasswordLoginStore {
    * password sign-in.
    */
   clearSecondSteps(subject: string): Promise<void>;
+
+  /** Make a reset link's record, in place of any earlier one for the same login. */
+  createReset(reset: NewPasswordReset): Promise<void>;
+  /** The reset a token's hash names, used or run out or not, or null. */
+  reset(tokenHash: string): Promise<PasswordResetRecord | null>;
+  /** Use a reset up; false when it was used already. */
+  spendReset(id: string, at: Date): Promise<boolean>;
 
   /** Start an attempt, clearing away those that ran out before `now`. */
   createAttempt(attempt: NewSignInAttempt, now: Date): Promise<void>;

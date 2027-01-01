@@ -89,6 +89,27 @@ const fixture = {
   ],
 };
 
+const resetFixture = {
+  ...fixture,
+  password_resets: [
+    {
+      id: id(41),
+      token_hash: 'reset-ann',
+      login_id: LOGIN.ann,
+      created_by: 'admin',
+      expires_at: at(60),
+    },
+    {
+      id: id(42),
+      token_hash: 'reset-bob',
+      login_id: LOGIN.bob,
+      created_by: 'admin',
+      expires_at: at(60),
+      used_at: at(2),
+    },
+  ],
+};
+
 export const passwordLoginScenarios: Scenario<DataStore>[] = [
   {
     method: 'passwordLogins.credentialByEmail',
@@ -107,6 +128,46 @@ export const passwordLoginScenarios: Scenario<DataStore>[] = [
       await store.passwordLogins.credentialOf('ann'),
       await store.passwordLogins.credentialOf('cy'),
     ],
+  },
+  {
+    method: 'passwordLogins.createReset',
+    name: 'a new link takes the place of the login’s earlier one, and nobody else’s',
+    fixture: resetFixture,
+    run: async (store) => {
+      await store.passwordLogins.createReset({
+        id: id(43),
+        tokenHash: 'reset-ann-2',
+        loginId: LOGIN.ann,
+        createdBy: 'admin',
+        expiresAt: at(90),
+      });
+      return {
+        old: await store.passwordLogins.reset('reset-ann'),
+        fresh: await store.passwordLogins.reset('reset-ann-2'),
+        bobs: (await store.passwordLogins.reset('reset-bob'))?.id,
+      };
+    },
+  },
+  {
+    method: 'passwordLogins.reset',
+    name: 'a link’s record with whose password it is, and no record for a token nobody made',
+    fixture: resetFixture,
+    run: async (store) => [
+      await store.passwordLogins.reset('reset-ann'),
+      await store.passwordLogins.reset('reset-bob'),
+      await store.passwordLogins.reset('nobody'),
+    ],
+  },
+  {
+    method: 'passwordLogins.spendReset',
+    name: 'a link is used up once',
+    fixture: resetFixture,
+    run: async (store) => ({
+      first: await store.passwordLogins.spendReset(id(41), at(5)),
+      again: await store.passwordLogins.spendReset(id(41), at(6)),
+      alreadyUsed: await store.passwordLogins.spendReset(id(42), at(6)),
+      row: await store.passwordLogins.reset('reset-ann'),
+    }),
   },
   {
     method: 'passwordLogins.subjectsWithPassword',

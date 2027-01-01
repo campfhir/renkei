@@ -11,6 +11,7 @@ import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { linkLogin } from './linking';
 import {
+  addPassword,
   changePassword,
   LAST_SECOND_STEP,
   ONLY_LOGIN,
@@ -18,8 +19,16 @@ import {
   removePasskey,
   removeTotp,
   resetSecondStep,
+  SECOND_STEP_FIRST,
   signInMethods,
 } from './methods';
+import {
+  createPasswordReset,
+  openPasswordReset,
+  RESET_OVER,
+  resetPassword,
+} from './password/reset';
+import { checkPassword, VERIFY_PATH } from './password/sign-in';
 import { hashPassword, passwordMatches } from './password/passwords';
 import { PASSWORD_ISSUER, PASSWORD_PROVIDER } from './providers';
 
@@ -210,5 +219,132 @@ describe('an administrator’s reset', () => {
   it('has nothing to reset for someone with no password', async () => {
     await linkLogin('cy', GOOGLE, null, NOW);
     expect(await resetSecondStep('cy')).toBe(false);
+  });
+});
+
+describe('a first password, for someone who signs in another way', () => {
+  const cy = async (email = 'Cy@Gmail.test') => {
+    const store = getDataStore();
+    await store.identities.upsert({ subject: 'cy', email, displayName: 'Cy', idpGroups: [] });
+    await linkLogin('cy', GOOGLE, email, NOW);
+  };
+
+  it('waits for a second step', async () => {
+    await cy();
+    expect(await addPassword('cy', PASSWORD)).toEqual({
+      ok: false,
+      status: 409,
+      error: SECOND_STEP_FIRST,
+    });
+    expect((await signInMethods('cy')).password).toBe(false);
+  });
+
+  it('is typed with the account’s address, and still asks for the second step at sign-in', async () => {
+    await cy();
+    await addPasskey('cy', 'Laptop');
+    expect(await addPassword('cy', 'short')).toMatchObject({ ok: false, status: 400 });
+    expect(await addPassword('cy', PASSWORD)).toEqual({ ok: true });
+    expect(await addPassword('cy', PASSWORD)).toMatchObject({ ok: false, status: 409 });
+
+    const methods = await signInMethods('cy');
+    expect(methods.logins.map((login) => login.provider).sort()).toEqual(['google', 'password']);
+    const checked = await checkPassword(
+      { email: 'cy@gmail.test', password: PASSWORD, returnPath: null },
+      NOW
+    );
+    expect(checked).toMatchObject({ ok: true, next: VERIFY_PATH });
+    // And now the passkey is the last second step beside a password.
+    expect(await removePasskey('cy', methods.passkeys[0].id)).toMatchObject({
+      error: LAST_SECOND_STEP,
+    });
+  });
+
+  it('is not made under an address that already has a password, or for someone with no address', async () => {
+    await withPassword('ann');
+    await cy('ann@partner.test');
+    await addPasskey('cy', 'Laptop');
+    expect(await addPassword('cy', PASSWORD)).toMatchObject({ ok: false, status: 409 });
+    expect((await signInMethods('cy')).logins).toHaveLength(1);
+
+    // Dee has a login and no account row, so no address to type.
+    await addPasskey('dee', 'Laptop');
+    expect(await addPassword('dee', PASSWORD)).toMatchObject({ ok: false, status: 409 });
+  });
+});
+
+describe('a password reset link', () => {
+  const ORIGIN = 'https://renkei.test';
+  const tokenOf = (link: string) => link.split('/').pop() ?? '';
+  const hours = (n: number) => new Date(NOW.getTime() + n * 3_600_000);
+
+  it('is made only for someone with a password', async () => {
+    await linkLogin('cy', GOOGLE, null, NOW);
+    expect(await createPasswordReset('cy', 'admin', ORIGIN, NOW)).toBeNull();
+  });
+
+  it('changes the password, ends a lock and every session, and keeps the second step', async () => {
+    const store = getDataStore();
+    const login = await withPassword();
+    await store.passwordLogins.noteFailure(login.id, 1, hours(1));
+    await store.sessions.create({
+      id: randomUUID(),
+      subject: 'ann',
+      roles: [],
+      permissions: [],
+      expiresAt: hours(5),
+    });
+    const made = await createPasswordReset('ann', 'admin', ORIGIN, NOW);
+    expect(made?.link).toMatch(/^https:\/\/renkei\.test\/sign-in\/reset\/[\w-]{43}$/);
+    expect(made?.expiresAt).toEqual(hours(24));
+    const token = tokenOf(made?.link ?? '');
+    expect(await openPasswordReset(token, NOW)).toMatchObject({
+      subject: 'ann',
+      email: 'ann@partner.test',
+    });
+
+    expect(await resetPassword(token, 'short', NOW)).toMatchObject({ ok: false, status: 400 });
+    expect(await resetPassword(token, 'another long password', NOW)).toEqual({
+      ok: true,
+      subject: 'ann',
+    });
+    expect(await store.sessions.latestRolesOf('ann')).toBeNull();
+    expect(await store.passwordLogins.credentialOf('ann')).toMatchObject({
+      failedCount: 0,
+      lockedUntil: null,
+    });
+    expect((await signInMethods('ann')).totp).toBe(true);
+    const old = await checkPassword(
+      { email: 'ann@partner.test', password: PASSWORD, returnPath: null },
+      NOW
+    );
+    expect(old.ok).toBe(false);
+    const fresh = await checkPassword(
+      { email: 'ann@partner.test', password: 'another long password', returnPath: null },
+      NOW
+    );
+    // The link alone signs nobody in: the second step is next.
+    expect(fresh).toMatchObject({
+      ok: true,
+      next: VERIFY_PATH,
+    });
+  });
+
+  it('works once, for a day, and a new link ends the one before', async () => {
+    await withPassword();
+    const first = tokenOf((await createPasswordReset('ann', 'admin', ORIGIN, NOW))?.link ?? '');
+    const second = tokenOf((await createPasswordReset('ann', 'admin', ORIGIN, NOW))?.link ?? '');
+    expect(await openPasswordReset(first, NOW)).toBeNull();
+    expect(await openPasswordReset(second, hours(24))).toBeNull();
+    expect(await resetPassword(second, 'another long password', hours(25))).toEqual({
+      ok: false,
+      status: 410,
+      error: RESET_OVER,
+    });
+
+    expect((await resetPassword(second, 'another long password', hours(1))).ok).toBe(true);
+    expect(await resetPassword(second, 'yet another password', hours(1))).toMatchObject({
+      status: 410,
+    });
+    expect(await openPasswordReset('a-token-nobody-made', NOW)).toBeNull();
   });
 });

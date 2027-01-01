@@ -3,7 +3,8 @@
  * password sees their login and their second step, cannot remove the
  * last of either, makes new recovery codes, changes their password, and
  * leaves for a provider to link an account, still signed in; an
- * administrator then resets their second step from Access.
+ * administrator then hands them a password reset link, with which they
+ * choose a new password, and resets their second step from Access.
  *
  * Where the rules went:
  *   - what may be removed, what each form sends and what a refusal leaves
@@ -19,7 +20,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { reviewShot } from './support/screens';
-import { hydrated } from './support/settle';
+import { hydrated, signInReady } from './support/settle';
 import { totpCode, totpStepAt } from '../lib/sign-in/password/totp';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -27,6 +28,7 @@ test.use({ roles: ['renkei-user', 'renkei-operator'] });
 const PROVIDERS = '/api/admin/sign-in-providers';
 const PASSWORD = 'correct horse battery staple';
 const NEW_PASSWORD = 'a different horse entirely';
+const RESET_PASSWORD = 'the horse after a reset';
 
 test.afterEach(async ({ page, person: _person }) => {
   await page.request.put(PROVIDERS, { data: { provider: 'password', enabled: false } });
@@ -152,13 +154,45 @@ test('someone with a password manages how they sign in, and an administrator res
       'how you sign in fits a phone'
     ).toBe(true);
 
-    // ── The administrator resets their second step: it is gone and they are signed out ──
+    // ── They forgot their password: the administrator hands over a link, and they choose a new one ──
     await page.goto('/admin/access');
     await hydrated(page);
     const row = page
       .getByRole('main')
       .getByRole('row')
       .filter({ hasText: `Noor ${tag}` });
+    await row.getByRole('button', { name: 'Password reset link' }).click();
+    const handed = page.getByRole('dialog', { name: 'Password reset link' });
+    const resetLink = new URL(await handed.getByTestId('reset-link').innerText());
+    await handed.getByRole('button', { name: 'Done' }).click();
+
+    await guest.goto(resetLink.pathname);
+    await expect(guest.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
+    await expect(guest.getByTestId('reset-email')).toHaveText(email);
+    await signInReady(guest);
+    const save = guest.getByRole('button', { name: 'Save' });
+    await expect(save).toBeDisabled();
+    await guest.getByLabel('New password', { exact: true }).fill(RESET_PASSWORD);
+    await guest.getByLabel('New password again').fill(RESET_PASSWORD);
+    const chosen = guest.waitForResponse((response) =>
+      response.url().endsWith('/api/auth/password/reset')
+    );
+    await save.click();
+    expect((await chosen).status()).toBe(200);
+    await expect(guest).toHaveURL(/\/sign-in$/);
+    await guest.goto(resetLink.pathname);
+    await expect(
+      guest.getByRole('heading', { name: 'This link is no longer valid' }),
+      'a link works once'
+    ).toBeVisible();
+    const second = await visitor.request.post('/api/auth/password', {
+      data: { email, password: RESET_PASSWORD },
+    });
+    expect((await second.json()).next, 'the link signs nobody in: the second step is next').toBe(
+      '/sign-in/verify'
+    );
+
+    // ── The administrator resets their second step: it is gone ──
     await row.getByRole('button', { name: 'Reset second step' }).click();
     const sure = page.getByRole('dialog', { name: 'Reset second step?' });
     const reset = page.waitForResponse((response) => response.url().endsWith('/reset-second-step'));
@@ -166,10 +200,8 @@ test('someone with a password manages how they sign in, and an administrator res
     expect((await reset).status()).toBe(200);
     await expect(row.getByText('Reset', { exact: true })).toBeVisible();
 
-    await guest.goto('/preferences/security');
-    await expect(guest, 'the reset signed them out').not.toHaveURL(/\/preferences/);
     const again = await visitor.request.post('/api/auth/password', {
-      data: { email, password: NEW_PASSWORD },
+      data: { email, password: RESET_PASSWORD },
     });
     expect((await again.json()).next, 'their next sign-in sets a second step up').toBe(
       '/sign-in/secure'

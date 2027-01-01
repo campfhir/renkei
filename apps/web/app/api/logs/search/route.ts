@@ -84,7 +84,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         'atlassian'
       );
 
-
       // A caller may still name an account, but only their own: serving their
       // own logs under someone else's id would misreport whose activity these are.
       if (requestedAccountId && requestedAccountId !== accountId) {

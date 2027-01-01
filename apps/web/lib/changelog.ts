@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Add a password to your sign-in, and reset a forgotten one',
+        detail:
+          'If you sign in with Microsoft, Google or GitHub you can add a password on Preferences › Security once you have a passkey or an authenticator app; a password always asks for that second step. An administrator can make a password reset link on Organization › Access for someone who forgot theirs. The link lasts a day and works once.',
+      },
+      {
+        kind: 'added',
         title: 'Manage how you sign in, and link another account',
         detail:
           "Preferences › Security now shows your sign-in methods. Link a Microsoft, Google or GitHub account by signing in to it, change your password, add or remove a passkey or authenticator app, and make new recovery codes. With a password, your last second step stays. An administrator can reset a person's second step from Organization › Access.",
