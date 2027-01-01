@@ -62,6 +62,8 @@ const PILL_HEIGHT = 'h-12 @md:h-9';
  */
 const PILL_LEFT_END = 'pl-4 @md:pl-3';
 const PILL_RIGHT_END = 'pr-4 @md:pr-3';
+/** With a single count the taller pill would be nearly round: it is at least this wide. */
+const PILL_MIN_WIDTH = 'min-w-22 justify-center @md:min-w-0';
 
 function clockTime(iso: string): string {
   const date = new Date(iso);
@@ -399,7 +401,7 @@ export function BackgroundActivity({
           aria-label={pill.label}
           onClick={() => dispatch({ type: 'toggled' })}
           className={`${chipClass()} flex ${PILL_HEIGHT} items-center gap-2.5 bg-white font-medium tabular-nums dark:bg-gray-900 ${warn} ${PILL_RIGHT_END} ${
-            pill.jump !== 'none' ? 'rounded-l-none pl-2' : PILL_LEFT_END
+            pill.jump !== 'none' ? 'rounded-l-none pl-2' : `${PILL_LEFT_END} ${PILL_MIN_WIDTH}`
           }`}
         >
           {pill.agents > 0 ? (
