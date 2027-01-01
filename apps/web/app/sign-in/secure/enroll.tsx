@@ -146,12 +146,6 @@ export default function Enroll({ ready }: { ready: boolean }) {
               {state.copied ? 'Copied' : 'Copy'}
             </Button>
           </div>
-          <a
-            className="mt-2 inline-block text-sm text-blue-700 underline dark:text-blue-400"
-            href={state.uri}
-          >
-            Open in app
-          </a>
         </div>
         <div>
           <label className={labelClass} htmlFor="enroll-code">
