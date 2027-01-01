@@ -39,6 +39,7 @@ const COMPOSE: EmailDraft = {
   cc: '',
   subject: 'Quarterly numbers',
   body: 'Attached.',
+  attachedEvents: [],
 };
 
 const REPLY: EmailDraft = {
@@ -49,6 +50,7 @@ const REPLY: EmailDraft = {
   cc: 'lee@example.com',
   subject: 'Re: Quarterly numbers',
   body: 'Thanks — looks good.',
+  attachedEvents: [],
 };
 
 /** The fields exactly as the card first shows them for a draft. */
@@ -186,6 +188,17 @@ describe('planSend: a reply', () => {
     });
   });
 
+  it('names the attached events again when it rebuilds, since a rebuilt draft has none', () => {
+    const invite = { ...REPLY, attachedEvents: [{ id: 'evt-1', name: 'Budget review' }] };
+    const edited = planSend(invite, untouched(invite, { body: 'Can we talk Friday?' }), NOW);
+    expect(edited.ok && edited.args).toMatchObject({
+      replyTo: { messageId: 'AAMkAD-original', kind: 'reply', attachEventIds: ['evt-1'] },
+    });
+    // Sent as previewed, the draft still holds them: nothing is named again.
+    const asPreviewed = planSend(invite, untouched(invite), NOW);
+    expect(asPreviewed.ok && Object.keys(asPreviewed.args)).toEqual(['draftId']);
+  });
+
   it('ignores whitespace-only edits to the text', () => {
     const plan = planSend(REPLY, untouched(REPLY, { body: '  Thanks — looks good.\n' }), NOW);
     expect(plan.ok && Object.keys(plan.args)).toEqual(['draftId']);
@@ -277,6 +290,14 @@ describe('readDraft', () => {
     });
   });
 
+  it('reads the events the preview attached, and none from a card made before it could', () => {
+    const attachedEvents = [{ id: 'evt-1', name: 'Budget review' }, { name: 'no id' }];
+    expect(ready(previewed({ attachedEvents })).attachedEvents).toEqual([
+      { id: 'evt-1', name: 'Budget review' },
+    ]);
+    expect(ready(previewed()).attachedEvents).toEqual([]);
+  });
+
   it('treats a draft with no kind as a new email', () => {
     expect(ready(previewed({ kind: undefined })).kind).toBe('compose');
   });
@@ -323,7 +344,18 @@ describe('emailLayout', () => {
       textLabel: 'Body',
       readonlyBody: null,
       quotedThreadNote: false,
+      attached: null,
     });
+  });
+
+  it('lists the attached events by name', () => {
+    const attachedEvents = [
+      { id: 'evt-1', name: 'Budget review' },
+      { id: 'evt-2', name: 'Offsite' },
+    ];
+    expect(emailLayout(ready(previewed({ attachedEvents }))).attached).toBe(
+      'Budget review, Offsite'
+    );
   });
 
   it('a reply: as editable as a new email, and says the thread goes out under it', () => {

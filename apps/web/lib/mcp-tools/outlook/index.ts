@@ -62,6 +62,12 @@ import {
 } from '../widgets';
 import { allDaySpan, allDayTimes, daysOfEvent, describeAllDay } from './all-day';
 import { prependComment } from './comment-body';
+import {
+  EVENT_ATTACHMENT_SELECT,
+  MAX_ATTACHED_EVENTS,
+  eventAttachmentName,
+  eventItemAttachment,
+} from './event-attachment';
 import { markdownToHtml } from './markdown';
 import { describeGraphRecurrence, parseRecurrence, recurrenceFieldSchema } from './recurrence';
 import type { GraphAuth } from '../graph/graph-auth';
@@ -712,6 +718,7 @@ async function createDraftAction(
     additionalTo: readonly string[];
     cc: readonly string[];
     bcc: readonly string[];
+    attachments?: readonly Record<string, unknown>[];
   }
 ): Promise<DraftInfo | { ok: false; error: string }> {
   const created = await graphPost(
@@ -751,6 +758,18 @@ async function createDraftAction(
     if (!patched.ok) {
       await graphDelete(context, auth, `/me/messages/${encodeURIComponent(draftId)}`);
       return patched;
+    }
+  }
+  for (const attachment of options.attachments ?? []) {
+    const attached = await graphPost(
+      context,
+      auth,
+      `/me/messages/${encodeURIComponent(draftId)}/attachments`,
+      attachment
+    );
+    if (!attached.ok) {
+      await graphDelete(context, auth, `/me/messages/${encodeURIComponent(draftId)}`);
+      return attached;
     }
   }
 
@@ -861,6 +880,7 @@ async function sendDraftAction(
     additionalTo: readonly string[];
     cc: readonly string[];
     bcc: readonly string[];
+    attachments?: readonly Record<string, unknown>[];
   },
   sendAt: string | null = null
 ): Promise<{ ok: true; webLink: string; subject: string } | { ok: false; error: string }> {
@@ -903,6 +923,65 @@ const timesIn = (timezone: string): Record<string, string> => ({
 async function calendarZone(context: MCPToolContext, asked: string): Promise<string | null> {
   if (asked) return isTimeZone(asked) ? asked : null;
   return (context.subject ? await getPersonTimeZone(context.subject) : null) ?? 'UTC';
+}
+
+const ATTACH_EVENTS_HINT =
+  `Calendar events to attach, by id from outlook_list_events/outlook_get_event (at most ` +
+  `${MAX_ATTACHED_EVENTS}). Each arrives as a calendar item the recipient can open and add ` +
+  `to their own calendar; for a repeating event, the series id attaches the whole series. ` +
+  `Attach only the events the user asked to send.`;
+
+/** The events an email carries: what Graph is sent for each, and what the person calls them. */
+interface EventAttachments {
+  ok: true;
+  attachments: Record<string, unknown>[];
+  events: { id: string; name: string }[];
+}
+
+function eventIdsOf(value: unknown): string[] {
+  return Array.isArray(value) ? [...new Set(value.map(String).filter(Boolean))] : [];
+}
+
+const attachedText = (events: EventAttachments['events']): string =>
+  events.length > 0 ? ` Attached: ${events.map((event) => event.name).join(', ')}.` : '';
+
+/**
+ * Read the events named and write each out as an attachment
+ * (event-attachment.ts). One that cannot be read fails the whole call
+ * before anything is drafted or sent: an email that says "invite attached"
+ * does not go out without it.
+ */
+async function eventAttachments(
+  context: MCPToolContext,
+  auth: AuthedFetch,
+  eventIds: readonly string[]
+): Promise<EventAttachments | { ok: false; error: string }> {
+  if (eventIds.length > MAX_ATTACHED_EVENTS) {
+    return { ok: false, error: `At most ${MAX_ATTACHED_EVENTS} events can be attached.` };
+  }
+  const found: EventAttachments = { ok: true, attachments: [], events: [] };
+  if (eventIds.length === 0) return found;
+  // The body as Outlook holds it, and the times in the person's own zone
+  // so a repeating event keeps its wall-clock time across a clock change.
+  const timezone = (await calendarZone(context, '')) ?? 'UTC';
+  for (const id of eventIds) {
+    const read = await graphGet(
+      context,
+      auth,
+      `/me/events/${encodeURIComponent(id)}?$select=${EVENT_ATTACHMENT_SELECT}`,
+      { Prefer: `outlook.body-content-type="html", outlook.timezone="${timezone}"` }
+    );
+    if (!read.ok) {
+      return { ok: false, error: `Event ${id} could not be attached: ${read.error}` };
+    }
+    const attachment = eventItemAttachment(read.body);
+    if (!attachment) {
+      return { ok: false, error: `Event ${id} could not be attached: it has no start or end.` };
+    }
+    found.attachments.push(attachment);
+    found.events.push({ id, name: eventAttachmentName(read.body) });
+  }
+  return found;
 }
 
 /**
@@ -1078,6 +1157,19 @@ export async function registerOutlookTools(
   // their own connect.
   const server = withScopeGate(rawServer, context.graphScopes, (name) => outlookScopeFor(name));
   registerOutlookPreviewLookups(context, auth);
+
+  // Attaching an event reads it from the calendar, so the send tools offer
+  // it only on a grant that may.
+  const attachEventsInput =
+    context.graphScopes === undefined || context.graphScopes.includes('Calendars.Read')
+      ? {
+          attachEventIds: z
+            .array(z.string().min(1))
+            .max(MAX_ATTACHED_EVENTS)
+            .describe(ATTACH_EVENTS_HINT)
+            .optional(),
+        }
+      : {};
 
   // The async bulk mail job pair (replacing the synchronous outlook_bulk_*
   // act tools) lives in its own module — this file is long enough.
@@ -2246,6 +2338,7 @@ export async function registerOutlookTools(
         subject: z.string().min(1).describe('Subject line'),
         body: z.string().min(1).describe(BODY_MARKDOWN_HINT),
         sendAt: z.string().describe(SEND_AT_HINT).optional(),
+        ...attachEventsInput,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2257,6 +2350,12 @@ export async function registerOutlookTools(
       const recipient = (address: string) => ({ emailAddress: { address } });
       const schedule = parseSendAt(args.sendAt);
       if (!schedule.ok) return errText(schedule.error);
+      const attached = await eventAttachments(
+        context,
+        access.auth,
+        eventIdsOf(args.attachEventIds)
+      );
+      if (!attached.ok) return errText(attached.error);
 
       const result = await graphPost(context, access.auth, '/me/sendMail', {
         message: {
@@ -2265,6 +2364,7 @@ export async function registerOutlookTools(
           toRecipients: to.map(recipient),
           ...(cc.length > 0 ? { ccRecipients: cc.map(recipient) } : {}),
           ...(schedule.at ? deferredSendProperties(schedule.at) : {}),
+          ...(attached.attachments.length > 0 ? { attachments: attached.attachments } : {}),
         },
         saveToSentItems: true,
       });
@@ -2275,6 +2375,7 @@ export async function registerOutlookTools(
         did: schedule.at ? 'scheduled' : 'sent',
         sendAt: schedule.at ?? undefined,
         recipients: to.length + cc.length,
+        attachedEvents: attached.events.length,
       });
       /*
         The subject, and NO link — the one send in this file that cannot
@@ -2302,10 +2403,10 @@ export async function registerOutlookTools(
       */
       return {
         ...textResult(
-          schedule.at
+          (schedule.at
             ? `Scheduled for ${schedule.at} (UTC) to ${[...to, ...cc].join(', ')}. It sits in ` +
-                `Outlook's Outbox until then.`
-            : `Sent to ${[...to, ...cc].join(', ')}.`
+              `Outlook's Outbox until then.`
+            : `Sent to ${[...to, ...cc].join(', ')}.`) + attachedText(attached.events)
         ),
         _meta: sentMailMeta({ webLink: '', subject: str(args.subject) }),
       };
@@ -2334,6 +2435,7 @@ export async function registerOutlookTools(
         cc: z.array(z.string().min(1)).describe('CC addresses to add').optional(),
         bcc: z.array(z.string().min(1)).describe('BCC addresses to add').optional(),
         sendAt: z.string().describe(SEND_AT_HINT).optional(),
+        ...attachEventsInput,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2350,6 +2452,12 @@ export async function registerOutlookTools(
         : [];
       const cc = Array.isArray(args.cc) ? args.cc.map(String).filter(Boolean) : [];
       const bcc = Array.isArray(args.bcc) ? args.bcc.map(String).filter(Boolean) : [];
+      const attached = await eventAttachments(
+        context,
+        access.auth,
+        eventIdsOf(args.attachEventIds)
+      );
+      if (!attached.ok) return errText(attached.error);
 
       const result = await sendDraftAction(
         context,
@@ -2361,6 +2469,7 @@ export async function registerOutlookTools(
           additionalTo,
           cc,
           bcc,
+          attachments: attached.attachments,
         },
         schedule.at
       );
@@ -2377,7 +2486,8 @@ export async function registerOutlookTools(
           (schedule.at ? `Reply scheduled for ${schedule.at} (UTC).` : 'Reply sent.') +
             (additionalTo.length > 0 ? ` Also to: ${additionalTo.join(', ')}.` : '') +
             (cc.length > 0 ? ` Cc: ${cc.join(', ')}.` : '') +
-            (bcc.length > 0 ? ` Bcc: ${bcc.join(', ')}.` : '')
+            (bcc.length > 0 ? ` Bcc: ${bcc.join(', ')}.` : '') +
+            attachedText(attached.events)
         ),
         _meta: sentMailMeta(result),
       };
@@ -2407,6 +2517,7 @@ export async function registerOutlookTools(
         cc: z.array(z.string().min(1)).describe('CC addresses to add').optional(),
         bcc: z.array(z.string().min(1)).describe('BCC addresses to add').optional(),
         sendAt: z.string().describe(SEND_AT_HINT).optional(),
+        ...attachEventsInput,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2423,6 +2534,12 @@ export async function registerOutlookTools(
         : [];
       const cc = Array.isArray(args.cc) ? args.cc.map(String).filter(Boolean) : [];
       const bcc = Array.isArray(args.bcc) ? args.bcc.map(String).filter(Boolean) : [];
+      const attached = await eventAttachments(
+        context,
+        access.auth,
+        eventIdsOf(args.attachEventIds)
+      );
+      if (!attached.ok) return errText(attached.error);
 
       const result = await sendDraftAction(
         context,
@@ -2434,6 +2551,7 @@ export async function registerOutlookTools(
           additionalTo,
           cc,
           bcc,
+          attachments: attached.attachments,
         },
         schedule.at
       );
@@ -2450,7 +2568,8 @@ export async function registerOutlookTools(
           (schedule.at ? `Reply-all scheduled for ${schedule.at} (UTC).` : 'Reply-all sent.') +
             (additionalTo.length > 0 ? ` Also to: ${additionalTo.join(', ')}.` : '') +
             (cc.length > 0 ? ` Cc: ${cc.join(', ')}.` : '') +
-            (bcc.length > 0 ? ` Bcc: ${bcc.join(', ')}.` : '')
+            (bcc.length > 0 ? ` Bcc: ${bcc.join(', ')}.` : '') +
+            attachedText(attached.events)
         ),
         _meta: sentMailMeta(result),
       };
@@ -2476,6 +2595,7 @@ export async function registerOutlookTools(
         cc: z.array(z.string().min(1)).describe('CC addresses').optional(),
         bcc: z.array(z.string().min(1)).describe('BCC addresses').optional(),
         sendAt: z.string().describe(SEND_AT_HINT).optional(),
+        ...attachEventsInput,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2489,6 +2609,12 @@ export async function registerOutlookTools(
       if (to.length === 0) return errText('to is required');
       const cc = Array.isArray(args.cc) ? args.cc.map(String).filter(Boolean) : [];
       const bcc = Array.isArray(args.bcc) ? args.bcc.map(String).filter(Boolean) : [];
+      const attached = await eventAttachments(
+        context,
+        access.auth,
+        eventIdsOf(args.attachEventIds)
+      );
+      if (!attached.ok) return errText(attached.error);
 
       const result = await sendDraftAction(
         context,
@@ -2500,6 +2626,7 @@ export async function registerOutlookTools(
           additionalTo: to,
           cc,
           bcc,
+          attachments: attached.attachments,
         },
         schedule.at
       );
@@ -2518,7 +2645,8 @@ export async function registerOutlookTools(
             ? `Forward scheduled for ${schedule.at} (UTC) to ${to.join(', ')}.`
             : `Forwarded to ${to.join(', ')}.`) +
             (cc.length > 0 ? ` Cc: ${cc.join(', ')}.` : '') +
-            (bcc.length > 0 ? ` Bcc: ${bcc.join(', ')}.` : '')
+            (bcc.length > 0 ? ` Bcc: ${bcc.join(', ')}.` : '') +
+            attachedText(attached.events)
         ),
         _meta: sentMailMeta(result),
       };
@@ -2532,9 +2660,15 @@ export async function registerOutlookTools(
   // below. On a host without MCP Apps support the draft still exists — the
   // text result says so, and the user can send it from Outlook's Drafts.
 
-  const previewResultText = (draft: DraftInfo, what: string, scheduledAt: string | null = null) =>
+  const previewResultText = (
+    draft: DraftInfo,
+    what: string,
+    scheduledAt: string | null = null,
+    events: EventAttachments['events'] = []
+  ) =>
     `${what} is drafted and awaiting the user's decision on the preview card — ` +
-    `to: ${draft.to.join(', ') || '(auto-populated)'}; subject: ${draft.subject || '(none)'}. ` +
+    `to: ${draft.to.join(', ') || '(auto-populated)'}; subject: ${draft.subject || '(none)'}.` +
+    `${attachedText(events)} ` +
     (scheduledAt
       ? `The card's Send later is pre-set to ${scheduledAt} (UTC); the user confirms or changes it there. `
       : '') +
@@ -2549,7 +2683,8 @@ export async function registerOutlookTools(
     kind: string,
     draft: DraftInfo,
     messageId?: string,
-    sendAt: string | null = null
+    sendAt: string | null = null,
+    events: EventAttachments['events'] = []
   ) => ({
     kind,
     draftId: draft.draftId,
@@ -2561,6 +2696,7 @@ export async function registerOutlookTools(
     subject: draft.subject,
     body: draft.body,
     bodyHtml: draft.body ? markdownToHtml(draft.body) : '',
+    ...(events.length > 0 ? { attachedEvents: events } : {}),
   });
 
   server.registerTool(
@@ -2581,6 +2717,7 @@ export async function registerOutlookTools(
         subject: z.string().min(1).describe('Subject line'),
         body: z.string().min(1).describe(BODY_MARKDOWN_HINT),
         sendAt: z.string().describe(PREVIEW_SEND_AT_HINT).optional(),
+        ...attachEventsInput,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2594,6 +2731,12 @@ export async function registerOutlookTools(
       const body = str(args.body);
       const schedule = parseSendAt(args.sendAt);
       if (!schedule.ok) return errText(schedule.error);
+      const attached = await eventAttachments(
+        context,
+        access.auth,
+        eventIdsOf(args.attachEventIds)
+      );
+      if (!attached.ok) return errText(attached.error);
 
       const created = await graphPost(context, access.auth, '/me/messages', {
         subject,
@@ -2601,6 +2744,7 @@ export async function registerOutlookTools(
         toRecipients: to.map(recipientOf),
         ...(cc.length > 0 ? { ccRecipients: cc.map(recipientOf) } : {}),
         ...(bcc.length > 0 ? { bccRecipients: bcc.map(recipientOf) } : {}),
+        ...(attached.attachments.length > 0 ? { attachments: attached.attachments } : {}),
       });
       if (!created.ok) return errText(created.error);
       const draftId = str((created.body ?? {}).id);
@@ -2626,8 +2770,14 @@ export async function registerOutlookTools(
         webLink: str((created.body ?? {}).webLink),
       };
       return {
-        ...textResult(previewResultText(draft, 'The email', schedule.at)),
-        structuredContent: draftStructured('compose', draft, undefined, schedule.at),
+        ...textResult(previewResultText(draft, 'The email', schedule.at, attached.events)),
+        structuredContent: draftStructured(
+          'compose',
+          draft,
+          undefined,
+          schedule.at,
+          attached.events
+        ),
       };
     }
   );
@@ -2679,6 +2829,7 @@ export async function registerOutlookTools(
           cc: z.array(z.string().min(1)).describe('CC addresses to add').optional(),
           bcc: z.array(z.string().min(1)).describe('BCC addresses to add').optional(),
           sendAt: z.string().describe(PREVIEW_SEND_AT_HINT).optional(),
+          ...attachEventsInput,
         }),
       },
       async (args: Record<string, any>) => {
@@ -2690,6 +2841,12 @@ export async function registerOutlookTools(
         if (!comment) return errText('comment is required');
         const schedule = parseSendAt(args.sendAt);
         if (!schedule.ok) return errText(schedule.error);
+        const attached = await eventAttachments(
+          context,
+          access.auth,
+          eventIdsOf(args.attachEventIds)
+        );
+        if (!attached.ok) return errText(attached.error);
 
         const created = await createDraftAction(context, access.auth, messageId, preview.action, {
           comment,
@@ -2698,6 +2855,7 @@ export async function registerOutlookTools(
             : [],
           cc: Array.isArray(args.cc) ? args.cc.map(String).filter(Boolean) : [],
           bcc: Array.isArray(args.bcc) ? args.bcc.map(String).filter(Boolean) : [],
+          attachments: attached.attachments,
         });
         if (!created.ok) return errText(created.error);
         logger.info(
@@ -2712,8 +2870,14 @@ export async function registerOutlookTools(
           }
         );
         return {
-          ...textResult(previewResultText(created, preview.what, schedule.at)),
-          structuredContent: draftStructured(preview.kind, created, messageId, schedule.at),
+          ...textResult(previewResultText(created, preview.what, schedule.at, attached.events)),
+          structuredContent: draftStructured(
+            preview.kind,
+            created,
+            messageId,
+            schedule.at,
+            attached.events
+          ),
         };
       }
     );
@@ -2739,6 +2903,7 @@ export async function registerOutlookTools(
         cc: z.array(z.string().min(1)).describe('CC addresses').optional(),
         bcc: z.array(z.string().min(1)).describe('BCC addresses').optional(),
         sendAt: z.string().describe(PREVIEW_SEND_AT_HINT).optional(),
+        ...attachEventsInput,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2750,12 +2915,19 @@ export async function registerOutlookTools(
       if (to.length === 0) return errText('to is required');
       const schedule = parseSendAt(args.sendAt);
       if (!schedule.ok) return errText(schedule.error);
+      const attached = await eventAttachments(
+        context,
+        access.auth,
+        eventIdsOf(args.attachEventIds)
+      );
+      if (!attached.ok) return errText(attached.error);
 
       const created = await createDraftAction(context, access.auth, messageId, 'createForward', {
         comment: str(args.comment) || undefined,
         additionalTo: to,
         cc: Array.isArray(args.cc) ? args.cc.map(String).filter(Boolean) : [],
         bcc: Array.isArray(args.bcc) ? args.bcc.map(String).filter(Boolean) : [],
+        attachments: attached.attachments,
       });
       if (!created.ok) return errText(created.error);
       logger.info(
@@ -2769,8 +2941,14 @@ export async function registerOutlookTools(
         }
       );
       return {
-        ...textResult(previewResultText(created, 'The forward', schedule.at)),
-        structuredContent: draftStructured('forward', created, messageId, schedule.at),
+        ...textResult(previewResultText(created, 'The forward', schedule.at, attached.events)),
+        structuredContent: draftStructured(
+          'forward',
+          created,
+          messageId,
+          schedule.at,
+          attached.events
+        ),
       };
     }
   );
@@ -2781,8 +2959,11 @@ export async function registerOutlookTools(
    * and the quoted thread as one blob of HTML, which Exchange re-serializes
    * — so a fresh draft is made from the same message with the new comment,
    * given the card's recipients and subject exactly (the previewed draft's
-   * where the card sent none), and sent. The previewed draft is deleted
-   * only once that send went out, so a failure leaves it for a retry.
+   * where the card sent none), and sent. The events the preview attached
+   * are not on the fresh draft, so the card names them again
+   * (`replyTo.attachEventIds`) and they are attached anew. The previewed
+   * draft is deleted only once that send went out, so a failure leaves it
+   * for a retry.
    */
   const sendRebuiltReply = async (
     authed: AuthedFetch,
@@ -2808,11 +2989,14 @@ export async function registerOutlookTools(
     const cc = edits.cc ?? addressesOf(current.body.ccRecipients);
     const bcc = addressesOf(current.body.bccRecipients);
     const subject = edits.subject || str(current.body.subject);
+    const attached = await eventAttachments(context, authed, eventIdsOf(replyTo.attachEventIds));
+    if (!attached.ok) return errText(attached.error);
     const rebuilt = await createDraftAction(context, authed, messageId, action, {
       ...(comment.trim() ? { comment } : {}),
       additionalTo: to,
       cc,
       bcc,
+      attachments: attached.attachments,
     });
     if (!rebuilt.ok) return errText(rebuilt.error);
     // Graph re-adds the people a reply goes to; the card's list is the one
@@ -2876,6 +3060,10 @@ export async function registerOutlookTools(
           .object({
             messageId: z.string().min(1),
             kind: z.enum(['reply', 'replyAll', 'forward']),
+            attachEventIds: z
+              .array(z.string().min(1))
+              .describe('The events the preview attached, attached again to the rebuilt draft')
+              .optional(),
           })
           .describe('The message a reply/forward draft answers — needed to edit its comment')
           .optional(),
