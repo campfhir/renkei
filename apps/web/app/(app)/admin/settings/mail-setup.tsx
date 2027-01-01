@@ -8,6 +8,7 @@
 
 import { useReducer } from 'react';
 import { Badge, Button, cardClass, fieldClass, insetClass, labelClass } from '@renkei/ui';
+import LocalTime from '@/components/local-time';
 import Modal from '@/components/modal';
 import { sendJsonFull } from '@/lib/fetch-json';
 import type { MailSetup as Setup } from '@/lib/message-service/rules';
@@ -17,6 +18,7 @@ import {
   canSendTest,
   canTest,
   init,
+  keyNote,
   problem,
   reducer,
   removeKeyUrl,
@@ -33,7 +35,14 @@ const FIELDS: { field: Field; label: string; placeholder: string }[] = [
   { field: 'clientId', label: 'Client ID', placeholder: '' },
   { field: 'from', label: 'From', placeholder: 'The service’s default' },
 ];
-const day = (at: string) => new Date(at).toLocaleDateString(undefined, { dateStyle: 'medium' });
+
+function KeyNote({ note }: { note: ReturnType<typeof keyNote> }) {
+  return (
+    <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">
+      {note.says} <LocalTime at={note.at} format="date" />
+    </span>
+  );
+}
 
 export default function MailSetup({ initial, me }: { initial: Setup; me: string }) {
   const [state, dispatch] = useReducer(reducer, initial, init);
@@ -152,9 +161,7 @@ export default function MailSetup({ initial, me }: { initial: Setup; me: string 
         {state.keys.map((key) => (
           <li key={key.kid} className={`${insetClass()} flex items-center gap-3 p-2`}>
             <code className="min-w-0 flex-1 truncate text-xs">{key.kid}</code>
-            <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">
-              {day(key.createdAt)}
-            </span>
+            <KeyNote note={keyNote(key, new Date())} />
             {key.signs ? (
               <Badge tone="green">Signs</Badge>
             ) : (

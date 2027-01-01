@@ -2,8 +2,8 @@
  * The keys the app signs with as a client of the message service.
  * Operator-only.
  *
- *   POST          → makes a key; from now on it signs, and the ones before stay published
- *   DELETE ?kid=  → takes an older key out of the key set; the key that signs stays (409)
+ *   POST          → makes a key that signs at once; the ones before stay published until they expire
+ *   DELETE ?kid=  → takes a key out of the key set; the key that signs stays (409)
  *
  * Both answer with the mail setup as it now is (../route.ts's GET).
  */
@@ -29,18 +29,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const session = await checkAccess([ROLE_OPERATOR]);
   if (!session) return unauthorized();
   try {
-    const key = await addSigningKey(session.subject, new Date());
+    const kid = await addSigningKey(session.subject, new Date());
     recordAuditEvent({
       actorSubject: session.subject,
       action: 'settings.updated',
       targetKind: 'message-service',
       targetLabel: 'Mail',
-      details: { keyMade: key.kid },
+      details: { keyMade: kid },
     });
     logger.info('{actor} made a new signing key for mail ({kid})', {
       component,
       ...who(session),
-      kid: key.kid,
+      kid,
     });
   } catch (error) {
     logger.error('{actor} asked for a new signing key for mail, but none could be made or kept', {

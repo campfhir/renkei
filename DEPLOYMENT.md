@@ -1791,9 +1791,18 @@ The app makes its signing key itself at the first save. The private half
 stays in the database, sealed under `TOKEN_ENCRYPTION_KEY`
 (`message_signing_keys`; a key rotation re-seals it), and the public half
 is what the key set URL answers. The message service must be able to
-reach that URL. **New key** makes another, which signs from then on; the
-one before stays published until it is removed, so remove it only once
-the service has read the key set again.
+reach that URL.
+
+Keys turn over by themselves. A key is good for ninety days; two weeks
+before it ends the app makes the next and publishes it, and a day later
+signs with it, so a service that caches the key set has read it by then.
+An expired key leaves the key set. This happens when the app next sends
+mail or an administrator opens the setup; an app that has sent nothing
+for longer than that makes a key and signs with it at once, which a
+service that reads the key set again on a key it does not know accepts.
+**New key** makes one by hand that signs at once (for a key that may have
+leaked); remove the one before it once the service has read the key set
+again.
 
 A send the service does not accept is logged
 (`component=message-service`) and falls back: the person is told a code

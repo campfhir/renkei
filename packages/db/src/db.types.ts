@@ -1902,9 +1902,11 @@ export interface EmailChecks {
 export interface MessageSigningKeys {
   created_at: Generated<Timestamp>;
   created_by: string;
+  expires_at: Timestamp;
   kid: string;
   public_jwk: Json;
   sealed_private_key: string;
+  signs_from: Timestamp;
 }
 
 export interface PasswordResets {

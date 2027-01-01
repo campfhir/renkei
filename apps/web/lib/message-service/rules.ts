@@ -60,5 +60,6 @@ export interface MailSetup {
   settings: MessageServiceSettings;
   /** Where the message service reads the app's public keys. */
   keySetUrl: string;
-  keys: { kid: string; createdAt: string; signs: boolean }[];
+  /** Each key that has not expired; times as ISO text. */
+  keys: { kid: string; createdAt: string; signsFrom: string; expiresAt: string; signs: boolean }[];
 }

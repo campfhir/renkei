@@ -121,9 +121,22 @@ export const canSendTest = (test: TestDialog): boolean => !test.busy && test.to.
 
 export const testBody = (test: TestDialog) => ({ to: test.to.trim() });
 
-/** An older key can go; the one that signs stays until a newer one is made. */
+/** Any key but the one that signs can go; that one stays until a newer one is made. */
 export const canRemoveKey = (state: MailSetupState, kid: string): boolean =>
   !state.busy && state.keys.some((key) => key.kid === kid && !key.signs);
 
 export const removeKeyUrl = (kid: string): string =>
   `/api/admin/message-service/keys?kid=${encodeURIComponent(kid)}`;
+
+/**
+ * What a key's row says beside it: when it ends, or, for one made to
+ * follow another and still only published, from when it signs.
+ */
+export function keyNote(
+  key: MailSetup['keys'][number],
+  now: Date
+): { says: 'Expires' | 'Signs from'; at: string } {
+  return new Date(key.signsFrom).getTime() > now.getTime()
+    ? { says: 'Signs from', at: key.signsFrom }
+    : { says: 'Expires', at: key.expiresAt };
+}

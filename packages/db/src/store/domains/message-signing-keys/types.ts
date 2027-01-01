@@ -10,6 +10,10 @@ export interface MessageSigningKeyRecord {
   sealedPrivateKey: string;
   createdBy: string;
   createdAt: Date;
+  /** It may sign from here on; before, it is only published. */
+  signsFrom: Date;
+  /** It neither signs nor is published after this. */
+  expiresAt: Date;
 }
 
 export interface NewMessageSigningKey {
@@ -18,12 +22,16 @@ export interface NewMessageSigningKey {
   sealedPrivateKey: string;
   createdBy: string;
   createdAt: Date;
+  signsFrom: Date;
+  expiresAt: Date;
 }
 
 export interface MessageSigningKeyStore {
-  /** Every key, the newest first (ties by kid): the first is the one that signs. */
+  /** Every key, the newest first (ties by kid). */
   list(): Promise<MessageSigningKeyRecord[]>;
   add(key: NewMessageSigningKey): Promise<void>;
   /** Take a key away; false when there was none by that kid. */
   remove(kid: string): Promise<boolean>;
+  /** Take away every key that expired at or before `now`; how many went. */
+  removeExpired(now: Date): Promise<number>;
 }

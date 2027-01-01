@@ -6,6 +6,7 @@ import {
   canTest,
   changed,
   init,
+  keyNote,
   problem,
   reducer,
   removeKeyUrl,
@@ -23,8 +24,20 @@ const SET: MailSetup = {
   settings: { url: 'https://mail.example.test', clientId: 'client_abc', from: '' },
   keySetUrl: NONE.keySetUrl,
   keys: [
-    { kid: 'new', createdAt: '2026-02-01T00:00:00.000Z', signs: true },
-    { kid: 'old', createdAt: '2026-01-01T00:00:00.000Z', signs: false },
+    {
+      kid: 'new',
+      createdAt: '2026-02-01T00:00:00.000Z',
+      signsFrom: '2026-02-01T00:00:00.000Z',
+      expiresAt: '2026-05-02T00:00:00.000Z',
+      signs: true,
+    },
+    {
+      kid: 'old',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      signsFrom: '2026-01-01T00:00:00.000Z',
+      expiresAt: '2026-04-01T00:00:00.000Z',
+      signs: false,
+    },
   ],
 };
 
@@ -156,6 +169,15 @@ describe('the keys', () => {
     expect(canRemoveKey(init(SET), 'old')).toBe(true);
     expect(canRemoveKey(init(SET), 'new')).toBe(false);
     expect(removeKeyUrl('a/b')).toBe('/api/admin/message-service/keys?kid=a%2Fb');
+  });
+
+  it('a key says when it ends, or from when it signs while it is only published', () => {
+    const [signing, old] = SET.keys;
+    const now = new Date('2026-03-01T00:00:00Z');
+    expect(keyNote(signing, now)).toEqual({ says: 'Expires', at: signing.expiresAt });
+    expect(keyNote(old, now)).toEqual({ says: 'Expires', at: old.expiresAt });
+    const waiting = { ...old, signsFrom: '2026-03-02T00:00:00.000Z' };
+    expect(keyNote(waiting, now)).toEqual({ says: 'Signs from', at: waiting.signsFrom });
   });
 
   it('a new key leaves what is being typed alone', () => {

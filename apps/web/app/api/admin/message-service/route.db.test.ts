@@ -19,6 +19,12 @@ import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { GET as keySet } from '@/app/api/auth/jwks/route';
 import { messageService } from '@/lib/message-service/client';
+import {
+  currentSigner,
+  listSigningKeys,
+  publishedKeySet,
+  rotateSigningKeys,
+} from '@/lib/message-service/keys';
 import { getMessageServiceSettings } from '@/lib/message-service/settings';
 import { DELETE as removeKey, POST as newKey } from './keys/route';
 import { GET, PUT } from './route';
@@ -128,6 +134,39 @@ describe('the app’s keys', () => {
       audience: 'https://mail.example.test/api/auth/token',
     });
     expect(payload).toMatchObject({ iss: 'client_abc', sub: 'client_abc' });
+  });
+
+  it('a key is good for ninety days, and the one to follow is made two weeks before it ends', async () => {
+    const day = (n: number) => new Date(Date.UTC(2030, 0, 1 + n));
+    await rotateSigningKeys(day(0));
+    const [first] = await listSigningKeys(day(0));
+    expect(first).toMatchObject({ signs: true, signsFrom: day(0), expiresAt: day(90) });
+
+    await rotateSigningKeys(day(75));
+    expect(await listSigningKeys(day(75))).toHaveLength(1);
+
+    // Made and published, and not yet what signs.
+    await rotateSigningKeys(day(76));
+    await rotateSigningKeys(day(76));
+    const both = await listSigningKeys(day(76));
+    expect(both.map((key) => key.signs)).toEqual([false, true]);
+    expect(both[0]).toMatchObject({ signsFrom: day(77), expiresAt: day(167) });
+    expect((await publishedKeySet(day(76))).keys).toHaveLength(2);
+
+    // A day on it signs; at ninety days the first is gone from the key set and the table.
+    expect((await currentSigner(day(77)))?.kid).toBe(both[0].kid);
+    expect((await publishedKeySet(day(90))).keys.map((key) => key.kid)).toEqual([both[0].kid]);
+    await rotateSigningKeys(day(90));
+    expect(await getDataStore().messageSigningKeys.list()).toHaveLength(1);
+  });
+
+  it('with every key expired, a new one is made and signs at once', async () => {
+    const day = (n: number) => new Date(Date.UTC(2030, 0, 1 + n));
+    await rotateSigningKeys(day(0));
+    const [first] = await listSigningKeys(day(0));
+    const later = await currentSigner(day(200));
+    expect(later?.kid).not.toBe(first.kid);
+    expect(await listSigningKeys(day(200))).toMatchObject([{ signs: true, signsFrom: day(200) }]);
   });
 
   it('a new key signs from then on, and the one before stays published until removed', async () => {

@@ -9,6 +9,8 @@ const stored = {
       sealed_private_key: 'sealed-older',
       created_by: 'ada',
       created_at: '2026-01-01T00:00:00Z',
+      signs_from: '2026-01-01T00:00:00Z',
+      expires_at: '2026-04-01T00:00:00Z',
     },
     {
       kid: 'newer',
@@ -16,6 +18,8 @@ const stored = {
       sealed_private_key: 'sealed-newer',
       created_by: 'grace',
       created_at: '2026-02-01T00:00:00Z',
+      signs_from: '2026-02-02T00:00:00Z',
+      expires_at: '2026-05-01T00:00:00Z',
     },
   ],
 };
@@ -43,6 +47,8 @@ export const messageSigningKeyScenarios: Scenario<DataStore>[] = [
         sealedPrivateKey: 'sealed-newest',
         createdBy: 'ada',
         createdAt: new Date('2026-03-01T00:00:00Z'),
+        signsFrom: new Date('2026-03-02T00:00:00Z'),
+        expiresAt: new Date('2026-06-01T00:00:00Z'),
       });
       return (await store.messageSigningKeys.list()).map((key) => key.kid);
     },
@@ -54,6 +60,16 @@ export const messageSigningKeyScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.messageSigningKeys.remove('older'),
       await store.messageSigningKeys.remove('older'),
+      (await store.messageSigningKeys.list()).map((key) => key.kid),
+    ],
+  },
+  {
+    method: 'messageSigningKeys.removeExpired',
+    name: 'a key goes at the moment it expires, and not before',
+    fixture: stored,
+    run: async (store) => [
+      await store.messageSigningKeys.removeExpired(new Date('2026-03-31T23:59:59Z')),
+      await store.messageSigningKeys.removeExpired(new Date('2026-04-01T00:00:00Z')),
       (await store.messageSigningKeys.list()).map((key) => key.kid),
     ],
   },

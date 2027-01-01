@@ -1229,6 +1229,9 @@ exports[`scenarios: m-r messageSigningKeys.list: the newest first 1`] = `
       "$date": "2026-02-01T00:00:00.000Z",
     },
     "createdBy": "grace",
+    "expiresAt": {
+      "$date": "2026-05-01T00:00:00.000Z",
+    },
     "kid": "newer",
     "publicJwk": {
       "e": "AQAB",
@@ -1237,12 +1240,18 @@ exports[`scenarios: m-r messageSigningKeys.list: the newest first 1`] = `
       "n": "n-2",
     },
     "sealedPrivateKey": "sealed-newer",
+    "signsFrom": {
+      "$date": "2026-02-02T00:00:00.000Z",
+    },
   },
   {
     "createdAt": {
       "$date": "2026-01-01T00:00:00.000Z",
     },
     "createdBy": "ada",
+    "expiresAt": {
+      "$date": "2026-04-01T00:00:00.000Z",
+    },
     "kid": "older",
     "publicJwk": {
       "e": "AQAB",
@@ -1251,6 +1260,9 @@ exports[`scenarios: m-r messageSigningKeys.list: the newest first 1`] = `
       "n": "n-1",
     },
     "sealedPrivateKey": "sealed-older",
+    "signsFrom": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
   },
 ]
 `;
@@ -1259,6 +1271,16 @@ exports[`scenarios: m-r messageSigningKeys.remove: takes one key away and says w
 [
   true,
   false,
+  [
+    "newer",
+  ],
+]
+`;
+
+exports[`scenarios: m-r messageSigningKeys.removeExpired: a key goes at the moment it expires, and not before 1`] = `
+[
+  0,
+  1,
   [
     "newer",
   ],

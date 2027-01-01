@@ -58,7 +58,8 @@ test('an administrator sets up mail and sends a test message @smoke', async ({
 
   // ── The app has a key of its own, and publishes its public half ──
   const keys = mail.getByRole('list', { name: 'Signing keys' });
-  await expect(keys.getByText('Signs')).toHaveCount(1);
+  await expect(keys.getByText('Signs', { exact: true })).toHaveCount(1);
+  await expect(keys.getByText(/^Expires /)).toHaveCount(1);
   const published = await (await page.request.get(new URL(keySetUrl).pathname)).json();
   expect(published.keys.length).toBeGreaterThan(0);
   expect(JSON.stringify(published), 'nothing private is published').not.toMatch(/"d":|"p":|"q":/);

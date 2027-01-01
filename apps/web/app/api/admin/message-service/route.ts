@@ -4,7 +4,7 @@
  *
  *   GET → { settings: { url, clientId, from }, keySetUrl, keys: [{ kid, createdAt, signs }] }
  *   PUT { url, clientId, from } → saves; both of the first two empty means no service.
- *       The first save makes the app's first key.
+ *       With a service to sign for, the app makes itself a key where it has none.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -14,9 +14,7 @@ import { recordAuditEvent } from '@/lib/audit-events';
 import { getOrigin } from '@/lib/get-origin';
 import { who } from '@/lib/log-actor';
 import { logger } from '@/lib/logger';
-import { addSigningKey, listSigningKeys } from '@/lib/message-service/keys';
 import {
-  configured,
   parseMessageServiceSettings,
   saveMessageServiceSettings,
   settingsProblem,
@@ -46,9 +44,6 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
 
   try {
     await saveMessageServiceSettings(settings);
-    if (configured(settings) && (await listSigningKeys()).length === 0) {
-      await addSigningKey(session.subject, new Date());
-    }
   } catch (error) {
     logger.error('{actor} saved the mail setup, but it could not be written; nothing was saved', {
       component,
