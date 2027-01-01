@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * "Send a copy" in a chat's Share dialog: the chat as Markdown. Copy puts
+ * Copy chat and Download chat in a chat's Share dialog: the chat as Markdown. Copy puts
  * it on the clipboard; Download saves the file, and on a phone or tablet
  * hands it to the device's share sheet (Messages, Mail, AirDrop, Save to
  * Files) — elsewhere it is a DownloadLink. Each is a split button, as a
@@ -123,7 +123,6 @@ export default function ShareChatCopy({ chatId, title }: { chatId: string; title
 
   return (
     <div>
-      <p className="mb-1 text-xs font-medium text-gray-500">Send a copy</p>
       <div className="flex flex-wrap gap-2">
         <SplitButton
           {...split('copy')}
@@ -134,7 +133,7 @@ export default function ShareChatCopy({ chatId, title }: { chatId: string; title
               onClick={() => copy(false)}
               className={className}
             >
-              {state.copied ? 'Copied' : 'Copy'}
+              {state.copied ? 'Copied' : 'Copy chat'}
             </button>
           )}
           item={(className) => (
@@ -154,7 +153,7 @@ export default function ShareChatCopy({ chatId, title }: { chatId: string; title
         />
         <SplitButton
           {...split('download')}
-          main={(className) => download(false, className, 'Download')}
+          main={(className) => download(false, className, 'Download chat')}
           item={(className) => download(true, className, WITH_TOOL_CALLS.download)}
         />
       </div>

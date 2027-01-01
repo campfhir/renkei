@@ -1,5 +1,5 @@
 /**
- * A chat's "Send a copy" end to end, in its Share dialog: on a chat whose
+ * Copy chat and Download chat end to end, in a chat's Share dialog: on a chat whose
  * reply really called a tool, Copy puts the whole thread on the clipboard
  * as Markdown and Download's chevron saves a file that holds the call. On
  * a phone Download hands the file to the device's share sheet instead.
@@ -53,7 +53,7 @@ test('chat export: the owner copies, downloads and shares the chat as Markdown f
     const dialog = page.getByRole('dialog', { name: /^Share / });
 
     // Copy, as the dialog opens: the prose, no call.
-    await dialog.getByRole('button', { name: 'Copy', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Copy chat', exact: true }).click();
     await expect(dialog.getByRole('button', { name: 'Copied' })).toBeVisible();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied.startsWith(`# ${title}\n\n## Prompt\n\nRename this chat, then tell me.`)).toBe(
@@ -95,7 +95,7 @@ test('chat export: the owner copies, downloads and shares the chat as Markdown f
     await hydrated(page);
     await main.getByRole('button', { name: 'More', exact: true }).click();
     await main.getByRole('menuitem', { name: 'Share' }).click();
-    const download = dialog.getByRole('button', { name: 'Download', exact: true });
+    const download = dialog.getByRole('button', { name: 'Download chat', exact: true });
     await download.scrollIntoViewIfNeeded();
     await expect(download).toBeInViewport();
     await expect(download).toBeEnabled();

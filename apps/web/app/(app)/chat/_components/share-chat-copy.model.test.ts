@@ -9,7 +9,7 @@ import {
 
 const fold = (...actions: ShareCopyAction[]) => actions.reduce(shareCopyReducer, initialShareCopy);
 
-describe('Send a copy, in a chat’s Share dialog', () => {
+describe('Copy chat and Download chat, in a chat’s Share dialog', () => {
   it('has nothing to copy or share until the chat has been fetched', () => {
     expect(textToSend(initialShareCopy, false)).toBeNull();
     expect(textToSend(initialShareCopy, true)).toBeNull();

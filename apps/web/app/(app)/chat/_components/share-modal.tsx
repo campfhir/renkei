@@ -42,7 +42,7 @@ export default function ShareModal({
   kind: ResourceKind;
   resourceId: string;
   title: string;
-  /** A chat's own name, for the file "Send a copy" shares; only a chat has one. */
+  /** A chat's own name, for the file Download chat saves; only a chat has one. */
   chatTitle?: string | null;
   onClose: () => void;
 }) {

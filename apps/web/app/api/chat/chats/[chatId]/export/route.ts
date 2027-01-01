@@ -1,5 +1,5 @@
 /**
- * A chat as a Markdown file, for its owner only: what "Send a copy" in
+ * A chat as a Markdown file, for its owner only: what Copy chat and Download chat in
  * the chat's Share dialog copies, downloads and shares. Files are links
  * to their downloads here, never their bytes. `?tools=1` puts each
  * reply's tool calls between its prose (lib/chat/export-markdown.ts).

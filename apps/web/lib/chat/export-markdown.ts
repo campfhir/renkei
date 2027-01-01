@@ -1,5 +1,5 @@
 /**
- * A whole chat as one Markdown document, for "Send a copy" in the chat's
+ * A whole chat as one Markdown document, for Copy chat and Download chat in the chat's
  * Share dialog, served by `…/chats/[chatId]/export`. Pure.
  *
  * The title, then the thread in order: each of the person's messages

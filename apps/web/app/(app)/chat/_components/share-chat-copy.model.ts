@@ -1,5 +1,5 @@
 /**
- * "Send a copy" in a chat's Share dialog (share-chat-copy.tsx): the chat
+ * Copy chat and Download chat in a chat's Share dialog (share-chat-copy.tsx): the chat
  * as Markdown, copied or downloaded. Each button sends the chat without
  * its tool calls; the chevron beside it offers the same with them, as a
  * reply's Copy does. On a phone or tablet Download hands the file to the
