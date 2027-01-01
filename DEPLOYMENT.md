@@ -1769,32 +1769,40 @@ The microphone tap is an audio worklet served as a static file (`apps/web/public
 Two kinds of mail are sent by the app itself and not as any person: the
 six-digit code that proves someone's email is theirs, and an invite's link.
 Both go through the organization's message service, an HTTP API the app is
-a client of (`apps/web/lib/message-service`). With none configured the app
+a client of (`apps/web/lib/message-service`). With none set up the app
 sends no mail: an administrator marks an email verified on Organization ›
 Access, and whoever makes an invite copies its link.
 
-- `MESSAGE_SERVICE_URL` — the service's origin, e.g.
-  `https://messages.example.com`. The app posts to `/api/auth/token` and
-  `/api/message` under it.
-- `MESSAGE_SERVICE_CLIENT_ID` — the client the service registered for this
-  deployment.
-- `MESSAGE_SERVICE_PRIVATE_KEY` — the client's private key, PKCS#8 PEM. On
-  one line, write its line ends as `\n`. The service holds only the public
-  half. Generate a pair with
-  `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out mail.key`
-  and `openssl pkey -in mail.key -pubout`.
-- `MESSAGE_SERVICE_ALGORITHM` — what the key signs with, as registered.
-  Default `RS256`.
-- `MESSAGE_SERVICE_KEY_ID` — the key's `kid`, for a client registered by a
-  JWKS URL.
-- `MESSAGE_SERVICE_FROM` — the sender, where it is not the service's default.
+It is set up on Settings › General › Mail, and nothing of it is in the
+environment:
 
-All three of the first must be set. The client needs leave to call the
-service's send endpoint, and the web app's host must be one the service's
-token endpoint answers. A send the service does not accept is logged
+1. Copy the **Key set URL** shown there (`<your address>/api/auth/jwks`)
+   and register Renkei with the message service as a client whose keys
+   are read from that URL, signing with RS256. The client needs leave to
+   call the service's send endpoint, and the web app's host must be one
+   the service's token endpoint answers.
+2. Enter the **Service address** (the service's origin, e.g.
+   `https://messages.example.com`; the app posts to `/api/auth/token` and
+   `/api/message` under it), the **Client ID** the service gave, and a
+   **From** where the sender is not the service's default. Save.
+3. Press **Send test**. It says "Sent", or what the service answered.
+
+The app makes its signing key itself at the first save. The private half
+stays in the database, sealed under `TOKEN_ENCRYPTION_KEY`
+(`message_signing_keys`; a key rotation re-seals it), and the public half
+is what the key set URL answers. The message service must be able to
+reach that URL. **New key** makes another, which signs from then on; the
+one before stays published until it is removed, so remove it only once
+the service has read the key set again.
+
+A send the service does not accept is logged
 (`component=message-service`) and falls back: the person is told a code
 cannot be sent, and the inviter is shown the link to pass on. The service
 answers that a message was accepted, not that it arrived.
+
+A deployment that set `MESSAGE_SERVICE_*` variables: they are no longer
+read. Enter the address and client ID in Settings, and register the key
+set URL with the service in place of the public key it held.
 
 ## Chat attachments (object storage)
 

@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-01',
     entries: [
       {
+        kind: 'changed',
+        title: 'Mail is set up in Settings, with a key the app makes itself',
+        detail:
+          "The organization's message service is now entered on Settings › General › Mail (its address, the client ID and the sender) instead of in environment variables, and a Send test button shows whether mail gets through. Renkei makes its own signing key and publishes the public half at a key set URL to register with the service, so no key is pasted anywhere. The MESSAGE_SERVICE_* variables are no longer read.",
+      },
+      {
         kind: 'added',
         title: 'Verification codes and invites by email',
         detail:

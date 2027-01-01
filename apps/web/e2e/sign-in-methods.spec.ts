@@ -18,7 +18,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { SANDBOX_STUB_URL } from './constants';
+import { mailSentTo, mailThroughStub } from './support/mail';
 import { test, expect } from './fixtures';
 import { reviewShot } from './support/screens';
 import { hydrated, signInReady } from './support/settle';
@@ -43,6 +43,8 @@ test('someone with a password manages how they sign in, and an administrator res
 }, testInfo) => {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const email = `noor-${tag}@partner.example`;
+  // The code that proves an email is mailed.
+  await mailThroughStub(page.request);
 
   // ── Staged through the app's own routes: passwords on, GitHub offered, an invite taken up ──
   const on = await page.request.put(PROVIDERS, { data: { provider: 'password', enabled: true } });
@@ -107,9 +109,7 @@ test('someone with a password manages how they sign in, and an administrator res
     );
     await verify.getByRole('button', { name: 'Send code' }).click();
     expect((await mailed).status()).toBe(200);
-    const mail = await (
-      await fetch(`${SANDBOX_STUB_URL}/messages/sent?to=${encodeURIComponent(email)}`)
-    ).json();
+    const mail = await mailSentTo(email);
     expect(mail.subject, 'the code is not in the subject').not.toContain(mail.data.code);
     await verify.getByLabel('Code').fill('000000' === mail.data.code ? '111111' : '000000');
     await verify.getByRole('button', { name: 'Verify' }).click();

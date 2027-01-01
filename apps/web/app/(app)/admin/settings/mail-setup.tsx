@@ -208,7 +208,7 @@ export default function MailSetup({ initial, me }: { initial: Setup; me: string 
                 variant="quiet"
                 onClick={() => dispatch({ type: 'testClosed' })}
               >
-                Close
+                Done
               </Button>
               <Button type="submit" disabled={!canSendTest(state.test)}>
                 {state.test.busy ? 'Sending…' : 'Send'}
