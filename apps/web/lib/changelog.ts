@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-01',
     entries: [
       {
+        kind: 'added',
+        title: 'Manage how you sign in, and link another account',
+        detail:
+          "Preferences › Security now shows your sign-in methods. Link a Microsoft, Google or GitHub account by signing in to it, change your password, add or remove a passkey or authenticator app, and make new recovery codes. With a password, your last second step stays. An administrator can reset a person's second step from Organization › Access.",
+      },
+      {
         kind: 'changed',
         title: 'Scan to set up an authenticator app or a passkey on a phone',
         detail:

@@ -3469,6 +3469,17 @@ exports[`scenarios: m-r passwordLogins.attempt: the attempt a token names, and a
 ]
 `;
 
+exports[`scenarios: m-r passwordLogins.clearSecondSteps: a person’s app, passkeys and recovery codes all go, and nobody else’s 1`] = `
+{
+  "app": null,
+  "bobsApp": "sealed-bob",
+  "bobsCodes": 1,
+  "codes": 0,
+  "passkeys": [],
+  "password": "ann@partner.test",
+}
+`;
+
 exports[`scenarios: m-r passwordLogins.confirmTotp: an app being set up is confirmed once, at the step its code was for 1`] = `
 {
   "again": false,
@@ -3524,6 +3535,23 @@ exports[`scenarios: m-r passwordLogins.credentialByEmail: the credential an addr
     "loginId": "00000000-0000-4000-8000-000000000002",
     "passwordHash": "hash-bob",
     "subject": "bob",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r passwordLogins.credentialOf: a person’s password, and a person who has none 1`] = `
+[
+  {
+    "changedAt": {
+      "$date": "2030-01-01T12:00:00.000Z",
+    },
+    "email": "ann@partner.test",
+    "failedCount": 0,
+    "lockedUntil": null,
+    "loginId": "00000000-0000-4000-8000-000000000001",
+    "passwordHash": "hash-ann",
+    "subject": "ann",
   },
   null,
 ]
@@ -3600,11 +3628,49 @@ exports[`scenarios: m-r passwordLogins.recoveryCodesLeft: the unspent ones 1`] =
 ]
 `;
 
+exports[`scenarios: m-r passwordLogins.removePasskey: a passkey goes only for the person whose it is 1`] = `
+{
+  "left": [
+    "Phone",
+  ],
+  "notTheirs": false,
+  "theirs": true,
+}
+`;
+
+exports[`scenarios: m-r passwordLogins.removeTotp: a person’s app is taken away, confirmed or not, and nobody else’s 1`] = `
+{
+  "again": false,
+  "ann": true,
+  "annNow": null,
+  "bobStill": "sealed-bob",
+}
+`;
+
 exports[`scenarios: m-r passwordLogins.setAttemptChallenge: the challenge handed out is kept, and cleared 1`] = `
 [
   "challenge-1",
   null,
 ]
+`;
+
+exports[`scenarios: m-r passwordLogins.setPasswordHash: a new hash takes the old one’s place, and says when 1`] = `
+{
+  "ann": {
+    "changedAt": {
+      "$date": "2030-01-01T12:50:00.000Z",
+    },
+    "email": "ann@partner.test",
+    "failedCount": 0,
+    "lockedUntil": null,
+    "loginId": "00000000-0000-4000-8000-000000000001",
+    "passwordHash": "hash-ann-2",
+    "subject": "ann",
+  },
+  "bob": "hash-bob",
+  "changed": true,
+  "nobody": false,
+}
 `;
 
 exports[`scenarios: m-r passwordLogins.setRecoveryCodes: new codes replace a person’s old ones, and nobody else’s 1`] = `
@@ -3645,6 +3711,13 @@ exports[`scenarios: m-r passwordLogins.startTotp: a new secret for someone with 
     "sealed-ann",
   ],
 }
+`;
+
+exports[`scenarios: m-r passwordLogins.subjectsWithPassword: everyone who has a password, in order 1`] = `
+[
+  "ann",
+  "bob",
+]
 `;
 
 exports[`scenarios: m-r passwordLogins.totp: a confirmed app, one still being set up, and a person with none 1`] = `

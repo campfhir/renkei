@@ -19,6 +19,7 @@ import { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { createInvite, inviteTokenOfPath } from '@/lib/invites/invites';
+import { createSession, sessionCookieName } from '@/lib/session';
 import { saveSignInRegistration } from '@/lib/sign-in/registrations';
 import { GET } from './route';
 
@@ -35,13 +36,18 @@ beforeAll(() => {
   process.env.PUBLIC_BASE_URL = 'https://renkei.example.test';
 });
 
-async function pendingState(provider: string | null = 'sign-in:google', minutes = 10) {
+async function pendingState(
+  provider: string | null = 'sign-in:google',
+  minutes = 10,
+  subject: string | null = null
+) {
   const state = randomUUID();
   await getDataStore().pendingSignins.create({
     id: randomUUID(),
     state,
     nonce: 'nonce-1',
     provider,
+    subject,
     codeVerifier: 'v'.repeat(43),
     expiresAt: new Date(Date.now() + minutes * 60_000),
   });
@@ -50,13 +56,20 @@ async function pendingState(provider: string | null = 'sign-in:google', minutes 
 
 function answer(
   state: string,
-  options: { provider?: string; cookie?: string | null; query?: string; returnTo?: string } = {}
+  options: {
+    provider?: string;
+    cookie?: string | null;
+    query?: string;
+    returnTo?: string;
+    session?: string;
+  } = {}
 ) {
   const provider = options.provider ?? 'google';
   const cookie = options.cookie === undefined ? state : options.cookie;
   const cookies = [
     ...(cookie ? [`oidc_state=${cookie}`] : []),
     ...(options.returnTo ? [`oidc_redirect=${encodeURIComponent(options.returnTo)}`] : []),
+    ...(options.session ? [`${sessionCookieName()}=${options.session}`] : []),
   ];
   return GET(
     new NextRequest(
@@ -270,6 +283,74 @@ describe('a sign-in that left from an invite’s page', () => {
       expect(response.cookies.get('renkei_session')).toBeUndefined();
     }
     expect(inviteTokenOfPath(old.path)).not.toBeNull();
+    expect(await getDataStore().logins.find(GOOGLE)).toBeNull();
+  });
+});
+
+describe('an account linked from Preferences', () => {
+  const signedIn = async (subject: string) => {
+    const made = await createSession(subject, [], 3600);
+    if (!made.ok) throw new Error('no session');
+    return made.val.id;
+  };
+  const link = (subject: string) => pendingState('sign-in-link:google', 10, subject);
+
+  it('becomes one more login of the person who started it, who stays signed in as they were', async () => {
+    const session = await signedIn('ann');
+    const response = await answer(await link('ann'), { session });
+
+    expect(landedOn(response)).toBe('/preferences/security?link=linked');
+    expect(response.cookies.get('renkei_session')).toBeUndefined();
+    expect(await getDataStore().logins.find(GOOGLE)).toMatchObject({
+      subject: 'ann',
+      email: 'ann@gmail.test',
+    });
+  });
+
+  it('is not linked when it is someone else’s login, and nobody is signed in as them', async () => {
+    await getDataStore().logins.createIfAbsent({
+      id: randomUUID(),
+      subject: 'bob',
+      ...GOOGLE,
+      email: null,
+    });
+    const session = await signedIn('ann');
+    const response = await answer(await link('ann'), { session });
+
+    expect(landedOn(response)).toBe('/preferences/security?link=taken');
+    expect(response.cookies.get('renkei_session')).toBeUndefined();
+    expect((await getDataStore().logins.find(GOOGLE))?.subject).toBe('bob');
+    expect(await getDataStore().logins.listForSubject('ann')).toEqual([]);
+  });
+
+  it('is linked to nobody when the person who started it is no longer the one signed in', async () => {
+    const state = await link('ann');
+    expect(landedOn(await answer(state))).toBe('/preferences/security?link=failed');
+    const other = await link('ann');
+    const response = await answer(other, { session: await signedIn('bob') });
+    expect(landedOn(response)).toBe('/preferences/security?link=failed');
+    expect(await getDataStore().logins.find(GOOGLE)).toBeNull();
+  });
+
+  it('never signs anyone in: a link’s state with no session is not a sign-in', async () => {
+    await getDataStore().logins.createIfAbsent({
+      id: randomUUID(),
+      subject: 'ann',
+      ...GOOGLE,
+      email: null,
+    });
+    const response = await answer(await link('ann'));
+    expect(response.cookies.get('renkei_session')).toBeUndefined();
+    expect(await sessionsOf('ann')).toBe(false);
+  });
+
+  it('said no to at the provider links nothing', async () => {
+    const state = await link('ann');
+    const response = await answer(state, {
+      session: await signedIn('ann'),
+      query: `error=access_denied&state=${state}`,
+    });
+    expect(landedOn(response)).toBe('/preferences/security?link=cancelled');
     expect(await getDataStore().logins.find(GOOGLE)).toBeNull();
   });
 });

@@ -3,11 +3,16 @@
  * own (Microsoft, Google, GitHub): the browser is sent to the provider
  * with a single-use state, a nonce and a PKCE challenge, and comes back
  * to `./callback`.
+ *
+ * Started from Preferences to link an account (app/api/auth/link), the
+ * round trip is filed under the person who is signed in, and the answer
+ * becomes one more of their logins instead of a sign-in.
  */
 
 import { randomBytes, randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDataStore } from '@renkei/db';
+import { signedInRecently } from '@/lib/access';
 import { logger } from '@/lib/logger';
 import { getOrigin } from '@/lib/get-origin';
 import { checkInboundLimit } from '@/lib/inbound-rate-limit';
@@ -23,7 +28,14 @@ import {
   PROVIDER_LABELS,
 } from '@/lib/sign-in/providers';
 import { getSignInRegistration } from '@/lib/sign-in/registrations';
-import { leaveForProvider, ROUND_TRIP_MS } from '@/lib/sign-in/round-trip';
+import {
+  clearLinkIntent,
+  hasLinkIntent,
+  LINK_RETURN_PATH,
+  linkProviderFor,
+} from '@/lib/sign-in/linking';
+import { leaveForProvider, leaveToLink, ROUND_TRIP_MS } from '@/lib/sign-in/round-trip';
+import { getSessionFromRequest } from '@/lib/session';
 
 /** As the organization's own sign-in start: each call writes a row with no session to gate on. */
 const LIMITS = {
@@ -90,6 +102,10 @@ export async function GET(
       scope = vendor.scope;
     }
 
+    // Linking: the person pressed Link in Preferences a moment ago, and is still signed in.
+    const linker = hasLinkIntent(request, provider) ? await getSessionFromRequest(request) : null;
+    const linking = linker && signedInRecently(linker) ? linker.subject : null;
+
     const state = randomUUID();
     const nonce = randomUUID();
     const codeVerifier = randomBytes(32).toString('base64url');
@@ -97,7 +113,8 @@ export async function GET(
       id: randomUUID(),
       state,
       nonce,
-      provider: pendingProviderFor(provider),
+      provider: linking ? linkProviderFor(provider) : pendingProviderFor(provider),
+      subject: linking,
       codeVerifier,
       expiresAt: new Date(Date.now() + ROUND_TRIP_MS),
     });
@@ -119,7 +136,9 @@ export async function GET(
 
     const response = NextResponse.redirect(url);
     const redirect = safeReturnPath(new URL(request.url).searchParams.get('redirect')) ?? '';
-    leaveForProvider(response, state, redirect);
+    if (linking) leaveToLink(response, state, LINK_RETURN_PATH);
+    else leaveForProvider(response, state, redirect);
+    clearLinkIntent(response);
     return response;
   } catch (error) {
     logger.error(

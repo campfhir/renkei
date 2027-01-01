@@ -27,6 +27,44 @@ export function postgresPasswordLogins(db: () => Kysely<DB>): PasswordLoginStore
         lockedUntil: row.locked_until,
       };
     },
+    async credentialOf(subject) {
+      const row = await db()
+        .selectFrom('password_credentials')
+        .innerJoin('logins', 'logins.id', 'password_credentials.login_id')
+        .selectAll('password_credentials')
+        .select('logins.subject')
+        .where('logins.subject', '=', subject)
+        .orderBy('password_credentials.changed_at')
+        .executeTakeFirst();
+      if (!row) return null;
+      return {
+        loginId: row.login_id,
+        subject: row.subject,
+        email: row.email,
+        passwordHash: row.password_hash,
+        changedAt: row.changed_at,
+        failedCount: row.failed_count,
+        lockedUntil: row.locked_until,
+      };
+    },
+    async subjectsWithPassword() {
+      const rows = await db()
+        .selectFrom('password_credentials')
+        .innerJoin('logins', 'logins.id', 'password_credentials.login_id')
+        .select('logins.subject')
+        .distinct()
+        .orderBy('logins.subject')
+        .execute();
+      return rows.map((row) => row.subject);
+    },
+    async setPasswordHash(loginId, passwordHash, at) {
+      const result = await db()
+        .updateTable('password_credentials')
+        .set({ password_hash: passwordHash, changed_at: at })
+        .where('login_id', '=', loginId)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
     async createCredential({ loginId, email, passwordHash }) {
       try {
         await db()
@@ -106,6 +144,14 @@ export function postgresPasswordLogins(db: () => Kysely<DB>): PasswordLoginStore
       return Number(result.numUpdatedRows) > 0;
     },
 
+    async removeTotp(subject) {
+      const result = await db()
+        .deleteFrom('totp_secrets')
+        .where('subject', '=', subject)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
+
     async passkeys(subject) {
       const rows = await db()
         .selectFrom('passkeys')
@@ -139,6 +185,14 @@ export function postgresPasswordLogins(db: () => Kysely<DB>): PasswordLoginStore
           name: passkey.name,
         })
         .execute();
+    },
+    async removePasskey(subject, id) {
+      const result = await db()
+        .deleteFrom('passkeys')
+        .where('subject', '=', subject)
+        .where('id', '=', id)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
     },
     async touchPasskey(credentialId, counter, at) {
       await db()
@@ -178,6 +232,16 @@ export function postgresPasswordLogins(db: () => Kysely<DB>): PasswordLoginStore
         .where('used_at', 'is', null)
         .executeTakeFirstOrThrow();
       return Number(row.left);
+    },
+
+    async clearSecondSteps(subject) {
+      await db()
+        .transaction()
+        .execute(async (trx) => {
+          await trx.deleteFrom('totp_secrets').where('subject', '=', subject).execute();
+          await trx.deleteFrom('passkeys').where('subject', '=', subject).execute();
+          await trx.deleteFrom('recovery_codes').where('subject', '=', subject).execute();
+        });
     },
 
     async createAttempt(attempt, now) {

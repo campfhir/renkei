@@ -11,6 +11,8 @@ import ShredKeyButton from './shred-key-button';
 import { removeKeyOffered } from './shred-key-button.model';
 import RevokeSessionsButton from './revoke-sessions-button';
 import PersonRoles from './person-roles';
+import ResetSecondStepButton from './reset-second-step-button';
+import { resetOffered } from './reset-second-step-button.model';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { cardClass } from '@renkei/ui';
 
@@ -75,6 +77,7 @@ export default async function AccessPage(): Promise<React.ReactNode> {
     store.roles.list(),
     store.roles.listPeople(),
     store.identities.externalSubjects(),
+    store.passwordLogins.subjectsWithPassword(),
   ]).catch(() => null);
   if (!loaded) {
     return (
@@ -86,9 +89,10 @@ export default async function AccessPage(): Promise<React.ReactNode> {
       </div>
     );
   }
-  const [identities, grants, activity, keyRows, roles, personRoles, externals] = loaded;
+  const [identities, grants, activity, keyRows, roles, personRoles, externals, passwords] = loaded;
   const roleChoices = roles.map(({ id, name }) => ({ id, name }));
   const external = new Set(externals);
+  const withPassword = new Set(passwords);
   const rolesOf = (subject: string, fromIdp: boolean) =>
     personRoles
       .filter((row) => row.subject === subject && row.fromIdp === fromIdp)
@@ -213,6 +217,16 @@ export default async function AccessPage(): Promise<React.ReactNode> {
                             keyModeBySubject.has(person.subject)
                           ) ? (
                             <ShredKeyButton subject={person.subject} displayName={person.name} />
+                          ) : null}
+                          {resetOffered(
+                            person.subject,
+                            session.subject,
+                            withPassword.has(person.subject)
+                          ) ? (
+                            <ResetSecondStepButton
+                              subject={person.subject}
+                              displayName={person.name}
+                            />
                           ) : null}
                         </span>
                       ) : null}

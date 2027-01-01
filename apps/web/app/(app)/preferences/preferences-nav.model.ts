@@ -142,7 +142,7 @@ export const PREFERENCES_GROUPS: readonly PreferencesGroup[] = [
       },
       { id: 'memory', label: 'Memory', icon: 'brain', blurb: 'What chats remember about you' },
       { id: 'time-zone', label: 'Time zone', icon: 'clock', blurb: 'The clock Renkei goes by' },
-      { id: 'security', label: 'Security', icon: 'lock', blurb: 'Your encryption key' },
+      { id: 'security', label: 'Security', icon: 'lock', blurb: 'Sign-in and your encryption key' },
       { id: 'data', label: 'Your data', icon: 'download', blurb: 'Export or import' },
     ],
   },

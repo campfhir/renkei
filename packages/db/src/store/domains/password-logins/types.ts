@@ -83,6 +83,12 @@ export interface NewSignInAttempt {
 export interface PasswordLoginStore {
   /** The credential typed with this address (lower case), or null. */
   credentialByEmail(email: string): Promise<PasswordCredentialRecord | null>;
+  /** A person's password credential, or null when they have no password. */
+  credentialOf(subject: string): Promise<PasswordCredentialRecord | null>;
+  /** Everyone who has a password, in order. */
+  subjectsWithPassword(): Promise<string[]>;
+  /** Put a new hash in a credential's place; false when there is no such credential. */
+  setPasswordHash(loginId: string, passwordHash: string, at: Date): Promise<boolean>;
   /** Give a login its password; false when the address already has one. */
   createCredential(credential: {
     loginId: string;
@@ -104,10 +110,14 @@ export interface PasswordLoginStore {
   confirmTotp(subject: string, step: number, at: Date): Promise<boolean>;
   /** Spend time step `step`; false when it, or a later one, was already spent. */
   spendTotpStep(subject: string, step: number): Promise<boolean>;
+  /** Take a person's authenticator app away, confirmed or not; false when they had none. */
+  removeTotp(subject: string): Promise<boolean>;
 
   /** A person's passkeys, oldest first. */
   passkeys(subject: string): Promise<PasskeyRecord[]>;
   addPasskey(passkey: NewPasskey): Promise<void>;
+  /** Take one of a person's passkeys away, by its row id; false when it is not theirs. */
+  removePasskey(subject: string, id: string): Promise<boolean>;
   /** Note a passkey's use: its new counter and when. */
   touchPasskey(credentialId: string, counter: number, at: Date): Promise<void>;
 
@@ -117,6 +127,13 @@ export interface PasswordLoginStore {
   spendRecoveryCode(subject: string, codeHash: string, at: Date): Promise<boolean>;
   /** How many of a person's recovery codes are unspent. */
   recoveryCodesLeft(subject: string): Promise<number>;
+
+  /**
+   * Take everything a person's second step is made of: their app, their
+   * passkeys and their recovery codes. They set one up again at their next
+   * password sign-in.
+   */
+  clearSecondSteps(subject: string): Promise<void>;
 
   /** Start an attempt, clearing away those that ran out before `now`. */
   createAttempt(attempt: NewSignInAttempt, now: Date): Promise<void>;

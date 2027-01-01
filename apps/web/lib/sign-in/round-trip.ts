@@ -29,6 +29,22 @@ export function leaveForProvider(response: NextResponse, state: string, redirect
   response.cookies.set(STATE_COOKIE, state, options);
 }
 
+/**
+ * Leave to link another account (lib/sign-in/linking.ts): the same two
+ * cookies, and the session stays, since the person comes back as
+ * themselves.
+ */
+export function leaveToLink(response: NextResponse, state: string, redirect: string): void {
+  const options = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    maxAge: TEN_MINUTES,
+  };
+  response.cookies.set(REDIRECT_COOKIE, redirect, options);
+  response.cookies.set(STATE_COOKIE, state, options);
+}
+
 /** Whether the answer's state is the one this browser left with. */
 export function stateIsThisBrowsers(request: NextRequest, state: string): boolean {
   const cookie = request.cookies.get(STATE_COOKIE)?.value;

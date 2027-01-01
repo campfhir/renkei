@@ -20,6 +20,7 @@ import {
   createSession,
   sessionCookieName,
   sessionCookieOptions,
+  getSessionFromRequest,
   SESSION_TTL_SECONDS,
 } from '@/lib/session';
 import { accountFromGithub, accountFromOidc } from '@/lib/sign-in/external';
@@ -29,6 +30,7 @@ import {
   openInvite,
   personForInvitedAccount,
 } from '@/lib/invites/invites';
+import { linkedUrl, linkLogin, linkProviderFor } from '@/lib/sign-in/linking';
 import { personForExternalLogin } from '@/lib/sign-in/logins';
 import {
   callbackPath,
@@ -67,9 +69,20 @@ export async function GET(
     return response;
   };
 
+  /** Back to Preferences with what came of linking an account. */
+  const backToPreferences = (result: string) => {
+    const response = NextResponse.redirect(new URL(linkedUrl(result), origin.val));
+    backFromProvider(response);
+    return response;
+  };
+
   // The person said no at the provider, or closed its page.
   if (searchParams.get('error')) {
-    if (state && stateIsThisBrowsers(request, state)) await pendingSignins.deleteByState(state);
+    if (state && stateIsThisBrowsers(request, state)) {
+      const left = await pendingSignins.findByState(state);
+      await pendingSignins.deleteByState(state);
+      if (left?.provider === linkProviderFor(provider)) return backToPreferences('cancelled');
+    }
     return backToSignIn('cancelled');
   }
   if (!code || !state) {
@@ -78,13 +91,17 @@ export async function GET(
 
   try {
     const pending = await pendingSignins.findByState(state);
+    // A round trip started from Preferences links the account to the person who started it.
+    const linking = pending?.provider === linkProviderFor(provider) ? pending.subject : null;
     // A connector's round trip, or another provider's, is not this sign-in's.
-    if (!pending || pending.provider !== pendingProviderFor(provider) || pending.subject) {
+    const signingIn = pending?.provider === pendingProviderFor(provider) && !pending.subject;
+    if (!pending || !(linking || signingIn)) {
       return NextResponse.json({ error: 'Invalid or expired state' }, { status: 400 });
     }
+    const back = linking ? backToPreferences : backToSignIn;
     // Single use, whatever happens next.
     await pendingSignins.deleteByState(state);
-    if (pending.expiresAt < new Date()) return backToSignIn('expired');
+    if (pending.expiresAt < new Date()) return back('expired');
     if (!stateIsThisBrowsers(request, state)) {
       logger.warn(
         'a sign-in answer from {provider} arrived without the state cookie its start set in the browser; rejected and the state consumed, so nobody was signed in',
@@ -101,7 +118,7 @@ export async function GET(
         "a sign-in answer from {provider} could not be served: the organization's registration with it is off or could not be read; nobody was signed in",
         { component: 'auth/sign-in', provider: label }
       );
-      return backToSignIn('unavailable');
+      return back('unavailable');
     }
 
     const exchange = {
@@ -121,10 +138,44 @@ export async function GET(
         provider: label,
         reason: result.reason,
       });
-      return backToSignIn('failed');
+      return back('failed');
     }
     const { account, email, name } = result.found;
     const now = new Date();
+
+    if (linking) {
+      // Only the person who started it, still signed in, gets the account.
+      const session = await getSessionFromRequest(request);
+      if (!session || session.subject !== linking) return backToPreferences('failed');
+      const linked = await linkLogin(linking, account, email, now);
+      const actor = await actorAttrs(linking);
+      if (linked === 'taken') {
+        logger.warn(
+          '{actor} tried to link the {provider} account {account}, which is another person’s login; nothing was linked',
+          {
+            component: 'auth/sign-in',
+            ...actor,
+            provider: label,
+            account: email ?? account.externalId,
+          }
+        );
+        return backToPreferences('taken');
+      }
+      if (linked === 'linked') {
+        recordAuditEvent({
+          actorSubject: linking,
+          action: 'login.linked',
+          details: { provider: label },
+        });
+        logger.info('{actor} linked the {provider} account {account} to their sign-in', {
+          component: 'auth/sign-in',
+          ...actor,
+          provider: label,
+          account: email ?? account.externalId,
+        });
+      }
+      return backToPreferences('linked');
+    }
 
     let subject = await personForExternalLogin(account, email, now);
     // A sign-in that left from an invite's page takes the invite up: the

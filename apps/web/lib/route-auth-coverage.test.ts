@@ -42,6 +42,8 @@ const SESSION_GUARDS = [
   'requirePermissions',
   // lib/admin-roles-route.ts: requirePermissions(['organization.manage']) on a recent sign-in.
   'administratorChanging',
+  // lib/sign-in/methods-route.ts: the signed-in person, on a recent sign-in.
+  'personChangingSignIn',
   'getSessionFromCookies',
   'getSessionFromRequest',
   'chatRequestContext',

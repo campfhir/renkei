@@ -100,6 +100,69 @@ export const passwordLoginScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'passwordLogins.credentialOf',
+    name: 'a person’s password, and a person who has none',
+    fixture,
+    run: async (store) => [
+      await store.passwordLogins.credentialOf('ann'),
+      await store.passwordLogins.credentialOf('cy'),
+    ],
+  },
+  {
+    method: 'passwordLogins.subjectsWithPassword',
+    name: 'everyone who has a password, in order',
+    fixture,
+    run: (store) => store.passwordLogins.subjectsWithPassword(),
+  },
+  {
+    method: 'passwordLogins.setPasswordHash',
+    name: 'a new hash takes the old one’s place, and says when',
+    fixture,
+    run: async (store) => ({
+      changed: await store.passwordLogins.setPasswordHash(LOGIN.ann, 'hash-ann-2', at(50)),
+      nobody: await store.passwordLogins.setPasswordHash(LOGIN.spare, 'hash-x', at(50)),
+      ann: await store.passwordLogins.credentialOf('ann'),
+      bob: (await store.passwordLogins.credentialOf('bob'))?.passwordHash,
+    }),
+  },
+  {
+    method: 'passwordLogins.removeTotp',
+    name: 'a person’s app is taken away, confirmed or not, and nobody else’s',
+    fixture,
+    run: async (store) => ({
+      ann: await store.passwordLogins.removeTotp('ann'),
+      again: await store.passwordLogins.removeTotp('ann'),
+      annNow: await store.passwordLogins.totp('ann'),
+      bobStill: (await store.passwordLogins.totp('bob'))?.secret,
+    }),
+  },
+  {
+    method: 'passwordLogins.removePasskey',
+    name: 'a passkey goes only for the person whose it is',
+    fixture,
+    run: async (store) => ({
+      notTheirs: await store.passwordLogins.removePasskey('bob', id(21)),
+      theirs: await store.passwordLogins.removePasskey('ann', id(21)),
+      left: (await store.passwordLogins.passkeys('ann')).map((passkey) => passkey.name),
+    }),
+  },
+  {
+    method: 'passwordLogins.clearSecondSteps',
+    name: 'a person’s app, passkeys and recovery codes all go, and nobody else’s',
+    fixture,
+    run: async (store) => {
+      await store.passwordLogins.clearSecondSteps('ann');
+      return {
+        app: await store.passwordLogins.totp('ann'),
+        passkeys: await store.passwordLogins.passkeys('ann'),
+        codes: await store.passwordLogins.recoveryCodesLeft('ann'),
+        password: (await store.passwordLogins.credentialOf('ann'))?.email,
+        bobsApp: (await store.passwordLogins.totp('bob'))?.secret,
+        bobsCodes: await store.passwordLogins.recoveryCodesLeft('bob'),
+      };
+    },
+  },
+  {
     method: 'passwordLogins.createCredential',
     name: 'a login gets its password, and an address is one credential’s',
     fixture,

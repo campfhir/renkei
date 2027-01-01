@@ -1,0 +1,214 @@
+/**
+ * @jest-environment node
+ *
+ * A person's ways in, on a database of the test's own: what may be taken
+ * away and what may not, a new password for an old one, another account
+ * linked, and an administrator's reset.
+ */
+
+import { randomUUID } from 'crypto';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
+import { linkLogin } from './linking';
+import {
+  changePassword,
+  LAST_SECOND_STEP,
+  ONLY_LOGIN,
+  removeLogin,
+  removePasskey,
+  removeTotp,
+  resetSecondStep,
+  signInMethods,
+} from './methods';
+import { hashPassword, passwordMatches } from './password/passwords';
+import { PASSWORD_ISSUER, PASSWORD_PROVIDER } from './providers';
+
+useTestDataStore();
+
+const NOW = new Date('2030-01-01T00:00:00Z');
+const PASSWORD = 'correct horse battery';
+const GOOGLE = { provider: 'google', issuer: 'https://accounts.google.com', externalId: '1001' };
+
+/** Ann, with a password and an authenticator app. */
+async function withPassword(subject = 'ann') {
+  const store = getDataStore();
+  const email = `${subject}@partner.test`;
+  const login = await store.logins.createIfAbsent({
+    id: randomUUID(),
+    subject,
+    provider: PASSWORD_PROVIDER,
+    issuer: PASSWORD_ISSUER,
+    externalId: email,
+    email,
+  });
+  await store.passwordLogins.createCredential({
+    loginId: login.id,
+    email,
+    passwordHash: await hashPassword(PASSWORD),
+  });
+  await store.passwordLogins.startTotp(subject, 'sealed');
+  await store.passwordLogins.confirmTotp(subject, 1, NOW);
+  await store.passwordLogins.setRecoveryCodes(subject, ['hash-1', 'hash-2']);
+  return login;
+}
+
+const addPasskey = (subject: string, name: string) => {
+  const id = randomUUID();
+  return getDataStore()
+    .passwordLogins.addPasskey({
+      id,
+      subject,
+      credentialId: `credential-${id}`,
+      publicKey: 'key',
+      counter: 0,
+      transports: [],
+      name,
+    })
+    .then(() => id);
+};
+
+describe('the last second step beside a password', () => {
+  it('an only authenticator app stays', async () => {
+    await withPassword();
+    expect(await removeTotp('ann')).toEqual({ ok: false, status: 409, error: LAST_SECOND_STEP });
+    expect((await signInMethods('ann')).totp).toBe(true);
+  });
+
+  it('an only passkey stays, and one of two goes', async () => {
+    await withPassword();
+    const laptop = await addPasskey('ann', 'Laptop');
+    expect(await removeTotp('ann')).toEqual({ ok: true });
+    expect(await removePasskey('ann', laptop)).toMatchObject({
+      ok: false,
+      error: LAST_SECOND_STEP,
+    });
+
+    const phone = await addPasskey('ann', 'Phone');
+    expect(await removePasskey('ann', laptop)).toEqual({ ok: true });
+    expect((await signInMethods('ann')).passkeys.map((passkey) => passkey.name)).toEqual(['Phone']);
+    expect(await removePasskey('ann', phone)).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it('a passkey is removed only by the person whose it is', async () => {
+    await withPassword('ann');
+    await withPassword('bob');
+    const anns = await addPasskey('ann', 'Laptop');
+    expect(await removePasskey('bob', anns)).toMatchObject({ ok: false, status: 404 });
+    expect((await signInMethods('ann')).passkeys).toHaveLength(1);
+  });
+
+  it('an app still being set up does not count as a second step', async () => {
+    const store = getDataStore();
+    await withPassword();
+    const laptop = await addPasskey('ann', 'Laptop');
+    await removeTotp('ann');
+    await store.passwordLogins.startTotp('ann', 'sealed-2');
+    expect((await signInMethods('ann')).totp).toBe(false);
+    expect(await removePasskey('ann', laptop)).toMatchObject({
+      ok: false,
+      error: LAST_SECOND_STEP,
+    });
+  });
+});
+
+describe('a person’s logins', () => {
+  it('an only login stays', async () => {
+    const login = await withPassword();
+    expect(await removeLogin('ann', login.id)).toEqual({
+      ok: false,
+      status: 409,
+      error: ONLY_LOGIN,
+    });
+  });
+
+  it('an account signed in to is linked to the person who holds the session, once', async () => {
+    await withPassword();
+    expect(await linkLogin('ann', GOOGLE, 'ann@gmail.test', NOW)).toBe('linked');
+    expect(await linkLogin('ann', GOOGLE, 'ann@gmail.test', NOW)).toBe('already');
+    const methods = await signInMethods('ann');
+    expect(methods.logins.map((login) => login.provider).sort()).toEqual(['google', 'password']);
+    expect(methods.logins.find((login) => login.provider === 'google')).toMatchObject({
+      email: 'ann@gmail.test',
+      lastUsedAt: NOW.toISOString(),
+    });
+  });
+
+  it('an account that is someone else’s login stays theirs', async () => {
+    await withPassword('ann');
+    await withPassword('bob');
+    await linkLogin('bob', GOOGLE, 'shared@gmail.test', NOW);
+    expect(await linkLogin('ann', GOOGLE, 'shared@gmail.test', NOW)).toBe('taken');
+    expect((await getDataStore().logins.find(GOOGLE))?.subject).toBe('bob');
+    expect((await signInMethods('ann')).logins).toHaveLength(1);
+  });
+
+  it('with another login linked, the password can go, and the second step with nothing to guard is free to go too', async () => {
+    const password = await withPassword();
+    await linkLogin('ann', GOOGLE, null, NOW);
+    expect(await removeLogin('ann', password.id)).toEqual({ ok: true });
+    const methods = await signInMethods('ann');
+    expect(methods.password).toBe(false);
+    expect(await getDataStore().passwordLogins.credentialOf('ann')).toBeNull();
+    expect(await removeTotp('ann')).toEqual({ ok: true });
+  });
+
+  it('a login is removed only by the person whose it is', async () => {
+    await withPassword('ann');
+    const bobs = await withPassword('bob');
+    await linkLogin('ann', GOOGLE, null, NOW);
+    expect(await removeLogin('ann', bobs.id)).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe('changing a password', () => {
+  it('takes the current one and a new one that passes the rules', async () => {
+    await withPassword();
+    const later = new Date(NOW.getTime() + 60_000);
+    expect(await changePassword('ann', 'not the password', 'another long password', later)).toEqual(
+      { ok: false, status: 403, error: 'Your current password is not right.' }
+    );
+    expect(await changePassword('ann', PASSWORD, 'short', later)).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+    expect(await changePassword('ann', PASSWORD, 'another long password', later)).toEqual({
+      ok: true,
+    });
+    const credential = await getDataStore().passwordLogins.credentialOf('ann');
+    expect(credential?.changedAt).toEqual(later);
+    expect(await passwordMatches('another long password', credential?.passwordHash ?? '')).toBe(
+      true
+    );
+    expect(await passwordMatches(PASSWORD, credential?.passwordHash ?? '')).toBe(false);
+  });
+
+  it('is not for someone with no password', async () => {
+    await linkLogin('cy', GOOGLE, null, NOW);
+    expect(await changePassword('cy', 'x', 'another long password', NOW)).toMatchObject({
+      status: 404,
+    });
+  });
+});
+
+describe('an administrator’s reset', () => {
+  it('takes the app, passkeys and codes, ends a lock, and leaves the password', async () => {
+    const store = getDataStore().passwordLogins;
+    const login = await withPassword();
+    await addPasskey('ann', 'Laptop');
+    await store.noteFailure(login.id, 1, new Date(NOW.getTime() + 900_000));
+
+    expect(await resetSecondStep('ann')).toBe(true);
+    expect(await signInMethods('ann')).toMatchObject({
+      password: true,
+      totp: false,
+      passkeys: [],
+      recoveryCodesLeft: 0,
+    });
+    expect(await store.credentialOf('ann')).toMatchObject({ failedCount: 0, lockedUntil: null });
+  });
+
+  it('has nothing to reset for someone with no password', async () => {
+    await linkLogin('cy', GOOGLE, null, NOW);
+    expect(await resetSecondStep('cy')).toBe(false);
+  });
+});

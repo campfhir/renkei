@@ -63,6 +63,13 @@ export type AuditAction =
   | 'role.saved'
   | 'role.removed'
   /** A project manager invited someone from outside, or an invite was ended or taken up (details: project, email, role). */
+  /** A person linked or removed one of their own logins, changed their password, or removed a second step (details: provider or kind). */
+  | 'login.linked'
+  | 'login.removed'
+  | 'password.changed'
+  | 'second_step.removed'
+  /** An administrator cleared a person's second step so they can set one up again (details: subject). */
+  | 'second_step.reset'
   | 'invite.created'
   | 'invite.revoked'
   | 'invite.accepted'
