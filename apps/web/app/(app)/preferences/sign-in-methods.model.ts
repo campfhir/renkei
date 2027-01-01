@@ -28,7 +28,7 @@ export interface Removal {
 export type Dialog =
   | null
   | { kind: 'password'; current: string; next: string; again: string }
-  | { kind: 'newPassword'; next: string; again: string }
+  | { kind: 'newPassword'; email: string; next: string; again: string }
   | { kind: 'totp'; secret: string; uri: string; code: string; copied: boolean }
   | { kind: 'codes'; codes: string[] }
   | ({ kind: 'remove' } & Removal);
@@ -43,7 +43,9 @@ export interface MethodsState {
 
 export type MethodsAction =
   | { type: 'passwordOpened' }
-  | { type: 'newPasswordOpened' }
+  /** `email` is the account's address: a start, theirs to change. */
+  | { type: 'newPasswordOpened'; email: string }
+  | { type: 'emailTyped'; email: string }
   | { type: 'passwordTyped'; field: 'current' | 'next' | 'again'; value: string }
   | { type: 'removalAsked'; removal: Removal }
   | { type: 'totpStarted'; secret: string; uri: string }
@@ -70,7 +72,15 @@ export function reducer(state: MethodsState, action: MethodsAction): MethodsStat
         error: null,
       };
     case 'newPasswordOpened':
-      return { ...state, dialog: { kind: 'newPassword', next: '', again: '' }, error: null };
+      return {
+        ...state,
+        dialog: { kind: 'newPassword', email: action.email, next: '', again: '' },
+        error: null,
+      };
+    case 'emailTyped':
+      return state.dialog?.kind === 'newPassword'
+        ? { ...state, dialog: { ...state.dialog, email: action.email }, error: null }
+        : state;
     case 'passwordTyped':
       if (state.dialog?.kind === 'newPassword' && action.field !== 'current') {
         return { ...state, dialog: { ...state.dialog, [action.field]: action.value }, error: null };
@@ -137,30 +147,40 @@ export const canAddPassword = (state: MethodsState, offered: boolean): boolean =
 export const showsSecondStep = (state: MethodsState, offered: boolean): boolean =>
   state.methods.password || offered;
 
-export function canSaveNewPassword(state: MethodsState, email: string): boolean {
+const LOOKS_LIKE_ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function canSaveNewPassword(state: MethodsState): boolean {
   const dialog = state.dialog;
   return (
     !state.busy &&
     dialog?.kind === 'newPassword' &&
-    passwordProblem(dialog.next, email) === null &&
+    LOOKS_LIKE_ADDRESS.test(dialog.email.trim()) &&
+    passwordProblem(dialog.next, dialog.email.trim()) === null &&
     dialog.again === dialog.next
   );
 }
 
 export const newPasswordBody = (state: MethodsState) =>
-  state.dialog?.kind === 'newPassword' ? { password: state.dialog.next } : null;
+  state.dialog?.kind === 'newPassword'
+    ? { email: state.dialog.email.trim(), password: state.dialog.next }
+    : null;
 
-/** What is wrong with the new password typed so far, or null. */
+/**
+ * What is wrong with the new password typed so far, or null. A first
+ * password is held to the address typed beside it; a changed one to the
+ * address it already has.
+ */
 export function newPasswordProblem(state: MethodsState, email: string): string | null {
-  if (
-    (state.dialog?.kind !== 'password' && state.dialog?.kind !== 'newPassword') ||
-    state.dialog.next === ''
-  ) {
+  const dialog = state.dialog;
+  if ((dialog?.kind !== 'password' && dialog?.kind !== 'newPassword') || dialog.next === '') {
     return null;
   }
-  const rule = passwordProblem(state.dialog.next, email);
+  const rule = passwordProblem(
+    dialog.next,
+    dialog.kind === 'newPassword' ? dialog.email.trim() : email
+  );
   if (rule) return rule;
-  const { next, again } = state.dialog;
+  const { next, again } = dialog;
   return again !== '' && again !== next ? 'The two passwords differ.' : null;
 }
 

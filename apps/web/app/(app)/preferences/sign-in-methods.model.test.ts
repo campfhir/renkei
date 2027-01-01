@@ -151,23 +151,37 @@ describe('how you sign in, in Preferences', () => {
     expect(canAddPassword(init(methods()), true)).toBe(false);
   });
 
-  it('a first password is typed twice and sent alone', () => {
+  it('a first password starts with the account’s address, which is theirs to change', () => {
     const google = methods({ logins: [login('l2', 'google')], password: false });
     const typed = (next: string, again: string) =>
       after(
         google,
-        { type: 'newPasswordOpened' },
+        { type: 'newPasswordOpened', email: 'ann@gmail.test' },
         { type: 'passwordTyped', field: 'next', value: next },
         { type: 'passwordTyped', field: 'again', value: again }
       );
-    expect(canSaveNewPassword(typed('short', 'short'), EMAIL)).toBe(false);
+    expect(typed('', '').dialog).toMatchObject({ kind: 'newPassword', email: 'ann@gmail.test' });
+    expect(canSaveNewPassword(typed('short', 'short'))).toBe(false);
     expect(newPasswordProblem(typed('correct horse battery', 'nope'), EMAIL)).toBe(
       'The two passwords differ.'
     );
     const good = typed('correct horse battery', 'correct horse battery');
-    expect(canSaveNewPassword(good, EMAIL)).toBe(true);
-    expect(newPasswordBody(good)).toEqual({ password: 'correct horse battery' });
+    expect(canSaveNewPassword(good)).toBe(true);
+    expect(newPasswordBody(good)).toEqual({
+      email: 'ann@gmail.test',
+      password: 'correct horse battery',
+    });
     expect(passwordBody(good)).toBeNull();
+
+    const other = reducer(good, { type: 'emailTyped', email: ' Ann@Work.test ' });
+    expect(newPasswordBody(other)).toEqual({
+      email: 'Ann@Work.test',
+      password: 'correct horse battery',
+    });
+    expect(canSaveNewPassword(reducer(good, { type: 'emailTyped', email: 'not an address' }))).toBe(
+      false
+    );
+    expect(canSaveNewPassword(reducer(good, { type: 'emailTyped', email: '' }))).toBe(false);
   });
 
   it('sets an app up: the key to read or copy, then its first code', () => {

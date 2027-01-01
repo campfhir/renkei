@@ -66,7 +66,7 @@ export default function SignInMethods({
   linkable: string[];
   /** Whether the organization lets people sign in with a password. */
   passwordOffered: boolean;
-  /** The address the password is typed with, for its own rule. */
+  /** The address a password is typed with, or the account's for someone with no password yet. */
   email: string;
   /** What came of a link just made, from the page's address. */
   linked: string | undefined;
@@ -184,7 +184,7 @@ export default function SignInMethods({
                 variant="secondary"
                 size="sm"
                 disabled={state.busy}
-                onClick={() => dispatch({ type: 'newPasswordOpened' })}
+                onClick={() => dispatch({ type: 'newPasswordOpened', email })}
               >
                 Add password
               </Button>
@@ -355,17 +355,29 @@ export default function SignInMethods({
       )}
 
       {dialog?.kind === 'newPassword' && (
-        <Modal title="Add password" subtitle={email} size="sm" onClose={close}>
+        <Modal title="Add password" size="sm" onClose={close}>
           <form
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
-              if (canSaveNewPassword(state, email)) {
+              if (canSaveNewPassword(state)) {
                 void change(`${BASE}/password`, 'PUT', newPasswordBody(state));
               }
             }}
           >
-            <input type="email" autoComplete="username" value={email} readOnly hidden />
+            <div>
+              <label className={labelClass} htmlFor="new-password-email">
+                Email
+              </label>
+              <Input
+                id="new-password-email"
+                type="email"
+                className="w-full"
+                autoComplete="username"
+                value={dialog.email}
+                onChange={(event) => dispatch({ type: 'emailTyped', email: event.target.value })}
+              />
+            </div>
             {(
               [
                 ['next', 'Password'],
@@ -394,7 +406,7 @@ export default function SignInMethods({
               </p>
             )}
             <div className="flex justify-end">
-              <Button type="submit" disabled={!canSaveNewPassword(state, email)}>
+              <Button type="submit" disabled={!canSaveNewPassword(state)}>
                 Add
               </Button>
             </div>

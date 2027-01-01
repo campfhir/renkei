@@ -113,19 +113,28 @@ export async function changePassword(
 
 export const SECOND_STEP_FIRST = 'Add a passkey or an authenticator app first.';
 
+const LOOKS_LIKE_ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /**
- * A password for someone who signs in another way. It is typed with the
- * address their account has here, and only once they have a second
- * step: a password is never a person's only check.
+ * A password for someone who signs in another way, only once they have a
+ * second step: a password is never a person's only check. The address
+ * it is typed with is theirs to choose. It names this login and nothing
+ * else: it is matched whatever its case, it is not the account's
+ * address, and it links to no other account that has it.
  */
-export async function addPassword(subject: string, password: string): Promise<Changed> {
+export async function addPassword(
+  subject: string,
+  address: string,
+  password: string
+): Promise<Changed> {
   const store = getDataStore();
   const methods = await signInMethods(subject);
   if (methods.password) return refuse(409, 'You already have a password.');
   if (secondStepCount(methods) === 0) return refuse(409, SECOND_STEP_FIRST);
-  const identity = await store.identities.get(subject);
-  if (!identity?.email) return refuse(409, 'Your account has no email address to sign in with.');
-  const email = normalEmail(identity.email);
+  const email = normalEmail(address);
+  if (email.length > 254 || !LOOKS_LIKE_ADDRESS.test(email)) {
+    return refuse(400, 'Enter an email address to sign in with.');
+  }
   const problem = passwordProblem(password, email);
   if (problem) return refuse(400, problem);
   const taken = refuse(409, 'That address already has a password.');

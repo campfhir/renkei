@@ -231,7 +231,7 @@ describe('a first password, for someone who signs in another way', () => {
 
   it('waits for a second step', async () => {
     await cy();
-    expect(await addPassword('cy', PASSWORD)).toEqual({
+    expect(await addPassword('cy', 'Cy@Gmail.test', PASSWORD)).toEqual({
       ok: false,
       status: 409,
       error: SECOND_STEP_FIRST,
@@ -242,9 +242,15 @@ describe('a first password, for someone who signs in another way', () => {
   it('is typed with the account’s address, and still asks for the second step at sign-in', async () => {
     await cy();
     await addPasskey('cy', 'Laptop');
-    expect(await addPassword('cy', 'short')).toMatchObject({ ok: false, status: 400 });
-    expect(await addPassword('cy', PASSWORD)).toEqual({ ok: true });
-    expect(await addPassword('cy', PASSWORD)).toMatchObject({ ok: false, status: 409 });
+    expect(await addPassword('cy', 'cy@gmail.test', 'short')).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+    expect(await addPassword('cy', 'Cy@Gmail.test', PASSWORD)).toEqual({ ok: true });
+    expect(await addPassword('cy', 'Cy@Gmail.test', PASSWORD)).toMatchObject({
+      ok: false,
+      status: 409,
+    });
 
     const methods = await signInMethods('cy');
     expect(methods.logins.map((login) => login.provider).sort()).toEqual(['google', 'password']);
@@ -259,16 +265,33 @@ describe('a first password, for someone who signs in another way', () => {
     });
   });
 
-  it('is not made under an address that already has a password, or for someone with no address', async () => {
-    await withPassword('ann');
-    await cy('ann@partner.test');
+  it('takes an address of their choosing, matched whatever its case, and leaves the account’s address alone', async () => {
+    await cy();
     await addPasskey('cy', 'Laptop');
-    expect(await addPassword('cy', PASSWORD)).toMatchObject({ ok: false, status: 409 });
-    expect((await signInMethods('cy')).logins).toHaveLength(1);
+    expect(await addPassword('cy', 'not an address', PASSWORD)).toMatchObject({ status: 400 });
+    expect(await addPassword('cy', '  Cy.Work@Example.Test ', PASSWORD)).toEqual({ ok: true });
+    expect((await getDataStore().identities.get('cy'))?.email).toBe('Cy@Gmail.test');
+    for (const typed of ['cy.work@example.test', 'CY.WORK@EXAMPLE.TEST', ' Cy.Work@Example.test']) {
+      expect(
+        await checkPassword({ email: typed, password: PASSWORD, returnPath: null }, NOW)
+      ).toMatchObject({ ok: true });
+    }
+    const other = await checkPassword(
+      { email: 'cy@gmail.test', password: PASSWORD, returnPath: null },
+      NOW
+    );
+    expect(other.ok).toBe(false);
+  });
 
-    // Dee has a login and no account row, so no address to type.
-    await addPasskey('dee', 'Laptop');
-    expect(await addPassword('dee', PASSWORD)).toMatchObject({ ok: false, status: 409 });
+  it('is not made under an address that already has a password, whatever its case', async () => {
+    await withPassword('ann');
+    await cy();
+    await addPasskey('cy', 'Laptop');
+    expect(await addPassword('cy', 'ANN@Partner.test', PASSWORD)).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    expect((await signInMethods('cy')).logins).toHaveLength(1);
   });
 });
 
