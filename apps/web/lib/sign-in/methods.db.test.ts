@@ -34,6 +34,11 @@ import { PASSWORD_ISSUER, PASSWORD_PROVIDER } from './providers';
 
 useTestDataStore();
 
+// A password is hashed at the cost a deployment hashes it at, a quarter
+// of a second each on an idle machine, and a test here checks up to a
+// dozen: more than Jest's five seconds on a busy one.
+jest.setTimeout(30_000);
+
 const NOW = new Date('2030-01-01T00:00:00Z');
 const PASSWORD = 'correct horse battery';
 const GOOGLE = { provider: 'google', issuer: 'https://accounts.google.com', externalId: '1001' };

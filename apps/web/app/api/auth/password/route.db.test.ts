@@ -26,6 +26,11 @@ import { POST as secondStep } from './second-step/route';
 
 useTestDataStore();
 
+// A password is hashed at the cost a deployment hashes it at, a quarter
+// of a second each on an idle machine, and a test here checks up to a
+// dozen: more than Jest's five seconds on a busy one.
+jest.setTimeout(30_000);
+
 const ORIGIN = 'https://renkei.test';
 const PASSWORD = 'correct horse battery';
 const EMAIL = 'priya@partner.test';
