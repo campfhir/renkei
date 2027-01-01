@@ -1,9 +1,8 @@
 /**
  * A chat's "Send a copy" end to end, in its Share dialog: on a chat whose
  * reply really called a tool, Copy puts the whole thread on the clipboard
- * as Markdown, with tool calls switched on Download saves a file that
- * holds the call, and Share hands the same file to the device's share
- * sheet. At phone width the buttons are still on screen. The chat's ⋯
+ * as Markdown, Download's chevron saves a file that holds the call, and
+ * Share's chevron hands the same file to the device's share sheet. At phone width the buttons are still on screen. The chat's ⋯
  * menu has no Export, and a viewer cannot fetch the file.
  *
  * What the Markdown holds is lib/chat/export-markdown.test.ts's; the
@@ -76,27 +75,25 @@ test('chat export: the owner copies, downloads and shares the chat as Markdown f
     expect(copied).toContain(`## Reply\n\n${done}`);
     expect(copied).not.toContain('Tool call:');
 
-    // Download with tool calls: the file is named for the chat and holds the call.
-    await dialog.getByRole('switch', { name: 'Include tool calls' }).click();
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      dialog.getByRole('link', { name: 'Download' }).click(),
-    ]);
+    // Download's chevron: the file is named for the chat and holds the call.
+    await dialog.getByRole('button', { name: 'More options: Download with tool calls' }).click();
+    const withTools = dialog.getByRole('menuitem', { name: 'Download with tool calls' });
+    await reviewShot(page, { path: shot('chat-share-send-a-copy.png') });
+    const [download] = await Promise.all([page.waitForEvent('download'), withTools.click()]);
     expect(download.suggestedFilename()).toBe(`${title}.md`);
     const file = await readFile(await download.path(), 'utf8');
     expect(file).toContain('Tool call: chat_rename');
     expect(file).toContain(`"title": "${title}"`);
     expect(file.trimEnd().endsWith(done)).toBe(true);
 
-    // Share: the same file goes to the device's share sheet.
-    await dialog.getByRole('button', { name: 'Share as Markdown' }).click();
+    // Share's chevron: the same file goes to the device's share sheet.
+    await dialog.getByRole('button', { name: 'More options: Share with tool calls' }).click();
+    await dialog.getByRole('menuitem', { name: 'Share with tool calls' }).click();
     const sent = () => page.evaluate(() => Reflect.get(window, 'sharedFiles'));
     await expect.poll(sent).toHaveLength(1);
     const [handed] = await sent();
     expect(handed.name).toBe(`${title}.md`);
     expect(handed.text).toContain('Tool call: chat_rename');
-
-    await reviewShot(page, { path: shot('chat-share-send-a-copy.png') });
 
     // Phone width: the buttons are still on screen.
     await page.setViewportSize({ width: 390, height: 844 });

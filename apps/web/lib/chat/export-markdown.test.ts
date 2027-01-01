@@ -87,6 +87,39 @@ describe('a chat exported as Markdown', () => {
     );
   });
 
+  it('links each file to its download in the app, a prompt’s and a reply’s alike', () => {
+    const file = (id: string, filename: string, messageId?: string) => ({
+      id,
+      filename,
+      contentType: 'image/png',
+      sizeBytes: 4,
+      extractStatus: 'none',
+      messageId,
+    });
+    const asked = row('prompt', [text('Draw the chart.')], {
+      attachments: [file('f1', 'data.csv')],
+    });
+    const drew = row('assistant', [
+      { type: 'tool_use', id: 'd', name: 'chat_generate_image', input: { filename: 'chart.png' } },
+    ]);
+    const kept = row('tool_results', [{ type: 'tool_result', toolUseId: 'd', content: 'Drawn.' }]);
+    const said = row('assistant', [text('Here it is.')]);
+    const markdown = chatMarkdown('Chart', [asked, drew, kept, said], {
+      origin: 'https://renkei.test',
+      artifacts: [
+        file('f2', 'chart [v2].png', kept.id),
+        file('f3', 'elsewhere.png', 'another-row'),
+      ],
+    });
+    expect(markdown).toBe(
+      [
+        '# Chart',
+        '## Prompt\n\nDraw the chart.\n\nAttached: [data.csv](https://renkei.test/api/chat/attachments/f1)',
+        '## Reply\n\nHere it is.\n\nFiles: [chart \\[v2\\].png](https://renkei.test/api/chat/attachments/f2)\n',
+      ].join('\n\n')
+    );
+  });
+
   it('says why a reply failed', () => {
     const failed = row('assistant', [], { status: 'failed', error: 'The model timed out' });
     expect(chatMarkdown('Oops', [row('prompt', [text('Hi')]), failed])).toContain(

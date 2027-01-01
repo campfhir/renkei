@@ -3,23 +3,36 @@
  * Share dialog, served by `…/chats/[chatId]/export`. Pure.
  *
  * The title, then the thread in order: each of the person's messages
- * under "Prompt" with the names of the files sent with it, each reply
- * under "Reply". A reply is what its Copy gives (copy-text.ts): the prose
- * alone, or with `toolCalls` each call's name, input and result between
- * the prose. Thinking is never exported, and neither are the rows the
- * thread draws no bubble for (a nudge, a note, a card's decision).
+ * under "Prompt" with the files sent with it, each reply under "Reply"
+ * with the files and pictures it made. A reply is what its Copy gives
+ * (copy-text.ts): the prose alone, or with `toolCalls` each call's name,
+ * input and result between the prose. Thinking is never exported, and
+ * neither are the rows the thread draws no bubble for (a nudge, a note,
+ * a card's decision).
+ *
+ * A file is a link to its download in the app, by name — never its
+ * bytes or its text: Markdown is text, and whoever opens the link is
+ * asked who they are like anyone else. Without `origin` (nowhere to link
+ * to) a file is its name alone.
  */
 
 import { promptText, replyCopyText, type CopyOptions } from './copy-text';
 import { segment, type ToolResult } from './segment';
-import type { ChatMessageView } from './views';
+import type { AttachmentView, ChatMessageView } from './views';
 
 const UNTITLED = 'Untitled chat';
+
+export interface ExportOptions extends CopyOptions {
+  /** The files tools made in the chat (`ChatView.artifacts`), each with the row that carried it. */
+  artifacts?: AttachmentView[];
+  /** The app's address, for the links: `https://renkei.example.com`. */
+  origin?: string;
+}
 
 export function chatMarkdown(
   title: string | null,
   messages: ChatMessageView[],
-  options: CopyOptions = {}
+  options: ExportOptions = {}
 ): string {
   const results = new Map<string, ToolResult>();
   for (const message of messages) {
@@ -30,7 +43,12 @@ export function chatMarkdown(
   const sections = [`# ${title?.trim() || UNTITLED}`];
   let reply: ChatMessageView[] = [];
   const endReply = () => {
-    const text = replyText(reply, results, options);
+    const made = (options.artifacts ?? []).filter((file) =>
+      reply.some((row) => row.id === file.messageId)
+    );
+    const text = [replyText(reply, results, options), fileLine('Files', made, options.origin)]
+      .filter(Boolean)
+      .join('\n\n');
     if (text) sections.push(`## Reply\n\n${text}`);
     reply = [];
   };
@@ -40,14 +58,23 @@ export function chatMarkdown(
       continue;
     }
     endReply();
-    const files = message.attachments.map((file) => file.filename);
-    const text = [promptText(message), files.length > 0 ? `Attached: ${files.join(', ')}` : '']
+    const text = [promptText(message), fileLine('Attached', message.attachments, options.origin)]
       .filter(Boolean)
       .join('\n\n');
     if (text) sections.push(`## Prompt\n\n${text}`);
   }
   endReply();
   return `${sections.join('\n\n')}\n`;
+}
+
+/** "Attached: [a.pdf](…), [b.png](…)", or nothing without files. */
+function fileLine(label: string, files: AttachmentView[], origin: string | undefined): string {
+  if (files.length === 0) return '';
+  const names = files.map((file) => {
+    const name = file.filename.replace(/[[\]\\]/g, '\\$&');
+    return origin ? `[${name}](${origin}/api/chat/attachments/${file.id})` : name;
+  });
+  return `${label}: ${names.join(', ')}`;
 }
 
 function replyText(
