@@ -1,12 +1,20 @@
 import { getSessionFromCookies, type Session } from '@/lib/session';
+import { hasAll, type Permission } from '@/lib/permissions';
 
 /**
- * Role-based access, from the session's roles alone.
+ * The one place the app asks whether someone may do a thing.
  *
- * Roles are minted exactly once, by the OIDC callback, from the IdP's role
- * claim per the org's mapping — a user can hold several. There is no second
- * credential: the legacy operator cookie is gone, so what the IdP asserted is
- * the whole story.
+ * A person holds roles, a role holds permissions (lib/permissions.ts), and
+ * a session carries what those add up to, whichever way the person signed
+ * in. `requirePermissions` is the question to ask: the signed-in person,
+ * and the permissions the thing needs, all of them. A new rule is a new
+ * permission in the catalogue and a call here, nothing more.
+ *
+ * `checkAccess` is the older form, by the two role names there were
+ * before roles were data: an operator is now whoever holds
+ * `organization.manage`, a user whoever holds any permission
+ * (`legacyRoles`). Routes that ask by name keep working, and move to
+ * `requirePermissions` as each needs a finer answer.
  *
  * checkAccess is async on purpose, beyond the cookie read: it is the seam
  * where "trust the roles recorded at sign-in" could later become "ask the
@@ -27,4 +35,27 @@ export async function checkAccess(allowedRoles: readonly string[]): Promise<Sess
   const session = await getSessionFromCookies();
   if (!session) return null;
   return allowedRoles.some((role) => session.roles.includes(role)) ? session : null;
+}
+
+/** Whether a session's person holds every permission asked for. */
+export function can(session: Session | null, ...required: Permission[]): boolean {
+  return session !== null && hasAll(session.permissions, required);
+}
+
+/**
+ * The caller's session when its person holds every one of these
+ * permissions, null otherwise: callers fail closed on null (401 for
+ * routes, redirect for pages).
+ */
+export async function requirePermissions(required: readonly Permission[]): Promise<Session | null> {
+  const session = await getSessionFromCookies();
+  return session && hasAll(session.permissions, required) ? session : null;
+}
+
+/** How recent a sign-in must be to change who may do what. */
+const RECENT_SIGN_IN_MS = 15 * 60 * 1000;
+
+/** Whether the session began recently enough for a change to roles or sign-in: a cookie left lying around is not enough. */
+export function signedInRecently(session: Session, now: number = Date.now()): boolean {
+  return session.createdAt !== undefined && now - session.createdAt.getTime() <= RECENT_SIGN_IN_MS;
 }

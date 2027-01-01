@@ -53,10 +53,7 @@ const fixture = {
 
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
 const told = async (store: DataStore) =>
-  (await store.reports.list({ kind: 'rating', limit: 10 })).map((row) => [
-    row.id,
-    row.announcedAt,
-  ]);
+  (await store.reports.list({ kind: 'rating', limit: 10 })).map((row) => [row.id, row.announcedAt]);
 
 export const reportScenarios: Scenario<DataStore>[] = [
   {

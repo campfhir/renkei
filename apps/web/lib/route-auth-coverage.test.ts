@@ -27,6 +27,7 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { PERMISSION_OF_SEGMENT, permissionOfPath } from './permissions';
 
 const APP_DIR = join(__dirname, '..', 'app');
 
@@ -37,6 +38,12 @@ const APP_DIR = join(__dirname, '..', 'app');
  */
 const SESSION_GUARDS = [
   'checkAccess',
+  // lib/access.ts: the session of someone who holds every permission named.
+  'requirePermissions',
+  // lib/admin-roles-route.ts: requirePermissions(['organization.manage']) on a recent sign-in.
+  'administratorChanging',
+  // lib/sign-in/methods-route.ts: the signed-in person, on a recent sign-in.
+  'personChangingSignIn',
   'getSessionFromCookies',
   'getSessionFromRequest',
   'chatRequestContext',
@@ -64,6 +71,9 @@ const SESSION_GUARDS = [
  */
 const NON_SESSION_AUTH: Record<string, string> = {
   'api/auth/oidc/callback/route.ts': 'single-use OIDC state row; mints the session itself',
+  'api/auth/sign-in/[provider]/callback/route.ts':
+    'single-use state row of a sign-in through Microsoft, Google or GitHub; mints the session ' +
+    'itself, and only for an account a login row gives to a person',
   'api/logs/route.ts': 'LOG_SHIP_API_KEY bearer gate inside lib/log-ingest',
   'api/logs/register/route.ts': 'same LOG_SHIP_API_KEY bearer gate (trust on first use)',
   'api/mcp/[transport]/route.ts': 'MCP access-token bearer (resolveAccessToken)',
@@ -140,6 +150,40 @@ const PUBLIC: Record<string, string> = {
     "posts with the SETUP_SECRET from the app's environment (lib/setup-secret.ts), " +
     'and the page redirects home once a provider exists',
   'api/auth/oidc/login/route.ts': 'starts the OIDC redirect — the thing that creates sessions',
+  'api/auth/sign-in/[provider]/route.ts':
+    'starts the redirect to a provider the organization offers beside its own; throttled like ' +
+    'the OIDC start',
+  'api/auth/password/route.ts':
+    'the first step of a password sign-in: a username and a password, answered with an attempt ' +
+    'and never a session; throttled, and locked after five wrong tries',
+  'api/auth/password/register/route.ts':
+    'choosing a password from an invite: the invite link is the credential, the address is the ' +
+    "invite's, and the answer is an attempt, not a session",
+  'api/auth/password/second-step/route.ts':
+    'the second step of a password sign-in: authorized by the attempt cookie a right password ' +
+    'set, and the thing that creates the session',
+  'api/auth/password/passkey-options/route.ts':
+    'the challenge a passkey answers during a password sign-in: authorized by the attempt cookie',
+  'api/auth/password/enroll/route.ts':
+    'setting a second step up before a first password sign-in ends: authorized by the attempt ' +
+    'cookie, and creates the session only once a second step exists',
+  'api/auth/password/reset/route.ts':
+    'choosing a new password with a reset link an administrator made: the link is the ' +
+    'credential, is used up, and the answer is the sign-in page, never a session',
+  'sign-in/reset/[token]/page.tsx':
+    'where a reset link leads: it shows only the address the link is for, and nothing for a ' +
+    'link that is used up or ran out',
+  'sign-in/verify/page.tsx':
+    'the second step of a password sign-in: shows only which kinds the attempt in the cookie ' +
+    'may answer with, and sends anyone without an attempt back to the sign-in page',
+  'sign-in/secure/page.tsx':
+    'setting a second step up before a first password sign-in ends: needs the attempt cookie, ' +
+    'and sends anyone without one back to the sign-in page',
+  'invite/[token]/password/page.tsx':
+    "where an invited person chooses a password: the link is the credential, as on the invite's " +
+    'own page',
+  'sign-in/page.tsx':
+    'where a signed-out person picks how to sign in; it shows only which providers are offered',
   'api/cli/sign-ins/route.ts':
     'a machine asks to be signed in — there is no session yet; it only makes a row that waits ' +
     'for a signed-in person to accept it, capped in how many may wait (lib/cli/sign-in.ts)',
@@ -286,5 +330,65 @@ describe('every HTTP entry point makes an auth decision', () => {
         expect(`${key}: ${reason.trim()}`.length).toBeGreaterThan(key.length + 12);
       }
     }
+  });
+});
+
+/** The address a page or route file answers at: route groups and the file's own name aside. */
+function addressOf(key: string): string {
+  const segments = key
+    .split('/')
+    .slice(0, -1)
+    .filter((segment) => !segment.startsWith('('));
+  return `/${segments.join('/')}`;
+}
+
+function walkSources(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) walkSources(full, out);
+    else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) out.push(full);
+  }
+  return out;
+}
+
+/**
+ * An address asks for a permission (lib/permissions.ts), and the session
+ * guards above turn away someone who does not hold it. That
+ * only holds while every address is placed: one nothing names is refused
+ * to them, so a new top-level page would be dead to the very people it
+ * might be for, and one placed by accident would be open to them.
+ */
+describe('every HTTP entry point asks for a permission', () => {
+  const files = walk(APP_DIR).sort();
+
+  it.each(files.map(keyOf))('%s', (key) => {
+    const address = addressOf(key);
+    if (permissionOfPath(address) === null) {
+      throw new Error(
+        `${address} is under no segment lib/permissions.ts names. Add its first segment to ` +
+          `PERMISSION_OF_SEGMENT with the permission it asks for, or 'any' for a person's own account.`
+      );
+    }
+  });
+
+  it('names no segment nothing answers at', () => {
+    const used = new Set(files.map((file) => addressOf(keyOf(file)).split('/')[1] ?? ''));
+    const api = new Set(
+      files
+        .map((file) => addressOf(keyOf(file)).split('/'))
+        .flatMap((s) => (s[1] === 'api' ? [s[2] ?? ''] : []))
+    );
+    expect(
+      Object.keys(PERMISSION_OF_SEGMENT).filter((name) => !used.has(name) && !api.has(name))
+    ).toEqual([]);
+  });
+
+  it('a server action names its own permission, since it is posted to whatever page the browser is on', () => {
+    const astray = walkSources(APP_DIR)
+      .filter((file) => /^['"]use server['"]/m.test(readFileSync(file, 'utf8')))
+      .filter((file) => /getSessionFromCookies|checkAccess\(/.test(readFileSync(file, 'utf8')))
+      .map(keyOf);
+    // getSessionWith (lib/session.ts) is the guard an action uses.
+    expect(astray).toEqual([]);
   });
 });

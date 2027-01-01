@@ -104,14 +104,20 @@ export const REWRAP_TARGETS: readonly RewrapTarget[] = [
     // Purpose only: the create route may copy a sibling row's blob.
     aad: () => aadFor(AAD_PURPOSE.llmModelKey),
   },
-  // apps/web/lib/tenant-operations.ts: the OIDC client secret.
+  // The client secret of each sign-in provider. The organization's own
+  // (apps/web/lib/tenant-operations.ts) is bound to its purpose alone, as
+  // it was before it was one of these rows; the others
+  // (apps/web/lib/sign-in/registrations.ts) to the provider they are for.
   {
-    table: 'oidc_config',
-    idColumns: ['id'],
+    table: 'sign_in_providers',
+    idColumns: ['provider'],
     column: 'client_secret',
     prefix: '',
     ring: 'token',
-    aad: () => aadFor(AAD_PURPOSE.oidcClientSecret),
+    aad: (id) =>
+      id[0] === 'organization'
+        ? aadFor(AAD_PURPOSE.oidcClientSecret)
+        : aadFor(AAD_PURPOSE.signInProviderSecret, id[0]),
   },
   // packages/knowledge: chunk bodies, `renc1:` + envelope (packages/crypto content.ts).
   {

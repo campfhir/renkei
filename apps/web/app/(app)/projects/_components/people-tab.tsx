@@ -29,6 +29,7 @@ import {
   roleFilterOptions,
   sortOf,
 } from './people-tab.model';
+import InvitesPanel from './invites-panel';
 import type { TabProps } from './project-screen';
 
 export default function PeopleTab({ state, dispatch, act }: TabProps) {
@@ -131,6 +132,8 @@ export default function PeopleTab({ state, dispatch, act }: TabProps) {
           </table>
         </div>
       </Card>
+
+      {may.people ? <InvitesPanel projectId={project.id} /> : null}
 
       <Card
         padding="lg"

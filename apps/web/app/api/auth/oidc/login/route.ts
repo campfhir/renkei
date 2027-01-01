@@ -3,11 +3,13 @@ import { logger } from '@/lib/logger';
 import { getDataStore } from '@renkei/db';
 import { getTenantOidc } from '@/lib/tenant-operations';
 import { getOrigin } from '@/lib/get-origin';
-import { sessionCookieName } from '@/lib/session';
 import { safeReturnPath } from '@/lib/return-path';
-import { oidcDiscoveryUrl } from '@/lib/oidc-discovery';
-import { safeFetch } from '@/lib/safe-fetch';
-import { randomUUID } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
+import { computeS256 } from '@/lib/oauth-pkce';
+import { discoverOidc, entraEndpoints } from '@/lib/sign-in/discovery';
+import { offeredSignInProviders } from '@/lib/sign-in/registrations';
+import { leaveForProvider, ROUND_TRIP_MS } from '@/lib/sign-in/round-trip';
+import { signInPageUrl } from '@/lib/sign-in-url';
 import { checkInboundLimit } from '@/lib/inbound-rate-limit';
 
 /**
@@ -61,58 +63,54 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.redirect(new URL('/setup', base));
     }
 
+    // With more than one way in, the person picks on the sign-in page, whose
+    // first button comes back here saying so. A list that cannot be read is
+    // no choice: the organization's own sign-in goes ahead.
+    if (searchParams.get('choice') !== 'organization') {
+      const offered = await offeredSignInProviders();
+      if (offered.ok && offered.val.length > 0) {
+        const originForPage = await getOrigin(request);
+        const base = originForPage.ok ? originForPage.val : request.nextUrl.origin;
+        const page = new URL(signInPageUrl(redirect || undefined), base);
+        if (searchParams.get('fresh') === '1') page.searchParams.set('fresh', '1');
+        return NextResponse.redirect(page);
+      }
+    }
+
     // Generate state (CSRF) and nonce (id_token replay). The nonce is sent to
     // the IdP and echoed back in the id_token, where the callback verifies it.
+    // The PKCE verifier stays here; the callback presents it with the code.
     const state = randomUUID();
     const nonce = randomUUID();
-    const stateExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const codeVerifier = randomBytes(32).toString('base64url');
 
     // Store pending OIDC state
     await getDataStore().pendingSignins.create({
       id: randomUUID(),
       state,
       nonce,
-      expiresAt: stateExpiresAt,
+      codeVerifier,
+      expiresAt: new Date(Date.now() + ROUND_TRIP_MS),
     });
 
-    // Fetch OIDC discovery document to get the authorization endpoint
-    const discoveryUrl = oidcDiscoveryUrl(oidc.issuer);
+    // The authorization endpoint, from the IdP's discovery document.
+    // SSRF-guarded: the issuer is operator-configured, but the fetch is still
+    // constrained to a public https target so a stale or hostile issuer can't
+    // drive a server-side request at an internal address.
     let authorizationEndpoint: string;
-
-    console.log(`[OIDC] Fetching discovery from: ${discoveryUrl}`);
-
     try {
-      // SSRF-guarded: the issuer is operator-configured, but the fetch is still
-      // constrained to a public https target so a stale or hostile issuer can't
-      // drive a server-side request at an internal address.
-      const discoveryResponse = await safeFetch(discoveryUrl);
-      if (discoveryResponse.ok) {
-        const discovery = await discoveryResponse.json();
-        authorizationEndpoint = discovery.authorization_endpoint;
-        console.log(`[OIDC] Discovery successful, using endpoint: ${authorizationEndpoint}`);
-      } else {
-        console.log(
-          `[OIDC] Discovery failed with status ${discoveryResponse.status}, using Azure AD fallback`
-        );
-        // For Azure AD specifically, use the OAuth2 v2.0 endpoint
-        // Strip trailing /v2.0 from issuer if present to avoid duplication
-        const baseIssuer = oidc.issuer.endsWith('/v2.0') ? oidc.issuer.slice(0, -5) : oidc.issuer;
-        authorizationEndpoint = `${baseIssuer}/oauth2/v2.0/authorize`;
-      }
+      const endpoints = (await discoverOidc(oidc.issuer)) ?? entraEndpoints(oidc.issuer);
+      authorizationEndpoint = endpoints.authorizationEndpoint;
     } catch (error) {
       logger.warn(
         "a sign-in is starting, but the IdP's discovery document could not be fetched; falling back to the Azure AD v2.0 authorize endpoint: {error}",
         {
           component: 'auth/oidc',
           issuer: oidc.issuer,
-          discoveryUrl,
           error: error instanceof Error ? error.message : String(error),
         }
       );
-      // Fallback to Azure AD OAuth2 v2.0 endpoint
-      // Strip trailing /v2.0 from issuer if present to avoid duplication
-      const baseIssuer = oidc.issuer.endsWith('/v2.0') ? oidc.issuer.slice(0, -5) : oidc.issuer;
-      authorizationEndpoint = `${baseIssuer}/oauth2/v2.0/authorize`;
+      authorizationEndpoint = entraEndpoints(oidc.issuer).authorizationEndpoint;
     }
 
     // Build OIDC authorization URL
@@ -135,39 +133,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     authUrl.searchParams.set('scope', 'openid profile email');
     authUrl.searchParams.set('state', state);
     authUrl.searchParams.set('nonce', nonce);
+    authUrl.searchParams.set('code_challenge', computeS256(codeVerifier));
+    authUrl.searchParams.set('code_challenge_method', 'S256');
     // A step that needs the person's credentials again ("I lost my key")
     // asks the provider not to answer from a sign-in it still remembers.
     if (searchParams.get('fresh') === '1') authUrl.searchParams.set('prompt', 'login');
 
-    // Store redirect target in session (via cookie)
+    // The browser leaves with where to land and the state that binds the
+    // answer to it; a stale session cookie is dropped (lib/sign-in/round-trip.ts).
     const response = NextResponse.redirect(authUrl);
-
-    // Drop whatever session cookie the browser arrived with. The proxy can only
-    // check that one is present — it runs before the database is reachable — so
-    // a cookie whose session has expired or been revoked leaves every protected
-    // route allowed but unauthenticated, with no path back here. The callback
-    // issues a fresh cookie; abandoning the flow now leaves the browser plainly
-    // signed out instead of stuck.
-    response.cookies.delete(sessionCookieName());
-
-    response.cookies.set('oidc_redirect', redirect, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 10 * 60, // 10 minutes
-    });
-
-    // Bind the flow to THIS browser. The callback requires this cookie to match
-    // the state it receives, so a state+code pair captured by an attacker and
-    // replayed into a victim's browser (login CSRF / session fixation) fails:
-    // the victim's browser never carries the attacker's state cookie. sameSite
-    // 'lax' still sends it on the top-level redirect back from the IdP.
-    response.cookies.set('oidc_state', state, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 10 * 60, // 10 minutes
-    });
+    leaveForProvider(response, state, redirect);
 
     return response;
   } catch (error) {

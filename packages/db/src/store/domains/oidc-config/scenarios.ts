@@ -5,9 +5,9 @@ const ID_A = '00000000-0000-4000-8000-0d0000000001';
 const ID_B = '00000000-0000-4000-8000-0d0000000002';
 
 const fixture = {
-  oidc_config: [
+  sign_in_providers: [
     {
-      id: ID_A,
+      provider: 'organization',
       issuer: 'https://idp.example.test',
       client_id: 'renkei',
       client_secret: 'sealed-1',
@@ -23,8 +23,7 @@ const fixture = {
   ],
 };
 
-const input = (id: string, roleClaim?: string) => ({
-  id,
+const input = (roleClaim?: string) => ({
   issuer: 'https://other.example.test',
   clientId: 'renkei-2',
   clientSecret: 'sealed-2',
@@ -50,8 +49,8 @@ export const oidcConfigScenarios: Scenario<DataStore>[] = [
     method: 'oidcConfig.createIfAbsent',
     name: 'first write wins',
     run: async (store) => [
-      await store.oidcConfig.createIfAbsent(input(ID_A, 'roles')),
-      await store.oidcConfig.createIfAbsent(input(ID_B, 'other')),
+      await store.oidcConfig.createIfAbsent(input('roles')),
+      await store.oidcConfig.createIfAbsent(input('other')),
       await store.oidcConfig.get(),
     ],
   },
@@ -59,11 +58,11 @@ export const oidcConfigScenarios: Scenario<DataStore>[] = [
     method: 'oidcConfig.save',
     name: 'inserts, then replaces fields; an undefined role claim keeps the stored one',
     run: async (store) => {
-      await store.oidcConfig.save(input(ID_A));
+      await store.oidcConfig.save(input());
       const first = await store.oidcConfig.get();
-      await store.oidcConfig.save({ ...input(ID_B, 'roles'), issuer: 'https://x.example.test' });
+      await store.oidcConfig.save({ ...input('roles'), issuer: 'https://x.example.test' });
       const second = await store.oidcConfig.get();
-      await store.oidcConfig.save({ ...input(ID_B), clientSecret: 'sealed-3' });
+      await store.oidcConfig.save({ ...input(), clientSecret: 'sealed-3' });
       return [first, second, await store.oidcConfig.get()];
     },
   },

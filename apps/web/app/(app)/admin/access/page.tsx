@@ -10,6 +10,11 @@ import RevokeGrantButton from './revoke-grant-button';
 import ShredKeyButton from './shred-key-button';
 import { removeKeyOffered } from './shred-key-button.model';
 import RevokeSessionsButton from './revoke-sessions-button';
+import PasswordResetButton from './password-reset-button';
+import PersonRoles from './person-roles';
+import ResetSecondStepButton from './reset-second-step-button';
+import VerifyEmailButton from './verify-email-button';
+import { resetOffered } from './reset-second-step-button.model';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { cardClass } from '@renkei/ui';
 
@@ -71,6 +76,12 @@ export default async function AccessPage(): Promise<React.ReactNode> {
     // Who holds an encryption key (docs/delegate-key-design.md): the one
     // thing an operator may remove for a person who is gone for good.
     store.orgAccess.listKeyHolders(),
+    store.roles.list(),
+    store.roles.listPeople(),
+    store.identities.externalSubjects(),
+    store.passwordLogins.subjectsWithPassword(),
+    // Whose email is not proven theirs: they reach only their preferences.
+    store.identities.unverifiedSubjects(),
   ]).catch(() => null);
   if (!loaded) {
     return (
@@ -82,7 +93,25 @@ export default async function AccessPage(): Promise<React.ReactNode> {
       </div>
     );
   }
-  const [identities, grants, activity, keyRows] = loaded;
+  const [
+    identities,
+    grants,
+    activity,
+    keyRows,
+    roles,
+    personRoles,
+    externals,
+    passwords,
+    unproven,
+  ] = loaded;
+  const unverified = new Set(unproven);
+  const roleChoices = roles.map(({ id, name }) => ({ id, name }));
+  const external = new Set(externals);
+  const withPassword = new Set(passwords);
+  const rolesOf = (subject: string, fromIdp: boolean) =>
+    personRoles
+      .filter((row) => row.subject === subject && row.fromIdp === fromIdp)
+      .map((row) => row.roleId);
   const keyModeBySubject = new Map(keyRows.map((row) => [row.subject, row.mode]));
 
   const people = new Map<string, Person>();
@@ -180,6 +209,20 @@ export default async function AccessPage(): Promise<React.ReactNode> {
                           {person.email}
                         </span>
                       )}
+                      <PersonRoles
+                        subject={person.subject}
+                        displayName={person.name}
+                        roles={roleChoices}
+                        held={{
+                          given: rolesOf(person.subject, false),
+                          fromIdp: rolesOf(person.subject, true),
+                          external: external.has(person.subject),
+                        }}
+                        editable={person.subject !== session.subject}
+                      />
+                      {unverified.has(person.subject) ? (
+                        <VerifyEmailButton subject={person.subject} />
+                      ) : null}
                       {person.subject !== session.subject ? (
                         <span className="mt-1 flex flex-wrap gap-1">
                           <RevokeSessionsButton
@@ -192,6 +235,26 @@ export default async function AccessPage(): Promise<React.ReactNode> {
                             keyModeBySubject.has(person.subject)
                           ) ? (
                             <ShredKeyButton subject={person.subject} displayName={person.name} />
+                          ) : null}
+                          {resetOffered(
+                            person.subject,
+                            session.subject,
+                            withPassword.has(person.subject)
+                          ) ? (
+                            <PasswordResetButton
+                              subject={person.subject}
+                              displayName={person.name}
+                            />
+                          ) : null}
+                          {resetOffered(
+                            person.subject,
+                            session.subject,
+                            withPassword.has(person.subject)
+                          ) ? (
+                            <ResetSecondStepButton
+                              subject={person.subject}
+                              displayName={person.name}
+                            />
                           ) : null}
                         </span>
                       ) : null}

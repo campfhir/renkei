@@ -1,0 +1,139 @@
+/**
+ * Inviting someone from outside onto a project, in a browser: the project
+ * manager makes an invite on People and gets its link; whoever opens the
+ * link sees what they are asked onto, joins with one press as the person
+ * they are signed in as, and is on the project; an administrator ends an
+ * open invite on Organization › Invites, and its link then says only that
+ * it is no longer good.
+ *
+ * Where the rules went:
+ *   - the Invited card (when Invite may be pressed, what it sends, what a
+ *     made, renewed, ended or refused invite leaves on screen) is
+ *     app/(app)/projects/_components/invites-panel.model.test.ts;
+ *   - who may invite and whom, what a link does once, its seven days, a
+ *     new link, who may end one, what delivers it, and who an account
+ *     arriving through one becomes is lib/invites/invites.db.test.ts;
+ *   - a sign-in through Microsoft, Google or GitHub taking an invite up
+ *     (an account nobody has becoming a person) is
+ *     app/api/auth/sign-in/[provider]/callback/route.db.test.ts: only a
+ *     provider's own server answers that round trip.
+ *
+ * The guest is someone with no role at all, as an account new to Renkei
+ * is: what they may do afterwards is what the invite gave them.
+ */
+
+import { randomUUID } from 'node:crypto';
+import { test, expect } from './fixtures';
+import { createPerson, signIn } from './support/person';
+import { hydrated } from './support/settle';
+
+test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+test('a manager invites someone by link, they join with one press, and an administrator ends another invite', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const projectName = `Relaunch ${tag}`;
+  const guest = await createPerson(request, { displayName: `Priya ${tag}`, roles: [] });
+  const created = await page.request.post('/api/projects', {
+    data: { name: projectName, members: [], milestones: [] },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const { projectId } = await created.json();
+
+  // ── The manager makes an invite and gets its link ──
+  await page.goto(`/projects/${projectId}?tab=people`);
+  await hydrated(page);
+  const invited = page.getByRole('main').getByRole('region', { name: 'Invited' });
+  await expect(invited.getByText('Nobody is invited.')).toBeVisible();
+
+  /** Invite an address as a role through the dialog; answers the link shown. */
+  async function invite(email: string, role: string): Promise<string> {
+    await invited.getByRole('button', { name: 'Invite', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Invite', exact: true });
+    const send = dialog.getByRole('button', { name: 'Invite', exact: true });
+    await expect(send).toBeDisabled();
+    await dialog.getByLabel('Email').fill(email);
+    await dialog.getByLabel('Role').selectOption({ label: role });
+    const made = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/projects/${projectId}/invites`) &&
+        response.request().method() === 'POST'
+    );
+    await send.click();
+    const answer = await made;
+    expect(answer.status()).toBe(201);
+    expect(answer.request().postDataJSON()).toEqual({ email, role: role.toLowerCase() });
+    const shown = page.getByRole('dialog', { name: 'Invite sent' });
+    const link = await shown.getByLabel('Invite link').inputValue();
+    expect(link).toBe((await answer.json()).link);
+    await shown.getByRole('button', { name: 'Done' }).click();
+    return new URL(link).pathname;
+  }
+
+  const first = await invite(`priya-${tag}@partner.test`, 'Stakeholder');
+  await expect(invited.getByText(`priya-${tag}@partner.test`)).toBeVisible();
+  const second = await invite(`sam-${tag}@agency.test`, 'Follower');
+
+  // ── Signed out, on a phone: the link says what it is for, and offers a way in ──
+  const visitor = await browser.newContext({
+    baseURL,
+    reducedMotion: 'reduce',
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const signedOut = await visitor.newPage();
+    await signedOut.goto(first);
+    await expect(signedOut.getByRole('heading', { name: projectName })).toBeVisible();
+    await expect(signedOut.getByText('Stakeholder', { exact: true })).toBeVisible();
+    await expect(signedOut.getByRole('link', { name: 'Your organization' })).toHaveAttribute(
+      'href',
+      new RegExp(`redirect=${encodeURIComponent(first)}`)
+    );
+    await expect(signedOut.getByRole('button', { name: 'Join' })).toHaveCount(0);
+
+    // ── Signed in: one press, and they are on the project ──
+    await signIn(visitor, guest);
+    await signedOut.goto(first);
+    await expect(signedOut.getByTestId('invite-account')).toContainText(`Priya ${tag}`);
+    await signedOut.getByRole('button', { name: 'Join' }).click();
+    await expect(signedOut).toHaveURL(new RegExp(`/projects/${projectId}$`));
+    await expect(signedOut.getByRole('heading', { name: projectName }).first()).toBeVisible();
+    // What the invite gave: Projects, and nothing else.
+    expect((await signedOut.request.get('/api/chat/chats')).status()).toBe(401);
+
+    // The link worked once.
+    await signedOut.goto(first);
+    await expect(signedOut.getByText('This invite is no longer valid')).toBeVisible();
+  } finally {
+    await visitor.close();
+  }
+
+  // ── The manager sees them on the project, and the invite gone ──
+  await page.reload();
+  await hydrated(page);
+  await expect(invited.getByText(`priya-${tag}@partner.test`)).toHaveCount(0);
+  // The list is drawn twice, as cards for a phone and as a table: look at the one shown.
+  await expect(
+    page
+      .getByRole('main')
+      .getByRole('region', { name: 'People' })
+      .getByText(`Priya ${tag}`)
+      .filter({ visible: true })
+  ).toBeVisible();
+
+  // ── An administrator ends the other one, and its link is dead ──
+  await page.goto('/admin/invites');
+  await hydrated(page);
+  const row = page.getByRole('main').getByTestId(`invite-sam-${tag}@agency.test`);
+  await expect(row.getByText(projectName)).toBeVisible();
+  await row.getByRole('button', { name: 'Revoke' }).click();
+  await expect(page).toHaveURL(/\/admin\/invites$/);
+  await expect(row).toHaveCount(0);
+  await page.goto(second);
+  await expect(page.getByText('This invite is no longer valid')).toBeVisible();
+});

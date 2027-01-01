@@ -3648,6 +3648,7 @@ exports[`scenarios: s sessions.create: creates one, readable after 1`] = `
       "$date": "2030-01-01T00:00:00.000Z",
     },
     "id": "11111111-1111-4111-8111-111111111111",
+    "permissions": [],
     "roles": [
       "renkei-user",
     ],
@@ -3692,6 +3693,7 @@ exports[`scenarios: s sessions.find: a stored session, and an unknown id 1`] = `
     "lastUsedAt": {
       "$date": "2029-12-01T00:00:00.000Z",
     },
+    "permissions": [],
     "roles": [
       "renkei-user",
       "renkei-operator",
@@ -3780,6 +3782,19 @@ exports[`scenarios: s sessions.revokeAll: sessions and both token kinds, one sub
 ]
 `;
 
+exports[`scenarios: s sessions.setAccess: changes every session of the subject and nobody else’s 1`] = `
+{
+  "ann": [
+    "projects.use",
+  ],
+  "annRoles": [
+    "renkei-user",
+  ],
+  "bob": [],
+  "changed": 2,
+}
+`;
+
 exports[`scenarios: s sessions.subjectsWithRole: each person once, by subject, on a session that has not expired 1`] = `
 [
   [
@@ -3807,6 +3822,7 @@ exports[`scenarios: s sessions.touch: moves last use; an unknown id is ignored 1
   "lastUsedAt": {
     "$date": "2029-12-24T00:00:00.000Z",
   },
+  "permissions": [],
   "roles": [
     "renkei-user",
     "renkei-operator",
@@ -3866,6 +3882,121 @@ exports[`scenarios: s settings.set: inserts and replaces 1`] = `
     {
       "nested": {
         "n": 3,
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s signInProviders.get: one registration, and one that is not there 1`] = `
+[
+  {
+    "clientId": "github-client",
+    "clientSecret": "sealed-github",
+    "enabled": false,
+    "issuer": null,
+    "provider": "github",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s signInProviders.list: every registration, the organization's own first 1`] = `
+[
+  {
+    "clientId": "org-client",
+    "clientSecret": "sealed-org",
+    "enabled": true,
+    "issuer": "https://idp.example.test",
+    "provider": "organization",
+    "updatedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+  },
+  {
+    "clientId": "github-client",
+    "clientSecret": "sealed-github",
+    "enabled": false,
+    "issuer": null,
+    "provider": "github",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  {
+    "clientId": "google-client",
+    "clientSecret": "sealed-google",
+    "enabled": true,
+    "issuer": null,
+    "provider": "google",
+    "updatedAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: s signInProviders.remove: forgets one, once; never the organization's own 1`] = `
+[
+  true,
+  false,
+  false,
+  [
+    "organization",
+    "google",
+  ],
+]
+`;
+
+exports[`scenarios: s signInProviders.save: a first save needs a secret; a later one may keep it; the organization's own is left alone 1`] = `
+[
+  false,
+  true,
+  true,
+  true,
+  false,
+  [
+    {
+      "clientId": "org-client",
+      "clientSecret": "sealed-org",
+      "enabled": true,
+      "issuer": "https://idp.example.test",
+      "provider": "organization",
+      "updatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+    },
+    {
+      "clientId": "github-client",
+      "clientSecret": "sealed-github-2",
+      "enabled": true,
+      "issuer": null,
+      "provider": "github",
+      "updatedAt": {
+        "$date": "2026-01-01T00:13:00.000Z",
+      },
+    },
+    {
+      "clientId": "google-client-2",
+      "clientSecret": "sealed-google",
+      "enabled": false,
+      "issuer": null,
+      "provider": "google",
+      "updatedAt": {
+        "$date": "2026-01-01T00:12:00.000Z",
+      },
+    },
+    {
+      "clientId": "ms-client",
+      "clientSecret": "sealed-ms",
+      "enabled": true,
+      "issuer": null,
+      "provider": "microsoft",
+      "updatedAt": {
+        "$date": "2026-01-01T00:11:00.000Z",
       },
     },
   ],

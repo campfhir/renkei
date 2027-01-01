@@ -16,7 +16,6 @@
  * app reads the new value on the next sign-in, with no restart.
  */
 
-import { randomUUID } from 'node:crypto';
 import { AAD_PURPOSE, aadFor, decryptBoundValue, encrypt, type Keyring } from '@renkei/crypto';
 
 /** The same binding the web app seals and opens the client secret under (lib/tenant-operations.ts). */
@@ -38,6 +37,8 @@ export interface IdpChange {
 
 export type Command =
   | { kind: 'show' }
+  /** Give the Administrator role to the person with this email or subject (admin.ts). */
+  | { kind: 'admin'; person: string }
   /** `readSecret`: the command line asked for a new client secret, read apart from it. */
   | { kind: 'set'; change: IdpChange; readSecret: boolean }
   | { kind: 'help' };
@@ -46,6 +47,8 @@ export const USAGE = `Usage: pnpm --filter @renkei/idp-cli idp <command>
 
   show                     Print the stored identity provider (never the secret).
   set [options]            Change the fields named; everything else stays as stored.
+  admin <person>           Make someone an administrator: their sign-in email, or
+                           their subject. For when no administrator can sign in.
 
 Options for set:
   --client-secret          Replace the client secret. The value is not taken from
@@ -61,7 +64,7 @@ Options for set:
                            An empty value ("") clears any of these four.
 
 Environment: DATABASE_URL, and TOKEN_ENCRYPTION_KEY (or TOKEN_ENCRYPTION_KEYS)
-as the web app has them.`;
+as the web app has them. admin needs DATABASE_URL alone.`;
 
 const VALUE_FLAGS = {
   '--client-id': 'clientId',
@@ -94,6 +97,13 @@ export function parseArgs(argv: readonly string[]): Command {
   if (command === 'show') {
     if (rest.length > 0) throw new UsageError(`show takes no options (got ${rest[0]}).`);
     return { kind: 'show' };
+  }
+  if (command === 'admin') {
+    const person = rest[0]?.trim();
+    if (!person || rest.length !== 1) {
+      throw new UsageError('admin takes one person: their sign-in email or their subject.');
+    }
+    return { kind: 'admin', person };
   }
   if (command !== 'set') throw new UsageError(`Unknown command "${command}".`);
 
@@ -208,8 +218,6 @@ export async function applyChange(
 
   if (changed.some((key) => key === 'issuer' || key === 'clientId' || key === 'clientSecret')) {
     await store.oidcConfig.save({
-      // Only used were the row missing; an existing row keeps its id.
-      id: randomUUID(),
       issuer: change.issuer ?? existing.issuer,
       clientId: change.clientId ?? existing.clientId,
       // The stored ciphertext goes back as it is when the secret is not changing.

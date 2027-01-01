@@ -37,7 +37,6 @@ describe('rewrap --aad', () => {
   beforeAll(async () => {
     const store = getDataStore();
     await store.oidcConfig.save({
-      id: randomUUID(),
       issuer: 'https://idp.test',
       clientId: 'client',
       clientSecret: encrypt('oidc-secret', oldRing.val),
@@ -161,6 +160,6 @@ describe('rewrap --aad', () => {
       sandbox: rotated.val,
     });
     expect(again.targets['connector_configs.encrypted_secrets']?.rewrapped).toBe(0);
-    expect(again.targets['oidc_config.client_secret']?.skipped).toBe(0);
+    expect(again.targets['sign_in_providers.client_secret']?.skipped).toBe(0);
   });
 });

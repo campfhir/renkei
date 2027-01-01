@@ -24,6 +24,7 @@ function session(roles: string[]): Session {
     id: 'session-1',
     subject: 'ada',
     roles,
+    permissions: ['*'],
     expiresAt: new Date('2027-01-01T00:00:00Z'),
     actor: ACTOR,
   };

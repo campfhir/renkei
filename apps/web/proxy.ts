@@ -78,7 +78,12 @@ export async function proxy(request: NextRequest) {
         stack: error instanceof Error ? error.stack : undefined,
       }
     );
-    return NextResponse.next();
+    // Passed on without the address header, whatever the client sent
+    // under its name: someone whose areas are listed is then refused
+    // (lib/session.ts) rather than placed by a header of their own.
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.delete(PATHNAME_HEADER);
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 }
 

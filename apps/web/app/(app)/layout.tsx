@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { getSessionFromCookies } from '@/lib/session';
+import { getSessionAnywhere, getSessionFromCookies } from '@/lib/session';
+import { landingFor, mayUse } from '@/lib/permissions';
 import { ROLE_OPERATOR } from '@/lib/access';
 import { getIdentityDisplay } from '@/lib/identity';
 import { signInUrl } from '@/lib/sign-in-url';
@@ -79,6 +80,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function TenantLayout({ children }: { children: ReactNode }) {
   const session = await getSessionFromCookies();
   if (!session) {
+    // Signed in, but without the permission this page asks for: to a
+    // page of theirs, not to a sign-in that would bring them back here.
+    const held = await getSessionAnywhere();
+    if (held) redirect(landingFor(held.permissions));
     // Back to the page they asked for, query and all — the proxy put it on
     // the request. Without it (the proxy's own error path), the home page.
     const requested = safeReturnPath((await headers()).get(PATHNAME_HEADER));
@@ -122,7 +127,10 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     getOrgSettings(),
     getOrgCodeThemes(),
     getOrgAppThemes(),
-    loadChatSidebar(session.subject, { since: chatSidebarActiveSince() }).catch(() => null),
+    // Someone without Chat has no chats to list: the menu leaves the list out.
+    mayUse(session.permissions, '/chat')
+      ? loadChatSidebar(session.subject, { since: chatSidebarActiveSince() }).catch(() => null)
+      : null,
     listCoachMarkProgress(session.subject),
     photoIndex(),
     hasCodeHost(session.subject).catch(() => false),
@@ -187,6 +195,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
                       isOperator={isOperator}
                       hasCodeHost={codeHost}
                       seesBatchJobs={seesBatchJobs}
+                      permissions={session.permissions}
                       chats={chats}
                       version={version}
                     >

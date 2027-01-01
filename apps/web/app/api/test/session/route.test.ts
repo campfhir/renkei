@@ -63,7 +63,11 @@ describe('POST /api/test/session', () => {
     const identity = await getDataStore().identities.get(subject);
     expect(identity).toMatchObject({ email: subject, displayName: 'Ada Tester' });
     const session = await getDataStore().sessions.find(sessionId);
-    expect(session).toMatchObject({ subject, roles: ['renkei-user', 'renkei-operator'] });
+    expect(session).toMatchObject({
+      subject,
+      roles: ['renkei-operator', 'renkei-user'],
+      permissions: expect.arrayContaining(['*']),
+    });
   });
 
   it('gives every call a subject of its own', async () => {

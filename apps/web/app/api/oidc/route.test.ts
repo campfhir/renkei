@@ -75,7 +75,6 @@ async function stubDb(options: { existingOidc?: boolean } = {}) {
   const store = db.store;
   if (existingOidc) {
     await store.oidcConfig.save({
-      id: '00000000-0000-4000-8000-0000000001dc',
       issuer: 'https://idp.example',
       clientId: 'existing-client',
       clientSecret: 'sealed',

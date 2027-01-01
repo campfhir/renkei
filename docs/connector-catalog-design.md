@@ -95,7 +95,7 @@ The earlier design recommended Renkei-local groups because the OIDC config
 read one claim and mapped it to two values. The org chose IdP claims: groups
 already exist at the IdP, and a second membership list in Renkei would drift.
 
-**Recording.** `oidc_config.groups_claim` names the id_token claim (NULL
+**Recording.** `sign_in_providers.groups_claim` (the `organization` row) names the id_token claim (NULL
 means no claim is read and nobody is in any group — there is no conventional
 claim to assume, so a restricted audience is open to nobody until the
 operator names one; separate from `role_claim` because Entra puts app roles

@@ -2013,6 +2013,18 @@ exports[`scenarios: d-l identities.distinctGroups: each group once, collated 1`]
 ]
 `;
 
+exports[`scenarios: d-l identities.emailVerifiedAt: when an address was proven; null for one that was not, and for a stranger 1`] = `
+[
+  {
+    "$date": "2030-01-01T00:00:00.000Z",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: d-l identities.externalSubjects: nobody until someone is marked 1`] = `[]`;
+
 exports[`scenarios: d-l identities.findByEmail: exact email; an email two subjects share finds nobody 1`] = `
 [
   null,
@@ -2100,6 +2112,51 @@ exports[`scenarios: d-l identities.listBySubjects: known ones among the asked, d
 ]
 `;
 
+exports[`scenarios: d-l identities.setEmailVerified: records the address as the person’s and proven; nobody for an unknown subject 1`] = `
+{
+  "at": {
+    "$date": "2030-02-01T00:00:00.000Z",
+  },
+  "row": {
+    "displayName": null,
+    "email": "cy@work.test",
+    "idpGroups": [],
+    "subject": "v-c",
+  },
+  "set": true,
+  "unknown": false,
+}
+`;
+
+exports[`scenarios: d-l identities.setExternal: marks one person, and unmarks; nobody for an unknown subject 1`] = `
+{
+  "after": [],
+  "external": [
+    "s-b",
+  ],
+  "marked": true,
+  "unknown": false,
+  "unmarked": true,
+}
+`;
+
+exports[`scenarios: d-l identities.unverifiedSubjects: everyone whose address is not proven, ascending 1`] = `
+[
+  "v-c",
+  "v-d",
+]
+`;
+
+exports[`scenarios: d-l identities.upsert: a proven address stays proven through a sign-in, its case aside, and is unproven once it changes 1`] = `
+{
+  "changed": null,
+  "newcomer": null,
+  "same": {
+    "$date": "2030-01-01T00:00:00.000Z",
+  },
+}
+`;
+
 exports[`scenarios: d-l identities.upsert: inserts a newcomer and replaces an existing one 1`] = `
 [
   {
@@ -2116,6 +2173,14 @@ exports[`scenarios: d-l identities.upsert: inserts a newcomer and replaces an ex
     "idpGroups": [],
     "subject": "s-a",
   },
+]
+`;
+
+exports[`scenarios: d-l identities.verifiedEmailHolder: who has proven an address, its case aside; nobody for one merely recorded 1`] = `
+[
+  "v-a",
+  null,
+  null,
 ]
 `;
 
@@ -4330,5 +4395,105 @@ exports[`scenarios: d-l llmModels.usedBy: each owner with their spaces, chats an
     },
   ],
   [],
+]
+`;
+
+exports[`scenarios: d-l logins.createIfAbsent: a new account is given; a taken one stays whose it was 1`] = `
+{
+  "given": {
+    "createdAt": "now",
+    "email": "bob@gmail.test",
+    "externalId": "2002",
+    "id": "00000000-0000-4000-8000-100000000004",
+    "issuer": "https://accounts.google.com",
+    "lastUsedAt": null,
+    "provider": "google",
+    "subject": "bob",
+  },
+  "taken": {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "email": "ann@gmail.test",
+    "externalId": "1001",
+    "id": "00000000-0000-4000-8000-100000000002",
+    "issuer": "https://accounts.google.com",
+    "lastUsedAt": null,
+    "provider": "google",
+    "subject": "ann",
+  },
+}
+`;
+
+exports[`scenarios: d-l logins.find: an account is its provider, issuer and id together 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "email": "ann@gmail.test",
+    "externalId": "1001",
+    "id": "00000000-0000-4000-8000-100000000002",
+    "issuer": "https://accounts.google.com",
+    "lastUsedAt": null,
+    "provider": "google",
+    "subject": "ann",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: d-l logins.listForSubject: a person's own, oldest first 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-100000000001",
+    "00000000-0000-4000-8000-100000000002",
+  ],
+  0,
+]
+`;
+
+exports[`scenarios: d-l logins.remove: only the person's own login goes 1`] = `
+[
+  false,
+  true,
+  false,
+  [
+    "00000000-0000-4000-8000-100000000001",
+  ],
+]
+`;
+
+exports[`scenarios: d-l logins.touch: records the sign-in and the email of now 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "email": "ann@example.test",
+    "externalId": "ann",
+    "id": "00000000-0000-4000-8000-100000000001",
+    "issuer": "https://idp.example.test",
+    "lastUsedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "provider": "organization",
+    "subject": "ann",
+  },
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "email": "ann.new@gmail.test",
+    "externalId": "1001",
+    "id": "00000000-0000-4000-8000-100000000002",
+    "issuer": "https://accounts.google.com",
+    "lastUsedAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "provider": "google",
+    "subject": "ann",
+  },
 ]
 `;

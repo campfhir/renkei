@@ -45,12 +45,65 @@ export function postgresIdentities(db: () => Kysely<DB>): IdentityStore {
         .onConflict((oc) =>
           oc.columns(['subject']).doUpdateSet({
             email,
+            email_verified_at: sql<Date | null>`CASE WHEN lower(identities.email) = lower(excluded.email) THEN identities.email_verified_at END`,
             display_name: displayName,
             idp_groups: idpGroups,
             updated_at: new Date().toISOString(),
           })
         )
         .execute();
+    },
+    async emailVerifiedAt(subject) {
+      const row = await db()
+        .selectFrom('identities')
+        .select('email_verified_at')
+        .where('subject', '=', subject)
+        .executeTakeFirst();
+      return row?.email_verified_at ?? null;
+    },
+    async setEmailVerified(subject, email, at) {
+      const result = await db()
+        .updateTable('identities')
+        .set({ email, email_verified_at: at, updated_at: at })
+        .where('subject', '=', subject)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async verifiedEmailHolder(email) {
+      const row = await db()
+        .selectFrom('identities')
+        .select('subject')
+        .where(sql<string>`lower(email)`, '=', email.toLowerCase())
+        .where('email_verified_at', 'is not', null)
+        .orderBy('subject')
+        .executeTakeFirst();
+      return row?.subject ?? null;
+    },
+    async unverifiedSubjects() {
+      const rows = await db()
+        .selectFrom('identities')
+        .select('subject')
+        .where('email_verified_at', 'is', null)
+        .orderBy('subject')
+        .execute();
+      return rows.map((row) => row.subject);
+    },
+    async setExternal(subject, external) {
+      const result = await db()
+        .updateTable('identities')
+        .set({ external })
+        .where('subject', '=', subject)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async externalSubjects() {
+      const rows = await db()
+        .selectFrom('identities')
+        .select('subject')
+        .where('external', '=', true)
+        .orderBy('subject')
+        .execute();
+      return rows.map((row) => row.subject);
     },
     async clearGroups(subject) {
       await db()

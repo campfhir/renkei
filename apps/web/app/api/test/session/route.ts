@@ -18,6 +18,7 @@
  * RENKEI_E2E_SEED_TOKEN in `x-renkei-seed-token`.
  */
 
+import { permissionsAtSignIn } from '@/lib/roles';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { actorFields, actorFrom, e2eDatabaseActive } from '@renkei/db';
@@ -72,7 +73,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
     return NextResponse.json({ error: 'Could not record' }, { status: 500 });
   }
-  const session = await createSession(subject, roles, SESSION_TTL_SECONDS);
+  // As a sign-in through the identity provider would: its role names become the built-in
+  // roles, and the address it gives is taken as theirs.
+  const permissions = await permissionsAtSignIn(subject, new Date(), roles);
+  const session = await createSession(subject, permissions, SESSION_TTL_SECONDS);
   if (!session.ok) {
     logger.error(
       '{actor} could not be signed in for the browser suite: no session was created: {error}',

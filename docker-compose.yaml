@@ -142,6 +142,15 @@ x-blob-store: &blob-store
   AZURE_BLOB_KEY:
   AZURE_BLOB_CONTAINER:
   AZURE_BLOB_ENDPOINT:
+# The mail the web app sends itself (verification codes, invites): see
+# DEPLOYMENT.md, "Mail the app sends". Unset = it sends none.
+x-message-service: &message-service
+  MESSAGE_SERVICE_URL:
+  MESSAGE_SERVICE_CLIENT_ID:
+  MESSAGE_SERVICE_PRIVATE_KEY:
+  MESSAGE_SERVICE_ALGORITHM:
+  MESSAGE_SERVICE_KEY_ID:
+  MESSAGE_SERVICE_FROM:
 
 services:
   # Third-party images are pinned to a digest as well as a tag — the tag
@@ -732,7 +741,15 @@ services:
       # The connector workers (file shares, OnBase, Mirth, ADManager Plus)
       # are reached through the delegate, which attaches the person's
       # credential; the app holds neither their addresses nor their keys.
-      <<: [*runtime-database-urls, *delegate-web, *crypto-keys, *logging-env, *blob-store]
+      <<:
+        [
+          *runtime-database-urls,
+          *delegate-web,
+          *crypto-keys,
+          *logging-env,
+          *blob-store,
+          *message-service,
+        ]
       SETUP_SECRET:
       # Required: the https address people reach this app at. Registered with
       # the identity provider and every connector; the app refuses to start

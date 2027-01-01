@@ -2,7 +2,7 @@
 
 import type { FilterExpr, LogRow } from '@campfhir/bored-logs';
 import { getDataStore } from '@renkei/db';
-import { getSessionFromCookies } from '@/lib/session';
+import { getSessionWith } from '@/lib/session';
 import { buildLogQueryOptions } from '@/lib/log-query';
 import { resolveLogCipher } from '@/lib/log-encryption';
 import { NO_LOWER_BOUND } from './window';
@@ -49,7 +49,7 @@ const EMPTY_SEARCH: LogSearch = { expr: null, levels: [], start: null, end: null
  * read, and produces no session for a tenant the caller has not signed into.
  */
 export async function searchLogs(search: LogSearch = EMPTY_SEARCH): Promise<LogSearchResult> {
-  const session = await getSessionFromCookies();
+  const session = await getSessionWith('activity.use');
   if (!session) {
     return { logs: [], scope: null, error: 'Sign in to view activity', signedOut: true };
   }

@@ -14,7 +14,7 @@
  */
 
 import { memberScopesFor } from '@/lib/knowledge-sources';
-import { getSessionFromCookies } from '@/lib/session';
+import { getSessionWith } from '@/lib/session';
 import { getIdentityEmail } from '@/lib/identity';
 import {
   resolveKnowledge,
@@ -56,7 +56,7 @@ export async function searchMyKnowledge(
   k: number = DEFAULT_K,
   filters: KnowledgeSearchFilters = {}
 ): Promise<KnowledgeSearchResult> {
-  const session = await getSessionFromCookies();
+  const session = await getSessionWith('library.use');
   if (!session) {
     return { hits: [], elided: 0, error: 'Sign in to search your knowledge', signedOut: true };
   }

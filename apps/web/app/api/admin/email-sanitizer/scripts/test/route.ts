@@ -10,9 +10,7 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { runCleanerScript, compileCleanerScript, MAX_SCRIPT_CHARS } from '@renkei/email-sanitizer';
 import { isContentKind } from '@/lib/email-sanitizer/content-kinds';
 
-export async function POST(
-  request: NextRequest
-): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

@@ -27,7 +27,6 @@ const db = useTestDataStore();
 async function configured(): Promise<DataStore> {
   const store = db.store;
   await store.oidcConfig.save({
-    id: '00000000-0000-4000-8000-0000000001dc',
     issuer: 'https://idp.example.com',
     clientId: 'renkei',
     clientSecret: encrypt('expired-secret', keyring, aadFor(AAD_PURPOSE.oidcClientSecret)),

@@ -1280,6 +1280,22 @@ an email shared by two subjects resolves to nobody.
 The organization's name, shown on the consent page, is the `organizationName`
 org setting (default "Renkei").
 
+### Making someone an administrator when no administrator can sign in
+
+Roles are given to people in Renkei (Organization → Access), by an
+administrator. When there is none who can sign in — the last one left, or
+the identity provider's claim stopped giving the role — the identity
+provider CLI (`tools/idp`, below) gives it straight in the database, to
+someone who has signed in at least once, by their sign-in email or subject:
+
+```bash
+DATABASE_URL=... pnpm --filter @renkei/idp-cli idp admin ada@example.com
+```
+
+It needs the database URL and nothing else, works with the app stopped, and
+takes effect at the person's next request. Holding the database is the
+authority: there is no standing super admin account and no secret to keep.
+
 ### Replacing the identity provider's client secret when nobody can sign in
 
 Every change to the identity provider in the app needs an operator session,
@@ -1599,7 +1615,7 @@ names it:
    ```
 
    It walks `connector_configs.encrypted_secrets`,
-   `llm_model_configs.encrypted_secrets`, `oidc_config.client_secret`,
+   `llm_model_configs.encrypted_secrets`, `sign_in_providers.client_secret`,
    `platform_settings.vapid_keys`, `knowledge_chunks.content`,
    `sandbox_env_secrets.sealed` and
    `code_service_image_rules.registry_sealed`, `mcp_servers.encrypted_client_secret`
@@ -1747,6 +1763,38 @@ The microphone tap is an audio worklet served as a static file (`apps/web/public
 **The assistant plays from one speaker, muffled, or with artefacts — but only in a voice conversation.** That is the platform, not the service: when a page opens the microphone with echo cancellation, macOS routes sound through its voice-processing path and a Bluetooth headset drops to its hands-free profile, and either can leave playback one-sided or degraded until the microphone closes. Read-aloud, which opens no microphone, is unaffected. The person turns off _Cancel echo on this device_ in the chat's speaker menu; playback is then left alone, the microphone is closed to speech while the assistant talks, and Stop is how a reply is interrupted. The choice is kept per browser.
 
 **What leaves for Azure.** Reply text for synthesis, and the person's recorded utterance for transcription — both over TLS from the server, never from the browser. Azure's data handling for Speech is covered by its standard terms; nothing is stored by Renkei beyond the chat's own text.
+
+## Mail the app sends
+
+Two kinds of mail are sent by the app itself and not as any person: the
+six-digit code that proves someone's email is theirs, and an invite's link.
+Both go through the organization's message service, an HTTP API the app is
+a client of (`apps/web/lib/message-service`). With none configured the app
+sends no mail: an administrator marks an email verified on Organization ›
+Access, and whoever makes an invite copies its link.
+
+- `MESSAGE_SERVICE_URL` — the service's origin, e.g.
+  `https://messages.example.com`. The app posts to `/api/auth/token` and
+  `/api/message` under it.
+- `MESSAGE_SERVICE_CLIENT_ID` — the client the service registered for this
+  deployment.
+- `MESSAGE_SERVICE_PRIVATE_KEY` — the client's private key, PKCS#8 PEM. On
+  one line, write its line ends as `\n`. The service holds only the public
+  half. Generate a pair with
+  `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out mail.key`
+  and `openssl pkey -in mail.key -pubout`.
+- `MESSAGE_SERVICE_ALGORITHM` — what the key signs with, as registered.
+  Default `RS256`.
+- `MESSAGE_SERVICE_KEY_ID` — the key's `kid`, for a client registered by a
+  JWKS URL.
+- `MESSAGE_SERVICE_FROM` — the sender, where it is not the service's default.
+
+All three of the first must be set. The client needs leave to call the
+service's send endpoint, and the web app's host must be one the service's
+token endpoint answers. A send the service does not accept is logged
+(`component=message-service`) and falls back: the person is told a code
+cannot be sent, and the inviter is shown the link to pass on. The service
+answers that a message was accepted, not that it arrived.
 
 ## Chat attachments (object storage)
 

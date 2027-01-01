@@ -35,7 +35,6 @@ export interface TenantOidcClaims {
 /** The row a save writes, the secret sealed. */
 function configInput(oidc: TenantOidc, sealedSecret: string): OidcConfigInput {
   return {
-    id: randomUUID(),
     issuer: oidc.issuer,
     clientId: oidc.clientId,
     clientSecret: sealedSecret,
@@ -63,7 +62,7 @@ function sealClientSecret(secret: string, key: Keyring): string {
  * `setTenantOidc`: that one upserts, so two racing callers would both pass a
  * "not configured yet" check and the later write would silently replace the
  * earlier. Letting the store decide makes first-write-wins actually true:
- * `oidc_config` holds one row (a unique index on a constant), so the second
+ * `sign_in_providers` holds one `organization` row (its primary key), so the second
  * insert conflicts and does nothing.
  */
 export async function createTenantOidcIfAbsent(

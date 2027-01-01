@@ -63,6 +63,19 @@ function placeKey(rule, file, line) {
 }
 
 /**
+ * A file as the scan's results name it, as a plain path. The results give
+ * a URI, so a route's `[param]` folder arrives as `%5Bparam%5D`, where an
+ * alert gives the path as it is on disk.
+ */
+function pathOfUri(uri) {
+  try {
+    return decodeURIComponent(uri);
+  } catch {
+    return uri;
+  }
+}
+
+/**
  * The findings a scan's results mark as suppressed in the source, as a set
  * of places. `sarif` is one parsed SARIF file.
  */
@@ -74,7 +87,9 @@ export function suppressedIn(sarif) {
       const where = result.locations?.[0]?.physicalLocation;
       const file = where?.artifactLocation?.uri;
       const line = where?.region?.startLine;
-      if (result.ruleId && file && line) places.add(placeKey(result.ruleId, file, line));
+      if (result.ruleId && file && line) {
+        places.add(placeKey(result.ruleId, pathOfUri(file), line));
+      }
     }
   }
   return places;

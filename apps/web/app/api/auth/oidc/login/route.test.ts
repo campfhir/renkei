@@ -25,16 +25,27 @@ function loginRequest(): NextRequest {
 
 describe('GET /api/auth/oidc/login throttle', () => {
   let created: string[];
+  let offered: { provider: string; clientId: string; enabled: boolean }[];
 
   beforeEach(() => {
     resetInboundLimits();
     created = [];
+    offered = [];
     registerDataStore(
       fakeDataStore({
         pendingSignins: {
           create: async (pending) => {
             created.push(pending.state);
           },
+        },
+        signInProviders: {
+          list: async () =>
+            offered.map((row) => ({
+              ...row,
+              clientSecret: 'sealed',
+              issuer: null,
+              updatedAt: new Date(0),
+            })),
         },
       })
     );
@@ -58,5 +69,40 @@ describe('GET /api/auth/oidc/login throttle', () => {
     expect(throttled.status).toBe(429);
     expect(throttled.headers.get('retry-after')).toMatch(/^\d+$/);
     expect(created).toHaveLength(0);
+  });
+
+  it('leaves for the IdP with a PKCE challenge, keeping the verifier for the callback', async () => {
+    const response = await GET(loginRequest());
+    const location = new URL(response.headers.get('location') ?? '');
+    expect(location.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(location.searchParams.get('code_challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(location.searchParams.get('state')).toBe(created[0]);
+  });
+
+  it('sends the browser to pick when the organization offers another way in', async () => {
+    offered = [{ provider: 'google', clientId: 'g', enabled: true }];
+    const response = await GET(
+      new NextRequest('http://localhost/api/auth/oidc/login?redirect=%2Fprojects', {
+        headers: { 'x-forwarded-for': '203.0.113.3' },
+      })
+    );
+    const location = new URL(response.headers.get('location') ?? '');
+    expect(`${location.pathname}${location.search}`).toBe('/sign-in?redirect=%2Fprojects');
+    expect(created).toHaveLength(0);
+  });
+
+  it('goes on to the IdP when the person picked the organization, or the other way is switched off', async () => {
+    offered = [{ provider: 'google', clientId: 'g', enabled: true }];
+    const picked = await GET(
+      new NextRequest('http://localhost/api/auth/oidc/login?choice=organization', {
+        headers: { 'x-forwarded-for': '203.0.113.3' },
+      })
+    );
+    expect(new URL(picked.headers.get('location') ?? '').pathname).not.toBe('/sign-in');
+
+    offered = [{ provider: 'google', clientId: 'g', enabled: false }];
+    const only = await GET(loginRequest());
+    expect(new URL(only.headers.get('location') ?? '').pathname).not.toBe('/sign-in');
+    expect(created).toHaveLength(2);
   });
 });

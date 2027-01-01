@@ -50,6 +50,60 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Verification codes and invites by email',
+        detail:
+          "Where your organization has set up its message service, Renkei mails the code that verifies your email (Preferences › Profile) and mails an invite's link to the person invited.",
+      },
+      {
+        kind: 'changed',
+        title: 'Usernames for passwords, and verified email',
+        detail:
+          'A password is now typed with a username, which need not be an email and is matched whatever its case. Your email is separate and must be verified before you can use anything but Preferences; an administrator can mark it verified on Organization › Access.',
+      },
+      {
+        kind: 'added',
+        title: 'Add a password to your sign-in, and reset a forgotten one',
+        detail:
+          'If you sign in with Microsoft, Google or GitHub you can add a password on Preferences › Security once you have a passkey or an authenticator app; a password always asks for that second step. An administrator can make a password reset link on Organization › Access for someone who forgot theirs. The link lasts a day and works once.',
+      },
+      {
+        kind: 'added',
+        title: 'Manage how you sign in, and link another account',
+        detail:
+          "Preferences › Security now shows your sign-in methods. Link a Microsoft, Google or GitHub account by signing in to it, change your password, add or remove a passkey or authenticator app, and make new recovery codes. With a password, your last second step stays. An administrator can reset a person's second step from Organization › Access.",
+      },
+      {
+        kind: 'changed',
+        title: 'Scan to set up an authenticator app or a passkey on a phone',
+        detail:
+          "Setting up an authenticator app for password sign-in now shows a code to scan, beside the setup key. Passkey on a phone makes the passkey on a phone that scans the browser's own code.",
+      },
+      {
+        kind: 'added',
+        title: 'Sign in with a password and a second step',
+        detail:
+          'An administrator can now switch on password sign-in under Settings, General, Sign-in providers. Someone invited onto a project can then choose a password from the invite. A password is never enough alone: they set up a passkey or an authenticator app before they are in, get ten recovery codes, and are asked for the second step at every sign-in. Five wrong tries lock the sign-in for fifteen minutes.',
+      },
+      {
+        kind: 'added',
+        title: 'Invite people from outside onto a project',
+        detail:
+          'A project manager can now invite someone outside the organization as a contributor, stakeholder or follower, under People on the project. The invite is a link that works once within seven days; whoever opens it signs in with Microsoft, Google or GitHub where those are switched on, and joins the project. Administrators see and can end every open invite under Organization, Invites.',
+      },
+      {
+        kind: 'added',
+        title: 'Roles with permissions',
+        detail:
+          'Under Organization, Roles, an administrator can now make roles and tick what each may do. Roles are given to people under Organization, Access, and belong to the person whichever way they sign in. Administrator and User are built in, and roles your identity provider gives keep working as before.',
+      },
+      {
+        kind: 'changed',
+        title: "Sign-in checks the identity provider's signature",
+        detail:
+          "Signing in now verifies that your organization's identity provider signed the sign-in token, against the keys the provider publishes. An administrator can also register the organization with Microsoft, Google and GitHub under Settings, General, as further ways to sign in for people who are given one.",
+      },
+      {
+        kind: 'added',
         title: 'Send files and calendar events with an email',
         detail:
           'When you ask for an email with a file, it goes as a OneDrive link under the text, so the recipient opens the one file rather than a copy; a file from the chat is put in your OneDrive first, or in SharePoint when you ask. Everyone in your organization can view it unless you say who should have access. Ask to attach the file itself and it goes as a copy, up to 25 MB. A calendar event can be attached too, for the recipient to add to their own calendar.',

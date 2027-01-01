@@ -11,7 +11,7 @@
 export type SealedEnvelopeTable =
   | 'connector_configs'
   | 'llm_model_configs'
-  | 'oidc_config'
+  | 'sign_in_providers'
   | 'knowledge_chunks'
   | 'sandbox_env_secrets'
   | 'code_service_image_rules'

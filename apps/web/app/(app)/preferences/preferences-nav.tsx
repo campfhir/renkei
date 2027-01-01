@@ -13,6 +13,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Notice } from '@renkei/ui';
 import { Icon, ICONS } from '@/components/icons';
 import {
   NOTIFICATION_CARDS,
@@ -25,10 +26,13 @@ import {
 
 export default function PreferencesFrame({
   hasCodeHost,
+  emailVerified,
   children,
 }: {
   /** Bitbucket or GitHub is connected: the sidebar offers Code spaces. */
   hasCodeHost: boolean;
+  /** False for someone who has not proven their email, and so reaches only Preferences. */
+  emailVerified: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -41,6 +45,14 @@ export default function PreferencesFrame({
       <header className={atList ? 'mb-6' : 'mb-6 hidden lg:block'}>
         <h1 className="text-xl font-bold">Preferences</h1>
       </header>
+      {emailVerified ? null : (
+        <Notice tone="warning" className="mb-4" data-testid="email-unverified">
+          Verify your email to use the rest of Renkei.{' '}
+          <Link href={sectionHref('profile')} className="font-medium underline">
+            Profile
+          </Link>
+        </Notice>
+      )}
       {atList ? null : (
         <Link
           href={PREFERENCES_PATH}

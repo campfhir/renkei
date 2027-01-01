@@ -5,6 +5,7 @@
  * one a local `CI=1` run makes.
  */
 
+import { generateKeyPairSync } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -18,6 +19,13 @@ import {
 } from './constants';
 
 const WEB = path.join(import.meta.dirname, '..');
+
+/** The key the servers sign their requests to the message service's stand-in with. */
+const E2E_MAIL_KEY = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+}).privateKey;
 
 /**
  * Where the suite's server looks for builds of the renkei command to hand
@@ -96,6 +104,12 @@ export function e2eBuildEnv(): Record<string, string> {
     // answers what the suite asks of it: the servers may not reach the
     // internet (e2e/outbound-guard.mjs refuses it).
     ATLASSIAN_API_BASE_URL: `${SANDBOX_STUB_URL}/atlassian`,
+    // The mail the app sends itself (verification codes, invites) goes to
+    // the stub, which keeps it for a spec to read. The stub checks no
+    // signature, so the key is any key.
+    MESSAGE_SERVICE_URL: `${SANDBOX_STUB_URL}/messages`,
+    MESSAGE_SERVICE_CLIENT_ID: 'client_e2e',
+    MESSAGE_SERVICE_PRIVATE_KEY: E2E_MAIL_KEY,
     MICROSOFT_GRAPH_BASE_URL: `${SANDBOX_STUB_URL}/graph/v1.0`,
     AZURE_SPEECH_API_BASE_URL: `${SANDBOX_STUB_URL}/azure-speech`,
     BITBUCKET_API_BASE_URL: `${SANDBOX_STUB_URL}/bitbucket/2.0`,

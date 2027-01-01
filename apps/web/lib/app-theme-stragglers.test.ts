@@ -31,6 +31,8 @@ const UI = join(WEB, '..', '..', 'packages', 'ui', 'src');
 /** Files that may spell colours out, and why. Paths are relative to the web app. */
 const LITERAL_COLOURS: Record<string, string> = {
   'components/connector-icon.tsx': 'the vendors’ own logos, in their brand colours',
+  'components/sign-in-provider-icon.tsx':
+    'the logos of the providers a person signs in through, in their brand colours',
   'components/renkei-mark.tsx': 'Renkei’s own mark',
   'app/apple-icon.tsx': 'the home-screen icon, an image with no stylesheet',
   'app/notification-icons/[name]/route.tsx':

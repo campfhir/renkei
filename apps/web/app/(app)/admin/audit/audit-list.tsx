@@ -27,6 +27,24 @@ function describe(event: AuditEventRow): string {
       return 'signed in';
     case 'user.signed_out':
       return 'signed out';
+    case 'login.linked':
+      return `linked a ${typeof details.provider === 'string' ? details.provider : ''} account to their sign-in`;
+    case 'login.removed':
+      return `removed a ${typeof details.provider === 'string' ? details.provider : ''} login`;
+    case 'password.changed':
+      return 'changed their password';
+    case 'second_step.removed':
+      return `removed ${typeof details.kind === 'string' ? details.kind : 'a second step'} from their sign-in`;
+    case 'password.reset_link':
+      return `made a password reset link for ${event.targetLabel ?? 'a person'}`;
+    case 'email.verified':
+      return event.targetLabel
+        ? `marked the email of ${event.targetLabel} as verified`
+        : 'verified their email';
+    case 'second_step.reset':
+      return `reset the second step of ${event.targetLabel ?? 'a person'}`;
+    case 'user.second_step_added':
+      return `set ${typeof details.kind === 'string' ? details.kind : 'a second step'} up for their sign-in`;
     case 'connector.connected':
       return `connected ${connector}`;
     case 'connector.disconnected':
