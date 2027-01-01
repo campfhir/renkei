@@ -14,6 +14,8 @@ export interface EnrollState {
   secret: string;
   /** What an app opens to take the secret. */
   uri: string;
+  /** The setup key was copied: its button says so until the step is left. */
+  copied: boolean;
   code: string;
   recoveryCodes: string[];
   kept: boolean;
@@ -26,6 +28,7 @@ export interface EnrollState {
 export type EnrollAction =
   | { type: 'sent' }
   | { type: 'totpStarted'; secret: string; uri: string }
+  | { type: 'secretCopied' }
   | { type: 'codeChanged'; code: string }
   | { type: 'back' }
   | { type: 'setUp'; recoveryCodes: string[] }
@@ -36,6 +39,7 @@ export const init = (ready = false): EnrollState => ({
   step: ready ? 'ready' : 'choose',
   secret: '',
   uri: '',
+  copied: false,
   code: '',
   recoveryCodes: [],
   kept: false,
@@ -57,6 +61,8 @@ export function reducer(state: EnrollState, action: EnrollAction): EnrollState {
         code: '',
         busy: false,
       };
+    case 'secretCopied':
+      return { ...state, copied: true };
     case 'codeChanged':
       return { ...state, code: action.code };
     case 'back':
@@ -67,6 +73,7 @@ export function reducer(state: EnrollState, action: EnrollAction): EnrollState {
         step: 'codes',
         secret: '',
         uri: '',
+        copied: false,
         code: '',
         recoveryCodes: action.recoveryCodes,
         busy: false,

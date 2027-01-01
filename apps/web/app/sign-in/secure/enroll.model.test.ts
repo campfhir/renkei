@@ -37,6 +37,14 @@ describe('setting a second step up', () => {
     expect(confirmBody(typed)).toEqual({ totp: '123456' });
   });
 
+  it('copies the setup key as an app takes it, and says it was copied', () => {
+    const state = after({ ...started, secret: 'ABCDEFGH' });
+    expect(state.copied).toBe(false);
+    expect(state.secret).toBe('ABCDEFGH');
+    expect(reducer(state, { type: 'secretCopied' }).copied).toBe(true);
+    expect(after(started, { type: 'secretCopied' }, { type: 'back' }, started).copied).toBe(false);
+  });
+
   it('keeps the secret on screen after a wrong first code, and takes another', () => {
     const state = after(
       started,

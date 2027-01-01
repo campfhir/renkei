@@ -130,12 +130,22 @@ export default function Enroll({ ready }: { ready: boolean }) {
         />
         <div>
           <span className={labelClass}>Setup key</span>
-          <code
-            className={`${insetClass()} block break-all p-3 font-mono text-sm`}
-            data-testid="totp-secret"
-          >
-            {secretToRead(state)}
-          </code>
+          <div className={`${insetClass()} flex items-center gap-3 p-3`}>
+            <code className="min-w-0 flex-1 break-all font-mono text-sm" data-testid="totp-secret">
+              {secretToRead(state)}
+            </code>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                void navigator.clipboard.writeText(state.secret);
+                dispatch({ type: 'secretCopied' });
+              }}
+            >
+              {state.copied ? 'Copied' : 'Copy'}
+            </Button>
+          </div>
           <a
             className="mt-2 inline-block text-sm text-blue-700 underline dark:text-blue-400"
             href={state.uri}
