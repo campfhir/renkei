@@ -40,6 +40,7 @@ const COMPOSE: EmailDraft = {
   subject: 'Quarterly numbers',
   body: 'Attached.',
   attachedEvents: [],
+  attachedFiles: [],
 };
 
 const REPLY: EmailDraft = {
@@ -51,6 +52,7 @@ const REPLY: EmailDraft = {
   subject: 'Re: Quarterly numbers',
   body: 'Thanks — looks good.',
   attachedEvents: [],
+  attachedFiles: [],
 };
 
 /** The fields exactly as the card first shows them for a draft. */
@@ -188,11 +190,20 @@ describe('planSend: a reply', () => {
     });
   });
 
-  it('names the attached events again when it rebuilds, since a rebuilt draft has none', () => {
-    const invite = { ...REPLY, attachedEvents: [{ id: 'evt-1', name: 'Budget review' }] };
+  it('names the attached events and files again when it rebuilds, since a rebuilt draft has none', () => {
+    const invite = {
+      ...REPLY,
+      attachedEvents: [{ id: 'evt-1', name: 'Budget review' }],
+      attachedFiles: [{ ref: 'onedrive:Reports/q3.pdf', name: 'q3.pdf' }],
+    };
     const edited = planSend(invite, untouched(invite, { body: 'Can we talk Friday?' }), NOW);
     expect(edited.ok && edited.args).toMatchObject({
-      replyTo: { messageId: 'AAMkAD-original', kind: 'reply', attachEventIds: ['evt-1'] },
+      replyTo: {
+        messageId: 'AAMkAD-original',
+        kind: 'reply',
+        attachEventIds: ['evt-1'],
+        attachFiles: ['onedrive:Reports/q3.pdf'],
+      },
     });
     // Sent as previewed, the draft still holds them: nothing is named again.
     const asPreviewed = planSend(invite, untouched(invite), NOW);
@@ -346,6 +357,18 @@ describe('emailLayout', () => {
       quotedThreadNote: false,
       attached: null,
     });
+  });
+
+  it('lists the attached files before the events', () => {
+    const layout = emailLayout(
+      ready(
+        previewed({
+          attachedFiles: [{ ref: 'chat:1b4e28ba-2fa1-11d2-883f-0016d3cca427', name: 'q3.pdf' }],
+          attachedEvents: [{ id: 'evt-1', name: 'Budget review' }],
+        })
+      )
+    );
+    expect(layout.attached).toBe('q3.pdf, Budget review');
   });
 
   it('lists the attached events by name', () => {

@@ -68,6 +68,15 @@ import {
   eventAttachmentName,
   eventItemAttachment,
 } from './event-attachment';
+import {
+  MESSAGE_ATTACHMENT_INLINE_MAX,
+  attachCopyToDraft,
+  fileAttachments,
+  inlineAttachment,
+  type FileAttachments,
+  type FileCopy,
+} from './file-attachments';
+import { MAX_ATTACHED_FILES, withSharedFiles } from './file-refs';
 import { markdownToHtml } from './markdown';
 import { describeGraphRecurrence, parseRecurrence, recurrenceFieldSchema } from './recurrence';
 import type { GraphAuth } from '../graph/graph-auth';
@@ -719,6 +728,7 @@ async function createDraftAction(
     cc: readonly string[];
     bcc: readonly string[];
     attachments?: readonly Record<string, unknown>[];
+    files?: readonly FileCopy[];
   }
 ): Promise<DraftInfo | { ok: false; error: string }> {
   const created = await graphPost(
@@ -767,6 +777,13 @@ async function createDraftAction(
       `/me/messages/${encodeURIComponent(draftId)}/attachments`,
       attachment
     );
+    if (!attached.ok) {
+      await graphDelete(context, auth, `/me/messages/${encodeURIComponent(draftId)}`);
+      return attached;
+    }
+  }
+  for (const file of options.files ?? []) {
+    const attached = await attachCopyToDraft(context, auth, draftId, file);
     if (!attached.ok) {
       await graphDelete(context, auth, `/me/messages/${encodeURIComponent(draftId)}`);
       return attached;
@@ -881,6 +898,7 @@ async function sendDraftAction(
     cc: readonly string[];
     bcc: readonly string[];
     attachments?: readonly Record<string, unknown>[];
+    files?: readonly FileCopy[];
   },
   sendAt: string | null = null
 ): Promise<{ ok: true; webLink: string; subject: string } | { ok: false; error: string }> {
@@ -942,8 +960,43 @@ function eventIdsOf(value: unknown): string[] {
   return Array.isArray(value) ? [...new Set(value.map(String).filter(Boolean))] : [];
 }
 
-const attachedText = (events: EventAttachments['events']): string =>
-  events.length > 0 ? ` Attached: ${events.map((event) => event.name).join(', ')}.` : '';
+const ATTACH_FILES_HINT =
+  `Files to send with the email (at most ${MAX_ATTACHED_FILES}), each by where it lives: ` +
+  `"chat:<file id>" for a file of this chat, "onedrive:<path or link>" for one in the ` +
+  `person's OneDrive, "sharepoint:<link>" for one in SharePoint. Never pass file content. ` +
+  `Each goes as a sharing link under the text (a chat's file is put in their OneDrive first), ` +
+  `so the recipient opens the one file rather than a copy.`;
+const ATTACH_AS_HINT =
+  'How attachFiles go. Leave it out: they are shared as links, or attached as copies when ' +
+  'the person has no OneDrive. "copy" attaches the files themselves: only when the person ' +
+  'said to attach directly. "link" insists on links.';
+const UPLOAD_TO_HINT =
+  'Where a chat\u2019s file is put before it is shared. Leave it out for the person\u2019s ' +
+  'OneDrive (an "Email attachments" folder). "onedrive:<folder path>" names another folder ' +
+  'there; "sharepoint:<link to a folder>" only when the person asked for SharePoint.';
+
+/** What went with the email, for the tool's answer: the copies and events, the links, and any note. */
+function attachedText(events: EventAttachments['events'], files?: FileAttachments): string {
+  const attached = [...events, ...(files?.copies ?? [])].map((each) => each.name);
+  const shared = (files?.links ?? []).map((link) => link.name);
+  return (
+    (attached.length > 0 ? ` Attached: ${attached.join(', ')}.` : '') +
+    (shared.length > 0 ? ` Shared as links: ${shared.join(', ')}.` : '') +
+    (files?.note ? ` ${files.note}` : '')
+  );
+}
+
+/** The files a call names, fetched (file-attachments.ts). */
+const filesOf = (context: MCPToolContext, auth: AuthedFetch, args: Record<string, unknown>) =>
+  fileAttachments(context, auth, {
+    refs: args.attachFiles,
+    attachAs: args.attachAs,
+    uploadTo: args.uploadTo,
+  });
+
+/** The copies as a preview card lists them, and names them again for a rebuilt draft. */
+const attachedFilesOf = (files: FileAttachments) =>
+  files.copies.map((file) => ({ ref: file.ref, name: file.name }));
 
 /**
  * Read the events named and write each out as an attachment
@@ -1170,6 +1223,17 @@ export async function registerOutlookTools(
             .optional(),
         }
       : {};
+  // A file is named by where it lives; nothing about it is gated here,
+  // since a chat's file needs no scope and Graph answers for the rest.
+  const attachFilesInput = {
+    attachFiles: z
+      .array(z.string().min(1))
+      .max(MAX_ATTACHED_FILES)
+      .describe(ATTACH_FILES_HINT)
+      .optional(),
+    attachAs: z.enum(['link', 'copy']).describe(ATTACH_AS_HINT).optional(),
+    uploadTo: z.string().describe(UPLOAD_TO_HINT).optional(),
+  };
 
   // The async bulk mail job pair (replacing the synchronous outlook_bulk_*
   // act tools) lives in its own module — this file is long enough.
@@ -2339,6 +2403,7 @@ export async function registerOutlookTools(
         body: z.string().min(1).describe(BODY_MARKDOWN_HINT),
         sendAt: z.string().describe(SEND_AT_HINT).optional(),
         ...attachEventsInput,
+        ...attachFilesInput,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2356,15 +2421,30 @@ export async function registerOutlookTools(
         eventIdsOf(args.attachEventIds)
       );
       if (!attached.ok) return errText(attached.error);
+      const files = await filesOf(context, access.auth, args);
+      if (!files.ok) return errText(files.error);
+      // sendMail takes the whole message in one request, and no draft
+      // exists to upload a larger file to.
+      const copiedBytes = files.copies.reduce((sum, file) => sum + file.bytes.byteLength, 0);
+      if (copiedBytes > MESSAGE_ATTACHMENT_INLINE_MAX) {
+        return errText(
+          'Copies over 3 MB cannot go on a direct send. Use outlook_send_mail_preview, or ' +
+            'leave attachAs out to share the files as links. Nothing was sent.'
+        );
+      }
+      const attachments = [...attached.attachments, ...files.copies.map(inlineAttachment)];
 
       const result = await graphPost(context, access.auth, '/me/sendMail', {
         message: {
           subject: str(args.subject),
-          body: { contentType: 'HTML', content: markdownToHtml(str(args.body)) },
+          body: {
+            contentType: 'HTML',
+            content: markdownToHtml(withSharedFiles(str(args.body), files.links)),
+          },
           toRecipients: to.map(recipient),
           ...(cc.length > 0 ? { ccRecipients: cc.map(recipient) } : {}),
           ...(schedule.at ? deferredSendProperties(schedule.at) : {}),
-          ...(attached.attachments.length > 0 ? { attachments: attached.attachments } : {}),
+          ...(attachments.length > 0 ? { attachments } : {}),
         },
         saveToSentItems: true,
       });
@@ -2376,6 +2456,8 @@ export async function registerOutlookTools(
         sendAt: schedule.at ?? undefined,
         recipients: to.length + cc.length,
         attachedEvents: attached.events.length,
+        attachedFiles: files.copies.length,
+        sharedFiles: files.links.length,
       });
       /*
         The subject, and NO link — the one send in this file that cannot
@@ -2406,7 +2488,7 @@ export async function registerOutlookTools(
           (schedule.at
             ? `Scheduled for ${schedule.at} (UTC) to ${[...to, ...cc].join(', ')}. It sits in ` +
               `Outlook's Outbox until then.`
-            : `Sent to ${[...to, ...cc].join(', ')}.`) + attachedText(attached.events)
+            : `Sent to ${[...to, ...cc].join(', ')}.`) + attachedText(attached.events, files)
         ),
         _meta: sentMailMeta({ webLink: '', subject: str(args.subject) }),
       };
@@ -2436,6 +2518,7 @@ export async function registerOutlookTools(
         bcc: z.array(z.string().min(1)).describe('BCC addresses to add').optional(),
         sendAt: z.string().describe(SEND_AT_HINT).optional(),
         ...attachEventsInput,
+        ...attachFilesInput,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2458,6 +2541,8 @@ export async function registerOutlookTools(
         eventIdsOf(args.attachEventIds)
       );
       if (!attached.ok) return errText(attached.error);
+      const files = await filesOf(context, access.auth, args);
+      if (!files.ok) return errText(files.error);
 
       const result = await sendDraftAction(
         context,
@@ -2465,11 +2550,12 @@ export async function registerOutlookTools(
         messageId,
         'createReply',
         {
-          comment,
+          comment: withSharedFiles(comment, files.links),
           additionalTo,
           cc,
           bcc,
           attachments: attached.attachments,
+          files: files.copies,
         },
         schedule.at
       );
@@ -2487,7 +2573,7 @@ export async function registerOutlookTools(
             (additionalTo.length > 0 ? ` Also to: ${additionalTo.join(', ')}.` : '') +
             (cc.length > 0 ? ` Cc: ${cc.join(', ')}.` : '') +
             (bcc.length > 0 ? ` Bcc: ${bcc.join(', ')}.` : '') +
-            attachedText(attached.events)
+            attachedText(attached.events, files)
         ),
         _meta: sentMailMeta(result),
       };
@@ -2518,6 +2604,7 @@ export async function registerOutlookTools(
         bcc: z.array(z.string().min(1)).describe('BCC addresses to add').optional(),
         sendAt: z.string().describe(SEND_AT_HINT).optional(),
         ...attachEventsInput,
+        ...attachFilesInput,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2540,6 +2627,8 @@ export async function registerOutlookTools(
         eventIdsOf(args.attachEventIds)
       );
       if (!attached.ok) return errText(attached.error);
+      const files = await filesOf(context, access.auth, args);
+      if (!files.ok) return errText(files.error);
 
       const result = await sendDraftAction(
         context,
@@ -2547,11 +2636,12 @@ export async function registerOutlookTools(
         messageId,
         'createReplyAll',
         {
-          comment,
+          comment: withSharedFiles(comment, files.links),
           additionalTo,
           cc,
           bcc,
           attachments: attached.attachments,
+          files: files.copies,
         },
         schedule.at
       );
@@ -2569,7 +2659,7 @@ export async function registerOutlookTools(
             (additionalTo.length > 0 ? ` Also to: ${additionalTo.join(', ')}.` : '') +
             (cc.length > 0 ? ` Cc: ${cc.join(', ')}.` : '') +
             (bcc.length > 0 ? ` Bcc: ${bcc.join(', ')}.` : '') +
-            attachedText(attached.events)
+            attachedText(attached.events, files)
         ),
         _meta: sentMailMeta(result),
       };
@@ -2596,6 +2686,7 @@ export async function registerOutlookTools(
         bcc: z.array(z.string().min(1)).describe('BCC addresses').optional(),
         sendAt: z.string().describe(SEND_AT_HINT).optional(),
         ...attachEventsInput,
+        ...attachFilesInput,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2615,6 +2706,8 @@ export async function registerOutlookTools(
         eventIdsOf(args.attachEventIds)
       );
       if (!attached.ok) return errText(attached.error);
+      const files = await filesOf(context, access.auth, args);
+      if (!files.ok) return errText(files.error);
 
       const result = await sendDraftAction(
         context,
@@ -2622,11 +2715,12 @@ export async function registerOutlookTools(
         messageId,
         'createForward',
         {
-          comment: str(args.comment) || undefined,
+          comment: withSharedFiles(str(args.comment), files.links) || undefined,
           additionalTo: to,
           cc,
           bcc,
           attachments: attached.attachments,
+          files: files.copies,
         },
         schedule.at
       );
@@ -2646,7 +2740,7 @@ export async function registerOutlookTools(
             : `Forwarded to ${to.join(', ')}.`) +
             (cc.length > 0 ? ` Cc: ${cc.join(', ')}.` : '') +
             (bcc.length > 0 ? ` Bcc: ${bcc.join(', ')}.` : '') +
-            attachedText(attached.events)
+            attachedText(attached.events, files)
         ),
         _meta: sentMailMeta(result),
       };
@@ -2664,11 +2758,12 @@ export async function registerOutlookTools(
     draft: DraftInfo,
     what: string,
     scheduledAt: string | null = null,
-    events: EventAttachments['events'] = []
+    events: EventAttachments['events'] = [],
+    files?: FileAttachments
   ) =>
     `${what} is drafted and awaiting the user's decision on the preview card — ` +
     `to: ${draft.to.join(', ') || '(auto-populated)'}; subject: ${draft.subject || '(none)'}.` +
-    `${attachedText(events)} ` +
+    `${attachedText(events, files)} ` +
     (scheduledAt
       ? `The card's Send later is pre-set to ${scheduledAt} (UTC); the user confirms or changes it there. `
       : '') +
@@ -2684,7 +2779,8 @@ export async function registerOutlookTools(
     draft: DraftInfo,
     messageId?: string,
     sendAt: string | null = null,
-    events: EventAttachments['events'] = []
+    events: EventAttachments['events'] = [],
+    files?: FileAttachments
   ) => ({
     kind,
     draftId: draft.draftId,
@@ -2697,6 +2793,7 @@ export async function registerOutlookTools(
     body: draft.body,
     bodyHtml: draft.body ? markdownToHtml(draft.body) : '',
     ...(events.length > 0 ? { attachedEvents: events } : {}),
+    ...(files && files.copies.length > 0 ? { attachedFiles: attachedFilesOf(files) } : {}),
   });
 
   server.registerTool(
@@ -2718,6 +2815,7 @@ export async function registerOutlookTools(
         body: z.string().min(1).describe(BODY_MARKDOWN_HINT),
         sendAt: z.string().describe(PREVIEW_SEND_AT_HINT).optional(),
         ...attachEventsInput,
+        ...attachFilesInput,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2728,7 +2826,6 @@ export async function registerOutlookTools(
       const cc = Array.isArray(args.cc) ? args.cc.map(String).filter(Boolean) : [];
       const bcc = Array.isArray(args.bcc) ? args.bcc.map(String).filter(Boolean) : [];
       const subject = str(args.subject);
-      const body = str(args.body);
       const schedule = parseSendAt(args.sendAt);
       if (!schedule.ok) return errText(schedule.error);
       const attached = await eventAttachments(
@@ -2737,6 +2834,10 @@ export async function registerOutlookTools(
         eventIdsOf(args.attachEventIds)
       );
       if (!attached.ok) return errText(attached.error);
+      const files = await filesOf(context, access.auth, args);
+      if (!files.ok) return errText(files.error);
+      // The links are part of the text the person reviews and may edit.
+      const body = withSharedFiles(str(args.body), files.links);
 
       const created = await graphPost(context, access.auth, '/me/messages', {
         subject,
@@ -2749,6 +2850,13 @@ export async function registerOutlookTools(
       if (!created.ok) return errText(created.error);
       const draftId = str((created.body ?? {}).id);
       if (!draftId) return errText('Graph did not return a draft id');
+      for (const file of files.copies) {
+        const added = await attachCopyToDraft(context, access.auth, draftId, file);
+        if (!added.ok) {
+          await graphDelete(context, access.auth, `/me/messages/${encodeURIComponent(draftId)}`);
+          return errText(`${added.error} Nothing was drafted.`);
+        }
+      }
 
       logger.info(
         '{caller} drafted a mail to {recipients} recipient(s) for the preview card; nothing is sent until it is confirmed',
@@ -2770,13 +2878,14 @@ export async function registerOutlookTools(
         webLink: str((created.body ?? {}).webLink),
       };
       return {
-        ...textResult(previewResultText(draft, 'The email', schedule.at, attached.events)),
+        ...textResult(previewResultText(draft, 'The email', schedule.at, attached.events, files)),
         structuredContent: draftStructured(
           'compose',
           draft,
           undefined,
           schedule.at,
-          attached.events
+          attached.events,
+          files
         ),
       };
     }
@@ -2830,6 +2939,7 @@ export async function registerOutlookTools(
           bcc: z.array(z.string().min(1)).describe('BCC addresses to add').optional(),
           sendAt: z.string().describe(PREVIEW_SEND_AT_HINT).optional(),
           ...attachEventsInput,
+          ...attachFilesInput,
         }),
       },
       async (args: Record<string, any>) => {
@@ -2847,15 +2957,18 @@ export async function registerOutlookTools(
           eventIdsOf(args.attachEventIds)
         );
         if (!attached.ok) return errText(attached.error);
+        const files = await filesOf(context, access.auth, args);
+        if (!files.ok) return errText(files.error);
 
         const created = await createDraftAction(context, access.auth, messageId, preview.action, {
-          comment,
+          comment: withSharedFiles(comment, files.links),
           additionalTo: Array.isArray(args.additionalTo)
             ? args.additionalTo.map(String).filter(Boolean)
             : [],
           cc: Array.isArray(args.cc) ? args.cc.map(String).filter(Boolean) : [],
           bcc: Array.isArray(args.bcc) ? args.bcc.map(String).filter(Boolean) : [],
           attachments: attached.attachments,
+          files: files.copies,
         });
         if (!created.ok) return errText(created.error);
         logger.info(
@@ -2870,13 +2983,16 @@ export async function registerOutlookTools(
           }
         );
         return {
-          ...textResult(previewResultText(created, preview.what, schedule.at, attached.events)),
+          ...textResult(
+            previewResultText(created, preview.what, schedule.at, attached.events, files)
+          ),
           structuredContent: draftStructured(
             preview.kind,
             created,
             messageId,
             schedule.at,
-            attached.events
+            attached.events,
+            files
           ),
         };
       }
@@ -2904,6 +3020,7 @@ export async function registerOutlookTools(
         bcc: z.array(z.string().min(1)).describe('BCC addresses').optional(),
         sendAt: z.string().describe(PREVIEW_SEND_AT_HINT).optional(),
         ...attachEventsInput,
+        ...attachFilesInput,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2921,13 +3038,16 @@ export async function registerOutlookTools(
         eventIdsOf(args.attachEventIds)
       );
       if (!attached.ok) return errText(attached.error);
+      const files = await filesOf(context, access.auth, args);
+      if (!files.ok) return errText(files.error);
 
       const created = await createDraftAction(context, access.auth, messageId, 'createForward', {
-        comment: str(args.comment) || undefined,
+        comment: withSharedFiles(str(args.comment), files.links) || undefined,
         additionalTo: to,
         cc: Array.isArray(args.cc) ? args.cc.map(String).filter(Boolean) : [],
         bcc: Array.isArray(args.bcc) ? args.bcc.map(String).filter(Boolean) : [],
         attachments: attached.attachments,
+        files: files.copies,
       });
       if (!created.ok) return errText(created.error);
       logger.info(
@@ -2941,13 +3061,16 @@ export async function registerOutlookTools(
         }
       );
       return {
-        ...textResult(previewResultText(created, 'The forward', schedule.at, attached.events)),
+        ...textResult(
+          previewResultText(created, 'The forward', schedule.at, attached.events, files)
+        ),
         structuredContent: draftStructured(
           'forward',
           created,
           messageId,
           schedule.at,
-          attached.events
+          attached.events,
+          files
         ),
       };
     }
@@ -2959,9 +3082,10 @@ export async function registerOutlookTools(
    * and the quoted thread as one blob of HTML, which Exchange re-serializes
    * — so a fresh draft is made from the same message with the new comment,
    * given the card's recipients and subject exactly (the previewed draft's
-   * where the card sent none), and sent. The events the preview attached
-   * are not on the fresh draft, so the card names them again
-   * (`replyTo.attachEventIds`) and they are attached anew. The previewed
+   * where the card sent none), and sent. The events and file copies the
+   * preview attached are not on the fresh draft, so the card names them
+   * again (`replyTo.attachEventIds`, `replyTo.attachFiles`) and they are
+   * attached anew; a shared file's link is part of the text. The previewed
    * draft is deleted only once that send went out, so a failure leaves it
    * for a retry.
    */
@@ -2991,12 +3115,18 @@ export async function registerOutlookTools(
     const subject = edits.subject || str(current.body.subject);
     const attached = await eventAttachments(context, authed, eventIdsOf(replyTo.attachEventIds));
     if (!attached.ok) return errText(attached.error);
+    const files = await fileAttachments(context, authed, {
+      refs: replyTo.attachFiles,
+      attachAs: 'copy',
+    });
+    if (!files.ok) return errText(files.error);
     const rebuilt = await createDraftAction(context, authed, messageId, action, {
       ...(comment.trim() ? { comment } : {}),
       additionalTo: to,
       cc,
       bcc,
       attachments: attached.attachments,
+      files: files.copies,
     });
     if (!rebuilt.ok) return errText(rebuilt.error);
     // Graph re-adds the people a reply goes to; the card's list is the one
@@ -3063,6 +3193,10 @@ export async function registerOutlookTools(
             attachEventIds: z
               .array(z.string().min(1))
               .describe('The events the preview attached, attached again to the rebuilt draft')
+              .optional(),
+            attachFiles: z
+              .array(z.string().min(1))
+              .describe('The file copies the preview attached, by reference, attached again')
               .optional(),
           })
           .describe('The message a reply/forward draft answers — needed to edit its comment')

@@ -59,6 +59,22 @@ export interface EmailDraft {
   body: string;
   /** The calendar events the preview attached to the draft. */
   attachedEvents: AttachedEvent[];
+  /** The file copies the preview attached to the draft. */
+  attachedFiles: AttachedFile[];
+}
+
+/** A file attached to the draft as a copy: where it came from and its name. */
+export interface AttachedFile {
+  ref: string;
+  name: string;
+}
+
+function attachedFilesOf(value: unknown): AttachedFile[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(isRecord)
+    .map((file) => ({ ref: str(file.ref), name: str(file.name) || '(unnamed)' }))
+    .filter((file) => file.ref !== '');
 }
 
 /** A calendar event attached to the draft: its id and what the person calls it. */
@@ -103,7 +119,7 @@ export function textEditable(draft: Pick<EmailDraft, 'kind' | 'messageId'>): boo
  * what changed: a changed recipient or subject is a plain override, and
  * only a changed text rebuilds the draft (`replyTo`). A rebuilt draft
  * starts with nothing attached, so `replyTo` names the attached events
- * again.
+ * and files again.
  */
 export function planSend(draft: EmailDraft, fields: EmailFields, now: number): SendPlan {
   const compose = draft.kind === 'compose';
@@ -136,6 +152,9 @@ export function planSend(draft: EmailDraft, fields: EmailFields, now: number): S
               kind: draft.kind,
               ...(draft.attachedEvents.length > 0
                 ? { attachEventIds: draft.attachedEvents.map((event) => event.id) }
+                : {}),
+              ...(draft.attachedFiles.length > 0
+                ? { attachFiles: draft.attachedFiles.map((file) => file.ref) }
                 : {}),
             },
           }
@@ -214,6 +233,7 @@ export function readDraft(
       subject: str(draft.subject),
       body: str(draft.body),
       attachedEvents: attachedEventsOf(draft.attachedEvents),
+      attachedFiles: attachedFilesOf(draft.attachedFiles),
       bodyHtml: str(draft.bodyHtml),
       sendAt: str(draft.sendAt),
       stateKey: `renkei-email:${draftId}`,
@@ -248,7 +268,7 @@ export interface EmailLayout {
   readonlyBody: { html: string } | { text: string } | null;
   /** A reply or forward: the quoted thread goes out under the person's text. */
   quotedThreadNote: boolean;
-  /** The attached events' names, shown read-only, or null for none. */
+  /** The names of the attached files and events, shown read-only, or null for none. */
   attached: string | null;
 }
 
@@ -265,7 +285,8 @@ export function emailLayout(draft: PreviewedDraft): EmailLayout {
         ? { html: draft.bodyHtml }
         : { text: draft.body },
     quotedThreadNote: draft.kind !== 'compose',
-    attached: draft.attachedEvents.map((event) => event.name).join(', ') || null,
+    attached:
+      [...draft.attachedFiles, ...draft.attachedEvents].map((each) => each.name).join(', ') || null,
   };
 }
 
