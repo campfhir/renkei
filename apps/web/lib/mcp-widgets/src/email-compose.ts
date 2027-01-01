@@ -113,6 +113,8 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
   // A time the model picked arrives as a UTC instant; the picker works in the
   // viewer's local clock, so it is shown there. A time that has already
   // passed is left off rather than pre-filled into a refusal.
+  if (layout.attached) card.append(readonlyField('Attached', layout.attached));
+
   const suggested = suggestedSendFields(draft.sendAt, Date.now());
   // Date and time are two inputs: a native date-time control is wider than a
   // phone column and is hard to fill by hand, while each half is a plain field.

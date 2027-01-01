@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Send files and calendar events with an email',
+        detail:
+          'When you ask for an email with a file, it goes as a OneDrive link under the text, so the recipient opens the one file rather than a copy; a file from the chat is put in your OneDrive first, or in SharePoint when you ask. Everyone in your organization can view it unless you say who should have access. Ask to attach the file itself and it goes as a copy, up to 25 MB. A calendar event can be attached too, for the recipient to add to their own calendar.',
+      },
+      {
+        kind: 'added',
         title: 'Copy or download a whole chat as Markdown',
         detail:
           "A chat's Share dialog has Copy chat and Download chat for its owner: the whole conversation as Markdown, with its files as links, and with the tool calls from the arrow beside each button. On a phone, Download chat opens the share sheet.",

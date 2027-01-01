@@ -8,7 +8,7 @@
  * in, and renders what comes back. Tested in email-compose.model.test.ts.
  */
 
-import { asRecord } from '@renkei/guards';
+import { asRecord, isRecord } from '@renkei/guards';
 import { doneStateOf, parseLinks, splitAddresses, str, strings, type DoneState } from './ui';
 
 /** How far ahead a scheduled send has to be, at the least. */
@@ -57,6 +57,38 @@ export interface EmailDraft {
   cc: string;
   subject: string;
   body: string;
+  /** The calendar events the preview attached to the draft. */
+  attachedEvents: AttachedEvent[];
+  /** The file copies the preview attached to the draft. */
+  attachedFiles: AttachedFile[];
+}
+
+/** A file attached to the draft as a copy: where it came from and its name. */
+export interface AttachedFile {
+  ref: string;
+  name: string;
+}
+
+function attachedFilesOf(value: unknown): AttachedFile[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(isRecord)
+    .map((file) => ({ ref: str(file.ref), name: str(file.name) || '(unnamed)' }))
+    .filter((file) => file.ref !== '');
+}
+
+/** A calendar event attached to the draft: its id and what the person calls it. */
+export interface AttachedEvent {
+  id: string;
+  name: string;
+}
+
+function attachedEventsOf(value: unknown): AttachedEvent[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(isRecord)
+    .map((event) => ({ id: str(event.id), name: str(event.name) || '(no subject)' }))
+    .filter((event) => event.id !== '');
 }
 
 /** The card's fields as the person left them. `body` is null where it shows no editable text. */
@@ -85,7 +117,9 @@ export function textEditable(draft: Pick<EmailDraft, 'kind' | 'messageId'>): boo
  *
  * A new email sends every field. A reply goes out as previewed except for
  * what changed: a changed recipient or subject is a plain override, and
- * only a changed text rebuilds the draft (`replyTo`).
+ * only a changed text rebuilds the draft (`replyTo`). A rebuilt draft
+ * starts with nothing attached, so `replyTo` names the attached events
+ * and files again.
  */
 export function planSend(draft: EmailDraft, fields: EmailFields, now: number): SendPlan {
   const compose = draft.kind === 'compose';
@@ -111,7 +145,20 @@ export function planSend(draft: EmailDraft, fields: EmailFields, now: number): S
     };
     args = {
       ...(Object.keys(overrides).length > 0 ? { overrides } : {}),
-      ...(textEdited ? { replyTo: { messageId: draft.messageId, kind: draft.kind } } : {}),
+      ...(textEdited
+        ? {
+            replyTo: {
+              messageId: draft.messageId,
+              kind: draft.kind,
+              ...(draft.attachedEvents.length > 0
+                ? { attachEventIds: draft.attachedEvents.map((event) => event.id) }
+                : {}),
+              ...(draft.attachedFiles.length > 0
+                ? { attachFiles: draft.attachedFiles.map((file) => file.ref) }
+                : {}),
+            },
+          }
+        : {}),
     };
   }
   if (to.length === 0) return { ok: false, error: 'Add someone to send it to.' };
@@ -185,6 +232,8 @@ export function readDraft(
       bcc: strings(draft.bcc).join(', '),
       subject: str(draft.subject),
       body: str(draft.body),
+      attachedEvents: attachedEventsOf(draft.attachedEvents),
+      attachedFiles: attachedFilesOf(draft.attachedFiles),
       bodyHtml: str(draft.bodyHtml),
       sendAt: str(draft.sendAt),
       stateKey: `renkei-email:${draftId}`,
@@ -219,6 +268,8 @@ export interface EmailLayout {
   readonlyBody: { html: string } | { text: string } | null;
   /** A reply or forward: the quoted thread goes out under the person's text. */
   quotedThreadNote: boolean;
+  /** The names of the attached files and events, shown read-only, or null for none. */
+  attached: string | null;
 }
 
 export function emailLayout(draft: PreviewedDraft): EmailLayout {
@@ -234,6 +285,8 @@ export function emailLayout(draft: PreviewedDraft): EmailLayout {
         ? { html: draft.bodyHtml }
         : { text: draft.body },
     quotedThreadNote: draft.kind !== 'compose',
+    attached:
+      [...draft.attachedFiles, ...draft.attachedEvents].map((each) => each.name).join(', ') || null,
   };
 }
 
