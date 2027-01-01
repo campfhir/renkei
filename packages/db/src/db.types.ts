@@ -1601,6 +1601,26 @@ export interface OauthRefreshTokens {
   token_id: string;
 }
 
+export interface Logins {
+  created_at: Generated<Timestamp>;
+  email: string | null;
+  external_id: string;
+  id: string;
+  issuer: string;
+  last_used_at: Timestamp | null;
+  provider: string;
+  subject: string;
+}
+
+export interface SignInProviders {
+  client_id: string;
+  client_secret: string;
+  created_at: Generated<Timestamp>;
+  enabled: Generated<boolean>;
+  provider: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface OidcConfig {
   client_id: string;
   client_secret: string;
@@ -2650,7 +2670,9 @@ export interface DB {
   oauth_clients: OauthClients;
   oauth_consent_requests: OauthConsentRequests;
   oauth_refresh_tokens: OauthRefreshTokens;
+  logins: Logins;
   oidc_config: OidcConfig;
+  sign_in_providers: SignInProviders;
   oidc_role_mappings: OidcRoleMappings;
   operator_sessions: OperatorSessions;
   organization_accounts: OrganizationAccounts;

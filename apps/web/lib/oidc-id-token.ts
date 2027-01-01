@@ -1,11 +1,10 @@
 /**
  * id_token claim validation for the OIDC callback.
  *
- * The token arrives over the TLS back-channel (server-to-server from the token
- * endpoint), so signature verification is defense-in-depth rather than the only
- * line — RFC 8725 permits omitting it there. What these checks add is the part
- * the back-channel does not give you: that the token was minted for THIS client
- * (aud/azp), by the configured issuer (iss), for THIS sign-in attempt (nonce),
+ * The token's signature is checked before this, against the keys its
+ * provider publishes (lib/sign-in/id-token.ts): that says who wrote it.
+ * These checks say the rest: that the token was minted for THIS client
+ * (aud/azp), by the expected issuer (iss), for THIS sign-in attempt (nonce),
  * and has not expired (exp). Without them a token the same IdP issued for a
  * different client, or a replayed older token, would be accepted.
  *

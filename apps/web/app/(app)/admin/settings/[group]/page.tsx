@@ -7,6 +7,8 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { listSizeRequests } from '@/lib/code/size-requests';
 import { observedIdpGroups } from '@/lib/identity';
 import { getTenantOidcSummary } from '@/lib/tenant-operations';
+import { getOrigin } from '@/lib/get-origin';
+import { listedSignInProviders } from '@/lib/sign-in/registrations';
 import { listHighRiskToolGroups } from '@/lib/chat/permission-catalog';
 import CoachTarget from '@/components/coach-marks/anchor';
 import CodeThemesEditor from '@/components/code-themes-editor';
@@ -15,6 +17,7 @@ import HighRiskForm from '../../../preferences/high-risk-form';
 import { SETTINGS_HREF, settingsGroup } from '../../admin-nav.model';
 import { editableSettings } from '../editable-settings';
 import IdentityForm from '../identity-form';
+import SignInProviders from '../sign-in-providers';
 import { SettingsForm } from '../settings-form';
 import { SizeRequests } from '../size-requests';
 import { cardClass } from '@renkei/ui';
@@ -110,9 +113,11 @@ async function LockedTools({
 }
 
 async function Identity(): Promise<React.ReactNode> {
-  const [oidcResult, observedGroups] = await Promise.all([
+  const origin = await getOrigin();
+  const [oidcResult, observedGroups, providers] = await Promise.all([
     getTenantOidcSummary(),
     observedIdpGroups('', 10_000),
+    listedSignInProviders(origin.ok ? origin.val : ''),
   ]);
   const oidc = oidcResult.ok ? oidcResult.val : null;
   return (
@@ -153,6 +158,7 @@ async function Identity(): Promise<React.ReactNode> {
           observedGroups={observedGroups.length}
         />
       )}
+      {providers.ok && <SignInProviders initial={providers.val} />}
     </CoachTarget>
   );
 }

@@ -59,6 +59,8 @@ import { actionableItems } from './actionable-items';
 import { firstRun } from './first-run';
 import { personContext } from './person-context';
 import { teams } from './teams';
+import { logins } from './logins';
+import { signInProviders } from './sign-in-providers';
 import { oauthConsents } from './oauth-consents';
 import { deviceKeyRequests } from './device-key-requests';
 import { cliSignIns } from './cli-sign-ins';
@@ -169,6 +171,8 @@ export const DOMAINS = {
   firstRun,
   personContext,
   teams,
+  logins,
+  signInProviders,
   oauthConsents,
   deviceKeyRequests,
   cliSignIns,

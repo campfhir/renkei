@@ -64,6 +64,9 @@ const SESSION_GUARDS = [
  */
 const NON_SESSION_AUTH: Record<string, string> = {
   'api/auth/oidc/callback/route.ts': 'single-use OIDC state row; mints the session itself',
+  'api/auth/sign-in/[provider]/callback/route.ts':
+    'single-use state row of a sign-in through Microsoft, Google or GitHub; mints the session ' +
+    'itself, and only for an account a login row gives to a person',
   'api/logs/route.ts': 'LOG_SHIP_API_KEY bearer gate inside lib/log-ingest',
   'api/logs/register/route.ts': 'same LOG_SHIP_API_KEY bearer gate (trust on first use)',
   'api/mcp/[transport]/route.ts': 'MCP access-token bearer (resolveAccessToken)',
@@ -140,6 +143,11 @@ const PUBLIC: Record<string, string> = {
     "posts with the SETUP_SECRET from the app's environment (lib/setup-secret.ts), " +
     'and the page redirects home once a provider exists',
   'api/auth/oidc/login/route.ts': 'starts the OIDC redirect — the thing that creates sessions',
+  'api/auth/sign-in/[provider]/route.ts':
+    'starts the redirect to a provider the organization offers beside its own; throttled like ' +
+    'the OIDC start',
+  'sign-in/page.tsx':
+    'where a signed-out person picks how to sign in; it shows only which providers are offered',
   'api/cli/sign-ins/route.ts':
     'a machine asks to be signed in — there is no session yet; it only makes a row that waits ' +
     'for a signed-in person to accept it, capped in how many may wait (lib/cli/sign-in.ts)',

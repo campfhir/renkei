@@ -16,7 +16,9 @@ import {
   clearIdpGroups,
 } from '@/lib/identity';
 import { recordAuditEvent } from '@/lib/audit-events';
-import { oidcDiscoveryUrl } from '@/lib/oidc-discovery';
+import { discoverOidc, entraEndpoints, type OidcEndpoints } from '@/lib/sign-in/discovery';
+import { verifiedIdToken } from '@/lib/sign-in/id-token';
+import { personForOrganizationLogin } from '@/lib/sign-in/logins';
 import { safeFetch, assertPublicHttpsUrl, BlockedUrlError } from '@/lib/safe-fetch';
 import { verifyIdTokenClaims } from '@/lib/oidc-id-token';
 import { safeReturnPath } from '@/lib/return-path';
@@ -28,24 +30,6 @@ interface OIDCTokenResponse {
   expires_in: number;
   refresh_token?: string;
   id_token?: string;
-}
-
-interface DecodedToken {
-  [key: string]: unknown;
-}
-
-function decodeJWT(token: string): DecodedToken | null {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-
-    // JWT segments are base64url, not base64: decoding as plain base64
-    // mishandles the '-' and '_' characters.
-    const decoded = Buffer.from(parts[1], 'base64url').toString('utf-8');
-    return JSON.parse(decoded);
-  } catch {
-    return null;
-  }
 }
 
 function isOIDCTokenResponse(data: unknown): data is OIDCTokenResponse {
@@ -125,44 +109,24 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'OIDC not configured' }, { status: 400 });
     }
 
-    // Fetch OIDC discovery document to get the token endpoint
-    const discoveryUrl = oidcDiscoveryUrl(oidc.issuer);
-    let tokenEndpoint: string;
-
-    console.log(`[OIDC] Fetching discovery from: ${discoveryUrl}`);
-
+    // The token endpoint and the signing keys, from the IdP's discovery
+    // document. SSRF-guarded like the login route: the issuer-derived fetch
+    // is constrained to a public https target.
+    let endpoints: OidcEndpoints;
     try {
-      // SSRF-guarded like the login route: constrain the issuer-derived fetch
-      // to a public https target.
-      const discoveryResponse = await safeFetch(discoveryUrl);
-      if (discoveryResponse.ok) {
-        const discovery = await discoveryResponse.json();
-        tokenEndpoint = discovery.token_endpoint;
-        console.log(`[OIDC] Discovery successful, using token endpoint: ${tokenEndpoint}`);
-      } else {
-        console.log(
-          `[OIDC] Discovery failed with status ${discoveryResponse.status}, using Azure AD fallback`
-        );
-        // For Azure AD specifically, use the OAuth2 v2.0 endpoint
-        // Strip trailing /v2.0 from issuer if present to avoid duplication
-        const baseIssuer = oidc.issuer.endsWith('/v2.0') ? oidc.issuer.slice(0, -5) : oidc.issuer;
-        tokenEndpoint = `${baseIssuer}/oauth2/v2.0/token`;
-      }
+      endpoints = (await discoverOidc(oidc.issuer)) ?? entraEndpoints(oidc.issuer);
     } catch (error) {
       logger.warn(
-        "a sign-in callback could not fetch the IdP's discovery document; falling back to the Azure AD v2.0 token endpoint: {error}",
+        "a sign-in callback could not fetch the IdP's discovery document; falling back to the Azure AD v2.0 endpoints: {error}",
         {
           component: 'auth/oidc',
           issuer: oidc.issuer,
-          discoveryUrl,
           error: error instanceof Error ? error.message : String(error),
         }
       );
-      // Fallback to Azure AD OAuth2 v2.0 endpoint
-      // Strip trailing /v2.0 from issuer if present to avoid duplication
-      const baseIssuer = oidc.issuer.endsWith('/v2.0') ? oidc.issuer.slice(0, -5) : oidc.issuer;
-      tokenEndpoint = `${baseIssuer}/oauth2/v2.0/token`;
+      endpoints = entraEndpoints(oidc.issuer);
     }
+    const tokenEndpoint = endpoints.tokenEndpoint;
 
     // Exchange code for token
     const originResult = await getOrigin(request);
@@ -213,6 +177,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           client_secret: oidc.clientSecret,
           code,
           redirect_uri: `${origin}/api/auth/oidc/callback`,
+          // The verifier the login step kept (PKCE); a sign-in begun before
+          // the app sent a challenge has none to present.
+          ...(pendingSignIn.codeVerifier ? { code_verifier: pendingSignIn.codeVerifier } : {}),
         }).toString(),
       });
     } catch (tokenFetchError) {
@@ -249,13 +216,28 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Invalid token response' }, { status: 400 });
     }
 
-    // The id_token is the only trustworthy source of the user's identity here.
-    // Without it we cannot say who this session belongs to, and a session with
-    // no subject would put us back to acting as an arbitrary account.
-    const decoded = tokenData.id_token ? decodeJWT(tokenData.id_token) : null;
-    const subject = typeof decoded?.sub === 'string' ? decoded.sub : null;
+    // The id_token is the only trustworthy source of the user's identity here,
+    // and only when the IdP's own key signed it: its claims are read from the
+    // verified token, never from one merely decoded. Without it we cannot say
+    // who this session belongs to, and a session with no subject would put us
+    // back to acting as an arbitrary account.
+    const verified = tokenData.id_token
+      ? await verifiedIdToken(tokenData.id_token, endpoints.jwksUri)
+      : null;
+    if (verified && !verified.ok) {
+      await pendingSignins.deleteByState(state);
+      logger.error(
+        "the IdP's id_token did not verify against the keys the IdP publishes at {jwksUri} ({reason}); nobody was signed in",
+        { component: 'auth/oidc', jwksUri: endpoints.jwksUri, reason: verified.reason }
+      );
+      const response = NextResponse.json({ error: 'Invalid id_token' }, { status: 400 });
+      response.cookies.delete('oidc_state');
+      return response;
+    }
+    const decoded = verified?.ok ? verified.claims : null;
+    const sub = typeof decoded?.sub === 'string' ? decoded.sub : null;
 
-    if (!subject) {
+    if (!sub) {
       logger.error(
         "the IdP's id_token carried no sub claim, so there is nobody to sign in; the browser saw an error",
         { component: 'auth/oidc' }
@@ -267,10 +249,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
     // `org:` is how the app names what the organization itself holds (a
     // service account's grant). No person may arrive under such a name.
-    if (isOrganizationSubject(subject)) {
+    if (isOrganizationSubject(sub)) {
       logger.error(
         "the IdP's id_token named a subject in the form the app keeps for the organization's own accounts, so nobody was signed in; the browser saw an error",
-        { component: 'auth/oidc', subject }
+        { component: 'auth/oidc', subject: sub }
       );
       return NextResponse.json(
         { error: 'Identity provider returned a subject this app cannot sign in' },
@@ -281,18 +263,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     // yet — so every line from here reads as a person, not a subject.
     signingIn = actorFields(
       actorFrom(
-        subject,
+        sub,
         typeof decoded?.name === 'string' ? decoded.name : null,
         typeof decoded?.email === 'string' ? decoded.email : null
       )
     );
-    const actor = signingIn;
+    let actor = signingIn;
 
-    // Validate the id_token's claims. The token is fetched over the TLS
-    // back-channel directly from the token endpoint, so signature verification
-    // is defense-in-depth (RFC 8725 permits omitting it for back-channel
-    // tokens); nonce, aud, iss, and exp are checked here because they catch
-    // replay and token-substitution that the back-channel alone does not.
+    // Validate the id_token's claims. The signature says the IdP wrote the
+    // token; nonce, aud, iss, and exp say it wrote it for this client and this
+    // sign-in, which catches replay and token-substitution.
     const claimError = verifyIdTokenClaims(decoded, {
       issuer: oidc.issuer,
       clientId: oidc.clientId,
@@ -342,6 +322,25 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           return NextResponse.json({ error: 'User role not authorized' }, { status: 403 });
         }
       }
+    }
+
+    // Which person this is. The first time the IdP vouches for someone they
+    // are the subject it names; from then on they are whoever holds that
+    // login (lib/sign-in/logins.ts). Fails closed: if the login cannot be
+    // read, nobody is signed in rather than somebody as the wrong person.
+    const claimedEmail =
+      typeof decoded?.email === 'string' && decoded.email.includes('@')
+        ? decoded.email.toLowerCase()
+        : null;
+    const subject = await personForOrganizationLogin(
+      { issuer: oidc.issuer, sub, email: claimedEmail },
+      new Date()
+    );
+    if (subject !== sub) {
+      signingIn = actorFields(
+        actorFrom(subject, typeof decoded?.name === 'string' ? decoded.name : null, claimedEmail)
+      );
+      actor = signingIn;
     }
 
     // Recorded only now, after the role check: a sign-in refused above

@@ -3872,6 +3872,92 @@ exports[`scenarios: s settings.set: inserts and replaces 1`] = `
 ]
 `;
 
+exports[`scenarios: s signInProviders.get: one registration, and one that is not there 1`] = `
+[
+  {
+    "clientId": "github-client",
+    "clientSecret": "sealed-github",
+    "enabled": false,
+    "provider": "github",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s signInProviders.list: every registration, by name 1`] = `
+[
+  {
+    "clientId": "github-client",
+    "clientSecret": "sealed-github",
+    "enabled": false,
+    "provider": "github",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  {
+    "clientId": "google-client",
+    "clientSecret": "sealed-google",
+    "enabled": true,
+    "provider": "google",
+    "updatedAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: s signInProviders.remove: forgets one, once 1`] = `
+[
+  true,
+  false,
+  [
+    "google",
+  ],
+]
+`;
+
+exports[`scenarios: s signInProviders.save: a first save needs a secret; a later one may keep it 1`] = `
+[
+  false,
+  true,
+  true,
+  true,
+  [
+    {
+      "clientId": "github-client",
+      "clientSecret": "sealed-github-2",
+      "enabled": true,
+      "provider": "github",
+      "updatedAt": {
+        "$date": "2026-01-01T00:13:00.000Z",
+      },
+    },
+    {
+      "clientId": "google-client-2",
+      "clientSecret": "sealed-google",
+      "enabled": false,
+      "provider": "google",
+      "updatedAt": {
+        "$date": "2026-01-01T00:12:00.000Z",
+      },
+    },
+    {
+      "clientId": "ms-client",
+      "clientSecret": "sealed-ms",
+      "enabled": true,
+      "provider": "microsoft",
+      "updatedAt": {
+        "$date": "2026-01-01T00:11:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
 exports[`scenarios: s spaces.appendMemory: appends and trims the oldest entries beyond keep 1`] = `
 {
   "bob": [

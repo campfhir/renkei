@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-01',
     entries: [
       {
+        kind: 'changed',
+        title: "Sign-in checks the identity provider's signature",
+        detail:
+          "Signing in now verifies that your organization's identity provider signed the sign-in token, against the keys the provider publishes. An administrator can also register the organization with Microsoft, Google and GitHub under Settings, General, as further ways to sign in for people who are given one.",
+      },
+      {
         kind: 'added',
         title: 'Send files and calendar events with an email',
         detail:

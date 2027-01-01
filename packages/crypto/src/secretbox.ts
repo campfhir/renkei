@@ -191,6 +191,7 @@ export const AAD_PURPOSE = {
   connectorConfig: 'connector-config',
   llmModelKey: 'llm-model-key',
   oidcClientSecret: 'oidc-client-secret',
+  signInProviderSecret: 'sign-in-provider-secret',
   knowledgeChunk: 'knowledge-chunk',
 } as const;
 
