@@ -12,7 +12,7 @@
  * proven on its own (lib/email-verification.ts).
  */
 
-import { createHash, randomBytes, randomUUID } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { getDataStore, type SignInAttemptRecord } from '@renkei/db';
 import { openInvite, personForInvitedAccount } from '@/lib/invites/invites';
 import { permissionsAtSignIn } from '@/lib/roles';
@@ -20,6 +20,7 @@ import { createSession, SESSION_TTL_SECONDS } from '@/lib/session';
 import { PASSWORD_ISSUER, PASSWORD_PROVIDER } from '../providers';
 import { hashPassword, passwordMatches } from './passwords';
 import { normalUsername, passwordProblem, usernameProblem } from './rules';
+import { hashToken } from './tokens';
 import { USERNAME_TAKEN, usernameTaken } from './usernames';
 import { hasSecondStep, secondStepsOf } from './second-step';
 
@@ -40,8 +41,6 @@ export const attemptCookieOptions = (maxAgeSeconds: number) => ({
   path: '/',
   maxAge: maxAgeSeconds,
 });
-
-const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /**
  * What a wrong username is checked against, so that a username nobody has

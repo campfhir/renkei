@@ -76,7 +76,12 @@ export async function GET(
     return response;
   };
 
-  // The person said no at the provider, or closed its page.
+  // The person said no at the provider, or closed its page. The provider's
+  // `error` is anyone's to send, and all it chooses is to stop: this
+  // branch signs nobody in and links nothing. It forgets the round trip
+  // this browser itself started (its state cookie must match) and goes
+  // back with "cancelled".
+  // codeql[js/user-controlled-bypass]
   if (searchParams.get('error')) {
     if (state && stateIsThisBrowsers(request, state)) {
       const left = await pendingSignins.findByState(state);

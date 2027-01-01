@@ -8,15 +8,15 @@
  * Whoever holds it can use it: only a hash of its token is kept.
  */
 
-import { createHash, randomBytes, randomUUID } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { getDataStore } from '@renkei/db';
 import { hashPassword } from './passwords';
 import { passwordProblem } from './rules';
+import { hashToken } from './tokens';
 
 export const RESET_HOURS = 24;
 const RESET_MS = RESET_HOURS * 60 * 60 * 1000;
 
-const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 export const resetPath = (token: string): string => `/sign-in/reset/${token}`;
 
 /** A link for this person's password, or null when they have no password. */

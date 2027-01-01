@@ -7,7 +7,12 @@
 import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'crypto';
 
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url');
-const sha256 = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest();
+// WebAuthn's own hashes (of the relying party's host and of the client
+// data), which the standard fixes as SHA-256. No password comes here, and
+// only tests use this file.
+const sha256 = (bytes: Uint8Array | string) =>
+  // codeql[js/insufficient-password-hash]
+  createHash('sha256').update(bytes).digest();
 
 // ── Just enough CBOR ──
 function head(major: number, n: number): Buffer {
