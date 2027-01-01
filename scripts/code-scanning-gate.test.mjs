@@ -99,6 +99,15 @@ test('a finding marked in the source is read from the scan as suppressed', () =>
   assert.equal(isSuppressed(alert(141, critical, spawnAt), suppressed), true);
 });
 
+test('a marked finding in a route folder named in brackets is found, though the scan writes its path as a URI', () => {
+  const path = 'apps/web/app/api/auth/sign-in/[provider]/callback/route.ts';
+  const sarif = scan([{ kind: 'inSource' }]);
+  sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri =
+    'apps/web/app/api/auth/sign-in/%5Bprovider%5D/callback/route.ts';
+  const suppressed = suppressedIn(sarif);
+  assert.equal(isSuppressed(alert(151, critical, { ...spawnAt, path }), suppressed), true);
+});
+
 test('a finding with no marker, or one suppressed some other way, is not', () => {
   assert.equal(suppressedIn(scan()).size, 0);
   assert.equal(suppressedIn(scan([{ kind: 'external' }])).size, 0);

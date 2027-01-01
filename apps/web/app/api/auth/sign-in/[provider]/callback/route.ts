@@ -83,10 +83,6 @@ export async function GET(
   // back with "cancelled".
   // codeql[js/user-controlled-bypass]
   if (searchParams.get('error')) {
-    // The state in the address against the state in this browser's cookie
-    // is the check itself: a round trip is forgotten only by the browser
-    // that started it.
-    // codeql[js/user-controlled-bypass]
     if (state && stateIsThisBrowsers(request, state)) {
       const left = await pendingSignins.findByState(state);
       await pendingSignins.deleteByState(state);
