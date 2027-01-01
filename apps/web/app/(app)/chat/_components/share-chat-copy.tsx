@@ -1,19 +1,22 @@
 'use client';
 
 /**
- * "Send a copy" in a chat's Share dialog: the chat as Markdown through
- * the device's share sheet (Messages, Mail, AirDrop, Save to Files), with
- * or without its tool calls. Drawn only where the browser has a share
- * sheet. The fetch is here; the rules are share-chat-copy.model.ts's.
+ * "Send a copy" in a chat's Share dialog: the chat as Markdown, with or
+ * without its tool calls. Copy puts it on the clipboard, Download saves
+ * the file (a DownloadLink, so the iOS home-screen app opens its share
+ * sheet), and where the browser has a share sheet Share hands the file
+ * to it (Messages, Mail, AirDrop, Save to Files). The fetch is here; the
+ * rules are share-chat-copy.model.ts's.
  */
 
 import { useEffect, useReducer, useState } from 'react';
 import { Switch, buttonClass } from '@renkei/ui';
+import DownloadLink from '@/components/download-link';
 import { clientLogger } from '@/lib/client-logger';
 import { exportFilename } from '@/lib/chat/export-markdown';
-import { exportHref } from './export-chat-dialog.model';
 import {
   canSendCopy,
+  exportHref,
   initialShareCopy,
   shareCopyReducer,
   shareKind,
@@ -26,9 +29,8 @@ export default function ShareChatCopy({ chatId, title }: { chatId: string; title
   );
   const { toolCalls } = state;
   useEffect(() => {
-    if (!offered) return;
     let live = true;
-    fetch(exportHref(chatId, { toolCalls }), { credentials: 'same-origin' })
+    fetch(exportHref(chatId, toolCalls), { credentials: 'same-origin' })
       .then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.text();
@@ -44,8 +46,19 @@ export default function ShareChatCopy({ chatId, title }: { chatId: string; title
     return () => {
       live = false;
     };
-  }, [offered, chatId, toolCalls]);
-  if (!offered) return null;
+  }, [chatId, toolCalls]);
+
+  const copy = () => {
+    if (state.text === null) return;
+    if (!navigator.clipboard) {
+      dispatch({ type: 'copyFailed' });
+      return;
+    }
+    navigator.clipboard.writeText(state.text).then(
+      () => dispatch({ type: 'copied' }),
+      () => dispatch({ type: 'copyFailed' })
+    );
+  };
 
   const send = () => {
     if (state.text === null) return;
@@ -66,23 +79,40 @@ export default function ShareChatCopy({ chatId, title }: { chatId: string; title
   return (
     <div>
       <p className="mb-1 text-xs font-medium text-gray-500">Send a copy</p>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="flex items-center gap-3">
-          <Switch
-            label="Include tool calls"
-            checked={toolCalls}
-            onChange={(on) => dispatch({ type: 'toolCallsSet', on })}
-          />
-          Include tool calls
-        </label>
+      <label className="flex items-center gap-3">
+        <Switch
+          label="Include tool calls"
+          checked={toolCalls}
+          onChange={(on) => dispatch({ type: 'toolCallsSet', on })}
+        />
+        Include tool calls
+      </label>
+      <div className="mt-2 flex flex-wrap gap-2">
         <button
           type="button"
           disabled={!canSendCopy(state)}
-          onClick={send}
+          onClick={copy}
           className={buttonClass('secondary')}
         >
-          Share as Markdown
+          {state.copied ? 'Copied' : 'Copy'}
         </button>
+        <DownloadLink
+          href={exportHref(chatId, toolCalls)}
+          filename={exportFilename(title)}
+          className={`${buttonClass('secondary')} data-[pending]:opacity-60`}
+        >
+          Download
+        </DownloadLink>
+        {offered ? (
+          <button
+            type="button"
+            disabled={!canSendCopy(state)}
+            onClick={send}
+            className={buttonClass('secondary')}
+          >
+            Share as Markdown
+          </button>
+        ) : null}
       </div>
       {state.error ? (
         <p role="alert" className="mt-2 text-red-600 dark:text-red-400">

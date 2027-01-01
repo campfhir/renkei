@@ -1,6 +1,6 @@
 /**
- * A chat as a Markdown file, for whoever may read it (owner or viewer):
- * the download behind the chat's Export dialog. `?tools=1` puts each
+ * A chat as a Markdown file, for its owner only: what "Send a copy" in
+ * the chat's Share dialog copies, downloads and shares. `?tools=1` puts each
  * reply's tool calls between its prose (lib/chat/export-markdown.ts).
  */
 
@@ -20,7 +20,7 @@ export async function GET(
   if (!ready.ok) return ready.response;
   const { session } = ready.context;
   const access = await resolveChatAccess(session.subject, chatId);
-  if (!access) return jsonError(404, 'not-found', 'No such chat');
+  if (!access || access.role !== 'owner') return jsonError(404, 'not-found', 'No such chat');
   const { chat, messages } = await loadChatView(access, session.subject);
   const markdown = chatMarkdown(chat.title, messages, {
     toolCalls: request.nextUrl.searchParams.get('tools') === '1',

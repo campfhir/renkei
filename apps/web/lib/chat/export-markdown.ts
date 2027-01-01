@@ -1,6 +1,6 @@
 /**
- * A whole chat as one Markdown document, for the chat's Export (the
- * dialog copies it, `…/chats/[chatId]/export` downloads it). Pure.
+ * A whole chat as one Markdown document, for "Send a copy" in the chat's
+ * Share dialog, served by `…/chats/[chatId]/export`. Pure.
  *
  * The title, then the thread in order: each of the person's messages
  * under "Prompt" with the names of the files sent with it, each reply

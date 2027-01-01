@@ -129,7 +129,6 @@ import type { AskableAgent } from '@/lib/chat/agent-ask-view';
 import { TemporaryChatMark, TemporaryChatToggle } from './temporary-chat';
 import OverflowMenu, { type OverflowItem } from './overflow-menu';
 import MoveChatDialog from './move-chat-dialog';
-import ExportChatDialog from './export-chat-dialog';
 import { rowActions } from './chat-nav.model';
 import VoiceMenu from './voice-menu';
 import VoiceMode, { type VoiceActivity, type VoiceSendTicket } from './voice-mode';
@@ -256,7 +255,6 @@ export default function ChatThread({
   const [error, setError] = useState<string | null>(null);
   const [share, setShare] = useState(false);
   const [moving, setMoving] = useState(false);
-  const [exporting, setExporting] = useState(false);
   // The task list (lib/chat/tasks/), opened from the More menu, and whether
   // the chat's model is suspended on it: the thread then watches for the
   // turn that wakes it, which no Send of this page started.
@@ -1435,10 +1433,6 @@ export default function ChatThread({
       });
     }
   }
-  // Whoever can read the chat can take it with them; an unreadable one has nothing to take.
-  if (state.messages.length > 0 && !chat.keyUnavailable) {
-    overflow.push({ label: 'Export', icon: ICONS.download, onSelect: () => setExporting(true) });
-  }
   if (isOwner) {
     overflow.push({
       label: 'Tool permissions',
@@ -2077,14 +2071,6 @@ export default function ChatThread({
               }}
             />
           </Modal>
-        ) : null}
-        {exporting ? (
-          <ExportChatDialog
-            chatId={chat.id}
-            title={chat.title}
-            messages={state.messages}
-            onClose={() => setExporting(false)}
-          />
         ) : null}
         {moving ? (
           <MoveChatDialog
