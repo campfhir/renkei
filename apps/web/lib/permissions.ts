@@ -155,9 +155,20 @@ export const PERMISSION_OF_SEGMENT: Record<string, Place> = {
   webhooks: 'any',
 };
 
+/**
+ * The few addresses that ask for something other than their first
+ * segment does.
+ */
+const PERMISSION_OF_ADDRESS: Record<string, Place> = {
+  // Every signed-in browser reports its own errors here; reading the logs is an administrator's.
+  '/api/logs/client': 'any',
+};
+
 /** What an address asks for, or null for one nothing here names. */
 export function permissionOfPath(pathname: string): Place | null {
-  const segments = pathname.split('?')[0]!.split('/').filter(Boolean);
+  const address = pathname.split('?')[0]!;
+  if (Object.hasOwn(PERMISSION_OF_ADDRESS, address)) return PERMISSION_OF_ADDRESS[address]!;
+  const segments = address.split('/').filter(Boolean);
   const api = segments[0] === 'api';
   // `/api` alone is no address of anything; `/` alone is home.
   if (api && segments.length === 1) return null;

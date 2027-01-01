@@ -31,6 +31,9 @@ describe('which permission an address asks for', () => {
     expect(permissionOfPath('/projects/abc')).toBe('projects.use');
     expect(permissionOfPath('/api/projects/abc/items?x=1')).toBe('projects.use');
     expect(permissionOfPath('/admin/access')).toBe('organization.manage');
+    // A browser reports its own errors, whoever is signed in; the logs themselves are not theirs.
+    expect(permissionOfPath('/api/logs/client')).toBe('any');
+    expect(permissionOfPath('/api/logs/search')).toBe('organization.manage');
   });
 
   it('puts the home page with chat, and asks nothing for a person’s own account', () => {

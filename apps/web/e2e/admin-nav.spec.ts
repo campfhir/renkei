@@ -121,7 +121,8 @@ test.describe('an operator', () => {
 test('someone who is not an operator gets no sidebar', async ({ page, person: _person }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const main = page.getByRole('main');
+  // The organization's pages are not theirs: they are sent to their own home.
   await page.goto(`/admin`);
-  await expect(main.getByRole('heading', { name: 'Operator access required' })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
   await expect(main.getByRole('navigation', { name: 'Organization areas' })).toHaveCount(0);
 });
