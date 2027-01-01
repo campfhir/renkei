@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Choosing a password from an invite. The address is the invite's. The
- * rules are set-password.model.ts's.
+ * Choosing a password from an invite. The username starts as the
+ * invite's address. The rules are set-password.model.ts's.
  */
 
 import { useReducer } from 'react';
@@ -11,8 +11,8 @@ import { sendJsonFull } from '@/lib/fetch-json';
 import { canSubmit, init, problem, reducer, requestBody } from './set-password.model';
 
 export default function SetPassword({ token, email }: { token: string; email: string }) {
-  const [state, dispatch] = useReducer(reducer, undefined, init);
-  const wrong = problem(state, email);
+  const [state, dispatch] = useReducer(reducer, email, init);
+  const wrong = problem(state);
 
   async function save() {
     dispatch({ type: 'sent' });
@@ -33,11 +33,9 @@ export default function SetPassword({ token, email }: { token: string; email: st
       className="space-y-3 text-left"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canSubmit(state, email)) void save();
+        if (canSubmit(state)) void save();
       }}
     >
-      {/* Lets a password manager file the new password under the address. */}
-      <input type="email" autoComplete="username" value={email} readOnly hidden />
       <div>
         <label className={labelClass} htmlFor="set-name">
           Name
@@ -48,6 +46,20 @@ export default function SetPassword({ token, email }: { token: string; email: st
           autoComplete="name"
           value={state.name}
           onChange={(event) => dispatch({ type: 'nameChanged', name: event.target.value })}
+        />
+      </div>
+      <div>
+        <label className={labelClass} htmlFor="set-username">
+          Username
+        </label>
+        <Input
+          id="set-username"
+          className="w-full"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={state.username}
+          onChange={(event) => dispatch({ type: 'usernameChanged', username: event.target.value })}
         />
       </div>
       <div>
@@ -81,7 +93,7 @@ export default function SetPassword({ token, email }: { token: string; email: st
           {wrong}
         </p>
       )}
-      <Button type="submit" size="lg" className="w-full" disabled={!canSubmit(state, email)}>
+      <Button type="submit" size="lg" className="w-full" disabled={!canSubmit(state)}>
         Continue
       </Button>
     </form>

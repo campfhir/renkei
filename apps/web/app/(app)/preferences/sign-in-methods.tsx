@@ -58,7 +58,8 @@ export default function SignInMethods({
   initial,
   linkable,
   passwordOffered,
-  email,
+  username,
+  suggested,
   linked,
 }: {
   initial: Methods;
@@ -66,8 +67,10 @@ export default function SignInMethods({
   linkable: string[];
   /** Whether the organization lets people sign in with a password. */
   passwordOffered: boolean;
-  /** The address a password is typed with, or the account's for someone with no password yet. */
-  email: string;
+  /** The username the person's password is typed with; empty when they have no password. */
+  username: string;
+  /** What a first password's username starts as: the account's address. */
+  suggested: string;
   /** What came of a link just made, from the page's address. */
   linked: string | undefined;
 }) {
@@ -150,8 +153,8 @@ export default function SignInMethods({
               )}
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{labelOf(login.provider)}</span>
-                {login.email && (
-                  <span className="block truncate text-sm text-gray-500">{login.email}</span>
+                {login.name && (
+                  <span className="block truncate text-sm text-gray-500">{login.name}</span>
                 )}
               </span>
               {login.provider === 'password' && (
@@ -184,7 +187,7 @@ export default function SignInMethods({
                 variant="secondary"
                 size="sm"
                 disabled={state.busy}
-                onClick={() => dispatch({ type: 'newPasswordOpened', email })}
+                onClick={() => dispatch({ type: 'newPasswordOpened', username: suggested })}
               >
                 Add password
               </Button>
@@ -311,12 +314,12 @@ export default function SignInMethods({
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
-              if (canChangePassword(state, email)) {
+              if (canChangePassword(state, username)) {
                 void change(`${BASE}/password`, 'POST', passwordBody(state));
               }
             }}
           >
-            <input type="email" autoComplete="username" value={email} readOnly hidden />
+            <input type="text" autoComplete="username" value={username} readOnly hidden />
             {(
               [
                 ['current', 'Current password', 'current-password'],
@@ -342,11 +345,11 @@ export default function SignInMethods({
             ))}
             {dialogError || (
               <p role="alert" className="text-sm text-red-700 empty:hidden dark:text-red-400">
-                {newPasswordProblem(state, email)}
+                {newPasswordProblem(state, username)}
               </p>
             )}
             <div className="flex justify-end">
-              <Button type="submit" disabled={!canChangePassword(state, email)}>
+              <Button type="submit" disabled={!canChangePassword(state, username)}>
                 Change
               </Button>
             </div>
@@ -366,16 +369,19 @@ export default function SignInMethods({
             }}
           >
             <div>
-              <label className={labelClass} htmlFor="new-password-email">
-                Email
+              <label className={labelClass} htmlFor="new-password-username">
+                Username
               </label>
               <Input
-                id="new-password-email"
-                type="email"
+                id="new-password-username"
                 className="w-full"
                 autoComplete="username"
-                value={dialog.email}
-                onChange={(event) => dispatch({ type: 'emailTyped', email: event.target.value })}
+                autoCapitalize="none"
+                spellCheck={false}
+                value={dialog.username}
+                onChange={(event) =>
+                  dispatch({ type: 'usernameTyped', username: event.target.value })
+                }
               />
             </div>
             {(
@@ -402,7 +408,7 @@ export default function SignInMethods({
             ))}
             {dialogError || (
               <p role="alert" className="text-sm text-red-700 empty:hidden dark:text-red-400">
-                {newPasswordProblem(state, email)}
+                {newPasswordProblem(state, username)}
               </p>
             )}
             <div className="flex justify-end">

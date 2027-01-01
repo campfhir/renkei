@@ -306,6 +306,7 @@ export const EXPECTED_MIGRATIONS = [
   '280-password-logins',
   '281-password-resets',
   '282-email-checks',
+  '283-usernames-and-verified-email',
 ];
 
 export interface MigrationStatus {

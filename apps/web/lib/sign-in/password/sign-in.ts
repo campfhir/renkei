@@ -7,9 +7,9 @@
  * once they have set one up. Five wrong tries in a row, of the password
  * or of the second step, lock the login for fifteen minutes.
  *
- * A password login is made through an invite and nowhere else: the
- * address is the one the invite was made for, so nobody picks an address
- * that is someone else's.
+ * A password is typed with a username the person chose, matched
+ * whatever its case. It is not their email: that is the person's, and is
+ * proven on its own (lib/email-verification.ts).
  */
 
 import { createHash, randomBytes, randomUUID } from 'crypto';
@@ -19,7 +19,8 @@ import { permissionsAtSignIn } from '@/lib/roles';
 import { createSession, SESSION_TTL_SECONDS } from '@/lib/session';
 import { PASSWORD_ISSUER, PASSWORD_PROVIDER } from '../providers';
 import { hashPassword, passwordMatches } from './passwords';
-import { passwordProblem } from './rules';
+import { normalUsername, passwordProblem, usernameProblem } from './rules';
+import { USERNAME_TAKEN, usernameTaken } from './usernames';
 import { hasSecondStep, secondStepsOf } from './second-step';
 
 /** The cookie an attempt's token is kept in while its second step is awaited. */
@@ -41,11 +42,9 @@ export const attemptCookieOptions = (maxAgeSeconds: number) => ({
 });
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-/** An address as a credential is kept under. */
-export const normalEmail = (email: string): string => email.trim().toLowerCase();
 
 /**
- * What a wrong address is checked against, so that an address nobody has
+ * What a wrong username is checked against, so that a username nobody has
  * takes as long to refuse as a wrong password does.
  */
 let nobody: Promise<string> | null = null;
@@ -78,13 +77,13 @@ export type PasswordChecked =
   | { ok: true; subject: string; token: string; next: string }
   | { ok: false; reason: 'wrong' | 'locked' };
 
-/** Check an address and a password. Right, the second step is next. */
+/** Check a username and a password. Right, the second step is next. */
 export async function checkPassword(
-  input: { email: string; password: string; returnPath: string | null },
+  input: { username: string; password: string; returnPath: string | null },
   now: Date
 ): Promise<PasswordChecked> {
   const store = getDataStore().passwordLogins;
-  const credential = await store.credentialByEmail(normalEmail(input.email));
+  const credential = await store.credentialByUsername(normalUsername(input.username));
   if (credential?.lockedUntil && credential.lockedUntil > now) {
     return { ok: false, reason: 'locked' };
   }
@@ -108,24 +107,32 @@ export type PasswordMade =
 
 /**
  * Make the password login an invite offers: a new person, marked
- * external, whose address is the invite's. The invite is not used up
+ * external, whose address is the invite's and whose username is the one
+ * they chose (the invite's address when they chose none). The invite is not used up
  * here; they join once they are signed in, second step and all.
  */
 export async function makePasswordLogin(
-  input: { inviteToken: string; name: string; password: string; invitePath: string },
+  input: {
+    inviteToken: string;
+    name: string;
+    username?: string;
+    password: string;
+    invitePath: string;
+  },
   now: Date
 ): Promise<PasswordMade> {
   const open = await openInvite(input.inviteToken, now);
   if (!open) return { ok: false, status: 410, error: 'This invite is no longer valid.' };
-  const email = normalEmail(open.invite.email);
-  const problem = passwordProblem(input.password, email);
+  const email = open.invite.email.trim().toLowerCase();
+  const username = normalUsername(input.username ?? email);
+  const problem = usernameProblem(username) ?? passwordProblem(input.password, username);
   if (problem) return { ok: false, status: 400, error: problem };
   const name = input.name.trim().slice(0, 120);
   if (!name) return { ok: false, status: 400, error: 'Say what to call you.' };
 
   const store = getDataStore().passwordLogins;
-  const taken = { ok: false as const, status: 409, error: 'This address already has a password.' };
-  if (await store.credentialByEmail(email)) return taken;
+  const taken = { ok: false as const, status: 409, error: USERNAME_TAKEN };
+  if (await usernameTaken(username, null)) return taken;
 
   const passwordHash = await hashPassword(input.password);
   const account = {
@@ -135,7 +142,7 @@ export async function makePasswordLogin(
   };
   const subject = await personForInvitedAccount(account, email, name, now);
   const login = await getDataStore().logins.find(account);
-  if (!login || !(await store.createCredential({ loginId: login.id, email, passwordHash }))) {
+  if (!login || !(await store.createCredential({ loginId: login.id, username, passwordHash }))) {
     return taken;
   }
   const attempt = await startAttempt(subject, login.id, input.invitePath, now);

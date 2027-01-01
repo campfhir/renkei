@@ -45,7 +45,7 @@ export async function createPasswordReset(
 export async function openPasswordReset(
   token: string,
   now: Date
-): Promise<{ id: string; loginId: string; subject: string; email: string } | null> {
+): Promise<{ id: string; loginId: string; subject: string; username: string } | null> {
   const reset = await getDataStore().passwordLogins.reset(hashToken(token));
   if (!reset || reset.usedAt || reset.expiresAt <= now) return null;
   return reset;
@@ -68,7 +68,7 @@ export async function resetPassword(
   const store = getDataStore();
   const reset = await openPasswordReset(token, now);
   if (!reset) return { ok: false, status: 410, error: RESET_OVER };
-  const problem = passwordProblem(password, reset.email);
+  const problem = passwordProblem(password, reset.username);
   if (problem) return { ok: false, status: 400, error: problem };
   const passwordHash = await hashPassword(password);
   // Used up before the password changes: two presses change it once.

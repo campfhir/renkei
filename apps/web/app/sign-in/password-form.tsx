@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Signing in with an address and a password, on the sign-in page. A
+ * Signing in with a username and a password, on the sign-in page. A
  * right pair goes on to the second step. The rules are
  * password-form.model.ts's.
  */
@@ -37,16 +37,18 @@ export default function PasswordForm({ redirect }: { redirect: string | undefine
       }}
     >
       <div>
-        <label className={labelClass} htmlFor="sign-in-email">
-          Email
+        <label className={labelClass} htmlFor="sign-in-username">
+          Username
         </label>
         <Input
-          id="sign-in-email"
-          type="email"
+          id="sign-in-username"
+          type="text"
           className="w-full"
           autoComplete="username"
-          value={state.email}
-          onChange={(event) => dispatch({ type: 'emailChanged', email: event.target.value })}
+          autoCapitalize="none"
+          spellCheck={false}
+          value={state.username}
+          onChange={(event) => dispatch({ type: 'usernameChanged', username: event.target.value })}
         />
       </div>
       <div>

@@ -83,7 +83,7 @@ test('someone invited chooses a password, sets a second step up, joins, and sign
     await signInReady(guest);
     const next = guest.getByRole('button', { name: 'Continue' });
     await expect(next).toBeDisabled();
-    await guest.getByLabel('Name').fill(`Mira ${tag}`);
+    await guest.getByLabel('Name', { exact: true }).fill(`Mira ${tag}`);
     await guest.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await guest.getByLabel('Password again').fill(PASSWORD);
     await next.click();
@@ -117,6 +117,33 @@ test('someone invited chooses a password, sets a second step up, joins, and sign
     await expect(guest).toHaveURL(new RegExp(`${link}$`));
     await expect(guest.getByTestId('invite-account')).toContainText(`Mira ${tag}`);
     await guest.getByRole('button', { name: 'Join' }).click();
+
+    // ── Until their email is verified they reach only their preferences ──
+    await expect(guest).toHaveURL(/\/preferences/);
+    await expect(guest.getByTestId('email-unverified').filter({ visible: true })).toBeVisible();
+    const refused = await guest.request.get(`/api/projects/${projectId}`);
+    expect(
+      refused.status(),
+      'the project is closed to an unverified person'
+    ).toBeGreaterThanOrEqual(401);
+
+    // ── An administrator says the address is theirs ──
+    await page.goto('/admin/access');
+    await hydrated(page);
+    const people = page.getByRole('main');
+    const mark = people
+      .getByRole('row')
+      .filter({ hasText: `Mira ${tag}` })
+      .getByRole('button', { name: 'Mark verified' });
+    const vouched = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/verify-email') && response.request().method() === 'POST'
+    );
+    await mark.click();
+    expect((await vouched).status()).toBe(200);
+    await expect(mark).toBeHidden();
+
+    await guest.goto(`/projects/${projectId}`);
     await expect(guest).toHaveURL(new RegExp(`/projects/${projectId}`));
     await expect(guest.getByRole('main').getByText(projectName).first()).toBeVisible();
     expect(
@@ -129,10 +156,10 @@ test('someone invited chooses a password, sets a second step up, joins, and sign
     await guest.goto(`/sign-in?redirect=${encodeURIComponent(`/projects/${projectId}`)}`);
     await signInReady(guest);
     const form = guest.getByRole('main');
-    await form.getByLabel('Email').fill(email);
+    await form.getByLabel('Username').fill(email.toUpperCase());
     await form.getByLabel('Password').fill('not the password at all');
     await form.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(form.getByRole('alert')).toHaveText('Wrong email or password.');
+    await expect(form.getByRole('alert')).toHaveText('Wrong username or password.');
     await form.getByLabel('Password').fill(PASSWORD);
     await form.getByRole('button', { name: 'Sign in', exact: true }).click();
 

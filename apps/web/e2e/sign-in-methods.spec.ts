@@ -64,7 +64,8 @@ test('someone with a password manages how they sign in, and an administrator res
   const guest = await visitor.newPage();
   try {
     const registered = await visitor.request.post('/api/auth/password/register', {
-      data: { token, name: `Noor ${tag}`, password: PASSWORD },
+      // A username of their own: it is not their email.
+      data: { token, name: `Noor ${tag}`, username: `Noor-${tag}`, password: PASSWORD },
     });
     expect(registered.status(), await registered.text()).toBe(200);
     const begun = await visitor.request.post('/api/auth/password/enroll', {
@@ -90,7 +91,7 @@ test('someone with a password manages how they sign in, and an administrator res
     await expect(key).toHaveCount(0);
     const main = guest.getByRole('main');
     const login = main.getByTestId('login-password');
-    await expect(login).toContainText(email);
+    await expect(login).toContainText(`noor-${tag}`);
     await expect(login.getByRole('button', { name: 'Remove' })).toBeDisabled();
     const app = main.getByTestId('second-step-totp');
     await expect(app).toContainText('On');
@@ -168,7 +169,7 @@ test('someone with a password manages how they sign in, and an administrator res
 
     await guest.goto(resetLink.pathname);
     await expect(guest.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
-    await expect(guest.getByTestId('reset-email')).toHaveText(email);
+    await expect(guest.getByTestId('reset-username')).toHaveText(`noor-${tag}`);
     await signInReady(guest);
     const save = guest.getByRole('button', { name: 'Save' });
     await expect(save).toBeDisabled();
@@ -186,7 +187,7 @@ test('someone with a password manages how they sign in, and an administrator res
       'a link works once'
     ).toBeVisible();
     const second = await visitor.request.post('/api/auth/password', {
-      data: { email, password: RESET_PASSWORD },
+      data: { username: `NOOR-${tag}`, password: RESET_PASSWORD },
     });
     expect((await second.json()).next, 'the link signs nobody in: the second step is next').toBe(
       '/sign-in/verify'
@@ -201,7 +202,7 @@ test('someone with a password manages how they sign in, and an administrator res
     await expect(row.getByText('Reset', { exact: true })).toBeVisible();
 
     const again = await visitor.request.post('/api/auth/password', {
-      data: { email, password: RESET_PASSWORD },
+      data: { username: `NOOR-${tag}`, password: RESET_PASSWORD },
     });
     expect((await again.json()).next, 'their next sign-in sets a second step up').toBe(
       '/sign-in/secure'

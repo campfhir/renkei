@@ -18,6 +18,7 @@ import { randomUUID } from 'crypto';
 import { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
+import { vouchForEmail } from '@/lib/email-verification';
 import { createInvite, inviteTokenOfPath } from '@/lib/invites/invites';
 import { createSession, sessionCookieName } from '@/lib/session';
 import { saveSignInRegistration } from '@/lib/sign-in/registrations';
@@ -243,9 +244,12 @@ describe('a sign-in that left from an invite’s page', () => {
     expect(await store.identities.get(subject)).toMatchObject({ displayName: 'Ann' });
     expect(await store.identities.externalSubjects()).toEqual([subject]);
     expect(await store.projects.member(projectId, subject)).toMatchObject({ role: 'stakeholder' });
-    expect(
-      (await store.sessions.find(response.cookies.get('renkei_session')!.value))?.permissions
-    ).toEqual(['projects.use']);
+    // They hold the Guest role, and nothing of it until their email is proven.
+    const permissions = async () =>
+      (await store.sessions.find(response.cookies.get('renkei_session')!.value))?.permissions;
+    expect(await permissions()).toEqual([]);
+    expect(await vouchForEmail(subject, new Date())).toBe('verified');
+    expect(await permissions()).toEqual(['projects.use']);
   });
 
   it('puts a person who already has the account on the project as themselves', async () => {

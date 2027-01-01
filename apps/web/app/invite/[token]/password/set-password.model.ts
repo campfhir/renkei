@@ -1,12 +1,14 @@
 /**
- * Choosing a password from an invite: a name, the password, and the
- * password again. The address is the invite's and is not typed.
+ * Choosing a password from an invite: a name, the username the password
+ * is typed with (the invite's address to start, theirs to change), the
+ * password, and the password again.
  */
 
-import { passwordProblem } from '@/lib/sign-in/password/rules';
+import { passwordProblem, usernameProblem } from '@/lib/sign-in/password/rules';
 
 export interface SetPasswordState {
   name: string;
+  username: string;
   password: string;
   again: string;
   busy: boolean;
@@ -15,13 +17,15 @@ export interface SetPasswordState {
 
 export type SetPasswordAction =
   | { type: 'nameChanged'; name: string }
+  | { type: 'usernameChanged'; username: string }
   | { type: 'passwordChanged'; password: string }
   | { type: 'againChanged'; again: string }
   | { type: 'sent' }
   | { type: 'refused'; error: string };
 
-export const init = (): SetPasswordState => ({
+export const init = (email: string): SetPasswordState => ({
   name: '',
+  username: email,
   password: '',
   again: '',
   busy: false,
@@ -32,6 +36,8 @@ export function reducer(state: SetPasswordState, action: SetPasswordAction): Set
   switch (action.type) {
     case 'nameChanged':
       return { ...state, name: action.name };
+    case 'usernameChanged':
+      return { ...state, username: action.username, error: null };
     case 'passwordChanged':
       return { ...state, password: action.password, error: null };
     case 'againChanged':
@@ -45,26 +51,30 @@ export function reducer(state: SetPasswordState, action: SetPasswordAction): Set
 
 /**
  * What is wrong with what was typed so far, or null: the server's
- * refusal first, then the password's own rule once one is typed, then a
- * second typing that differs.
+ * refusal first, then the username's rule, then the password's own once
+ * one is typed, then a second typing that differs.
  */
-export function problem(state: SetPasswordState, email: string): string | null {
+export function problem(state: SetPasswordState): string | null {
   if (state.error) return state.error;
+  const name = usernameProblem(state.username);
+  if (name) return name;
   if (state.password === '') return null;
-  const rule = passwordProblem(state.password, email);
+  const rule = passwordProblem(state.password, state.username);
   if (rule) return rule;
   if (state.again !== '' && state.again !== state.password) return 'The two passwords differ.';
   return null;
 }
 
-export const canSubmit = (state: SetPasswordState, email: string): boolean =>
+export const canSubmit = (state: SetPasswordState): boolean =>
   !state.busy &&
   state.name.trim() !== '' &&
-  passwordProblem(state.password, email) === null &&
+  usernameProblem(state.username) === null &&
+  passwordProblem(state.password, state.username) === null &&
   state.again === state.password;
 
 export const requestBody = (state: SetPasswordState, token: string) => ({
   token,
   name: state.name.trim(),
+  username: state.username.trim(),
   password: state.password,
 });

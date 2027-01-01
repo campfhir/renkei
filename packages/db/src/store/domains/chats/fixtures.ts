@@ -97,6 +97,7 @@ export function identityRow(
 ): Row<'identities'> {
   return {
     display_name: null,
+    email_verified_at: null,
     idp_groups: [],
     external: false,
     created_at: at(0),

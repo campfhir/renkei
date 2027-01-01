@@ -21,7 +21,8 @@ export type AdminResult =
  * Give the Administrator role to the person with this subject or, failing
  * that, this sign-in email (exactly, and only when one person has it).
  * They must have signed in once: there is nobody to give a role to
- * before. The sessions they hold are administrators' from their next
+ * before. Their email is taken as proven, since an administrator with an
+ * unproven one could do nothing. The sessions they hold are administrators' from their next
  * request.
  */
 export async function makeAdministrator(
@@ -42,6 +43,10 @@ export async function makeAdministrator(
   const already = given.includes(role.id);
   if (!already) {
     await store.roles.give({ subject, roleIds: [...given, role.id], by: GIVEN_BY_CLI, at: now });
+  }
+  // An administrator whose address is not proven would hold nothing: the tool vouches for it.
+  if (!(await store.identities.emailVerifiedAt(subject))) {
+    await store.identities.setEmailVerified(subject, identity.email, now);
   }
   // The two names older checks in the app ask by (lib/permissions.ts `legacyRoles`).
   const sessions = await store.sessions.setAccess(

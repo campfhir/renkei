@@ -1,24 +1,24 @@
 /**
- * The address-and-password form on the sign-in page. A right pair goes on
- * to the second step; a wrong one keeps the address and clears the
+ * The username-and-password form on the sign-in page. A right pair goes on
+ * to the second step; a wrong one keeps the username and clears the
  * password.
  */
 
 export interface PasswordFormState {
-  email: string;
+  username: string;
   password: string;
   busy: boolean;
   error: string | null;
 }
 
 export type PasswordFormAction =
-  | { type: 'emailChanged'; email: string }
+  | { type: 'usernameChanged'; username: string }
   | { type: 'passwordChanged'; password: string }
   | { type: 'sent' }
   | { type: 'refused'; error: string };
 
 export const init = (): PasswordFormState => ({
-  email: '',
+  username: '',
   password: '',
   busy: false,
   error: null,
@@ -26,8 +26,8 @@ export const init = (): PasswordFormState => ({
 
 export function reducer(state: PasswordFormState, action: PasswordFormAction): PasswordFormState {
   switch (action.type) {
-    case 'emailChanged':
-      return { ...state, email: action.email };
+    case 'usernameChanged':
+      return { ...state, username: action.username };
     case 'passwordChanged':
       return { ...state, password: action.password };
     case 'sent':
@@ -38,11 +38,11 @@ export function reducer(state: PasswordFormState, action: PasswordFormAction): P
 }
 
 export const canSubmit = (state: PasswordFormState): boolean =>
-  !state.busy && state.email.trim() !== '' && state.password !== '';
+  !state.busy && state.username.trim() !== '' && state.password !== '';
 
 export function requestBody(state: PasswordFormState, redirect: string | undefined) {
   return {
-    email: state.email.trim(),
+    username: state.username.trim(),
     password: state.password,
     ...(redirect ? { redirect } : {}),
   };

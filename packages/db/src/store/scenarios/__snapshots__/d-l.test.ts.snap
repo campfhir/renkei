@@ -2013,6 +2013,16 @@ exports[`scenarios: d-l identities.distinctGroups: each group once, collated 1`]
 ]
 `;
 
+exports[`scenarios: d-l identities.emailVerifiedAt: when an address was proven; null for one that was not, and for a stranger 1`] = `
+[
+  {
+    "$date": "2030-01-01T00:00:00.000Z",
+  },
+  null,
+  null,
+]
+`;
+
 exports[`scenarios: d-l identities.externalSubjects: nobody until someone is marked 1`] = `[]`;
 
 exports[`scenarios: d-l identities.findByEmail: exact email; an email two subjects share finds nobody 1`] = `
@@ -2102,6 +2112,22 @@ exports[`scenarios: d-l identities.listBySubjects: known ones among the asked, d
 ]
 `;
 
+exports[`scenarios: d-l identities.setEmailVerified: records the address as the person’s and proven; nobody for an unknown subject 1`] = `
+{
+  "at": {
+    "$date": "2030-02-01T00:00:00.000Z",
+  },
+  "row": {
+    "displayName": null,
+    "email": "cy@work.test",
+    "idpGroups": [],
+    "subject": "v-c",
+  },
+  "set": true,
+  "unknown": false,
+}
+`;
+
 exports[`scenarios: d-l identities.setExternal: marks one person, and unmarks; nobody for an unknown subject 1`] = `
 {
   "after": [],
@@ -2111,6 +2137,23 @@ exports[`scenarios: d-l identities.setExternal: marks one person, and unmarks; n
   "marked": true,
   "unknown": false,
   "unmarked": true,
+}
+`;
+
+exports[`scenarios: d-l identities.unverifiedSubjects: everyone whose address is not proven, ascending 1`] = `
+[
+  "v-c",
+  "v-d",
+]
+`;
+
+exports[`scenarios: d-l identities.upsert: a proven address stays proven through a sign-in, its case aside, and is unproven once it changes 1`] = `
+{
+  "changed": null,
+  "newcomer": null,
+  "same": {
+    "$date": "2030-01-01T00:00:00.000Z",
+  },
 }
 `;
 
@@ -2130,6 +2173,14 @@ exports[`scenarios: d-l identities.upsert: inserts a newcomer and replaces an ex
     "idpGroups": [],
     "subject": "s-a",
   },
+]
+`;
+
+exports[`scenarios: d-l identities.verifiedEmailHolder: who has proven an address, its case aside; nobody for one merely recorded 1`] = `
+[
+  "v-a",
+  null,
+  null,
 ]
 `;
 

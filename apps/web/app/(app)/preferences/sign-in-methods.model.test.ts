@@ -20,7 +20,7 @@ import {
 } from './sign-in-methods.model';
 
 const EMAIL = 'ann@partner.test';
-const login = (id: string, provider: string) => ({ id, provider, email: EMAIL, lastUsedAt: null });
+const login = (id: string, provider: string) => ({ id, provider, name: EMAIL, lastUsedAt: null });
 const passkey = (id: string) => ({
   id,
   name: 'Passkey',
@@ -151,37 +151,41 @@ describe('how you sign in, in Preferences', () => {
     expect(canAddPassword(init(methods()), true)).toBe(false);
   });
 
-  it('a first password starts with the account’s address, which is theirs to change', () => {
+  it('a first password has a username, the account’s address to start and theirs to change', () => {
     const google = methods({ logins: [login('l2', 'google')], password: false });
     const typed = (next: string, again: string) =>
       after(
         google,
-        { type: 'newPasswordOpened', email: 'ann@gmail.test' },
+        { type: 'newPasswordOpened', username: 'ann@gmail.test' },
         { type: 'passwordTyped', field: 'next', value: next },
         { type: 'passwordTyped', field: 'again', value: again }
       );
-    expect(typed('', '').dialog).toMatchObject({ kind: 'newPassword', email: 'ann@gmail.test' });
+    expect(typed('', '').dialog).toMatchObject({ kind: 'newPassword', username: 'ann@gmail.test' });
     expect(canSaveNewPassword(typed('short', 'short'))).toBe(false);
-    expect(newPasswordProblem(typed('correct horse battery', 'nope'), EMAIL)).toBe(
+    expect(newPasswordProblem(typed('correct horse battery', 'nope'), '')).toBe(
       'The two passwords differ.'
     );
     const good = typed('correct horse battery', 'correct horse battery');
     expect(canSaveNewPassword(good)).toBe(true);
     expect(newPasswordBody(good)).toEqual({
-      email: 'ann@gmail.test',
+      username: 'ann@gmail.test',
       password: 'correct horse battery',
     });
     expect(passwordBody(good)).toBeNull();
 
-    const other = reducer(good, { type: 'emailTyped', email: ' Ann@Work.test ' });
+    const other = reducer(good, { type: 'usernameTyped', username: ' Ann.Lee ' });
+    expect(canSaveNewPassword(other)).toBe(true);
     expect(newPasswordBody(other)).toEqual({
-      email: 'Ann@Work.test',
+      username: 'Ann.Lee',
       password: 'correct horse battery',
     });
-    expect(canSaveNewPassword(reducer(good, { type: 'emailTyped', email: 'not an address' }))).toBe(
-      false
-    );
-    expect(canSaveNewPassword(reducer(good, { type: 'emailTyped', email: '' }))).toBe(false);
+
+    const spaced = reducer(good, { type: 'usernameTyped', username: 'ann lee' });
+    expect(canSaveNewPassword(spaced)).toBe(false);
+    expect(newPasswordProblem(spaced, '')).toBe('A username has no spaces.');
+    const short = reducer(good, { type: 'usernameTyped', username: 'a' });
+    expect(newPasswordProblem(short, '')).toBe('Use at least 3 characters.');
+    expect(canSaveNewPassword(short)).toBe(false);
   });
 
   it('sets an app up: the key to read or copy, then its first code', () => {

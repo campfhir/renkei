@@ -2,9 +2,9 @@
  * Your own password.
  *
  *   POST { current, next } → { methods }   change it, knowing the current one
- *   PUT  { email, password } → { methods } a first one, for someone who signs in another way
+ *   PUT  { username, password } → { methods } a first one, for someone who signs in another way
  *
- * A first password is typed with an address the person chooses, matched
+ * A first password is typed with a username the person chooses, matched
  * whatever its case, and is given only to someone who already has a
  * second step.
  */
@@ -46,10 +46,10 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   if (session instanceof NextResponse) return session;
   if (!(await passwordSignInOffered())) return refuse(404, 'Not found');
   const body = recordOrNull(await request.json().catch(() => null));
-  if (!isString(body?.email) || !isString(body?.password)) {
-    return refuse(400, 'An email address and a password are required.');
+  if (!isString(body?.username) || !isString(body?.password)) {
+    return refuse(400, 'A username and a password are required.');
   }
-  const changed = await addPassword(session.subject, body.email, body.password);
+  const changed = await addPassword(session.subject, body.username, body.password);
   if (changed.ok) {
     recordAuditEvent({
       actorSubject: session.subject,

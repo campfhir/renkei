@@ -81,7 +81,7 @@ beforeEach(async () => {
   loginId = login.id;
   await store.passwordLogins.createCredential({
     loginId,
-    email: EMAIL,
+    username: EMAIL,
     passwordHash: await hashPassword(PASSWORD),
   });
   signIn('ann');
@@ -123,7 +123,7 @@ describe('changing how you sign in', () => {
       new Date()
     );
     expect(await (await GET()).json()).toMatchObject({
-      methods: { logins: [{ provider: 'password', email: EMAIL }], password: true, totp: false },
+      methods: { logins: [{ provider: 'password', name: EMAIL }], password: true, totp: false },
       linkable: ['google'],
     });
   });
@@ -301,18 +301,18 @@ describe('a first password and a forgotten one', () => {
       email: 'cy@gmail.test',
     });
     signIn('cy');
-    const early = await firstPassword(put({ email: 'Cy@Gmail.test', password: PASSWORD }));
+    const early = await firstPassword(put({ username: 'Cy@Gmail.test', password: PASSWORD }));
     expect(early.status).toBe(409);
     expect((await early.json()).error).toBe('Add a passkey or an authenticator app first.');
 
     await appSetUp();
-    const added = await firstPassword(put({ email: 'Cy@Gmail.test', password: PASSWORD }));
+    const added = await firstPassword(put({ username: 'Cy@Gmail.test', password: PASSWORD }));
     expect((await added.json()).methods).toMatchObject({ password: true, totp: true });
 
     await setPasswordSignIn(false, new Date());
-    expect((await firstPassword(put({ email: 'Cy@Gmail.test', password: PASSWORD }))).status).toBe(
-      404
-    );
+    expect(
+      (await firstPassword(put({ username: 'Cy@Gmail.test', password: PASSWORD }))).status
+    ).toBe(404);
   });
 
   it('an administrator makes a reset link, and its holder chooses a new password without being signed in', async () => {

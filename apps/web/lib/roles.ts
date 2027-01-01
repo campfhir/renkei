@@ -31,8 +31,9 @@ export const ADMINISTRATOR = 'administrator';
 /**
  * The permissions a session for this person starts with. `idpRoles` is
  * what the organization's identity provider said just now, given only by
- * a sign-in through it, and recorded first. Someone with no role may do
- * nothing.
+ * a sign-in through it, and recorded first; such a sign-in also proves
+ * the person's address. Someone with no role may do nothing, and neither
+ * may someone whose address is not proven.
  */
 export async function permissionsAtSignIn(
   subject: string,
@@ -51,15 +52,33 @@ export async function permissionsAtSignIn(
       given.flatMap((role) => (role ? [role.id] : [])),
       now
     );
+    // The organization's own directory vouches for the address it gives.
+    const identities = getDataStore().identities;
+    const identity = await identities.get(subject);
+    if (identity && !(await identities.emailVerifiedAt(subject))) {
+      await identities.setEmailVerified(subject, identity.email, now);
+    }
   }
-  return store.permissionsOf(subject);
+  return permissionsNow(subject);
 }
 
-/** Bring the sessions these people hold up to what their roles now add up to. */
-async function refreshSessions(subjects: readonly string[]): Promise<void> {
+/**
+ * What a person may do right now: what their roles add up to, once they
+ * have proven their email is theirs (lib/email-verification.ts). Until
+ * then they hold nothing, and so reach only what asks for nothing:
+ * their own preferences, where the address is proven.
+ */
+export async function permissionsNow(subject: string): Promise<string[]> {
+  const store = getDataStore();
+  if (!(await store.identities.emailVerifiedAt(subject))) return [];
+  return store.roles.permissionsOf(subject);
+}
+
+/** Bring the sessions these people hold up to what they may now do. */
+export async function refreshSessions(subjects: readonly string[]): Promise<void> {
   const store = getDataStore();
   for (const subject of subjects) {
-    const permissions = await store.roles.permissionsOf(subject);
+    const permissions = await permissionsNow(subject);
     await store.sessions.setAccess(subject, legacyRoles(permissions), permissions);
   }
 }

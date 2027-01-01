@@ -33,6 +33,20 @@ async function session(id: number, subject: string) {
   return async () => (await getDataStore().sessions.find(sid))?.permissions;
 }
 
+/** Ann and Bob are known here. Bob's address is proven; Ann's is until a test says otherwise. */
+beforeEach(async () => {
+  const identities = getDataStore().identities;
+  for (const subject of ['ann', 'bob']) {
+    await identities.upsert({
+      subject,
+      email: `${subject}@example.test`,
+      displayName: null,
+      idpGroups: [],
+    });
+    await identities.setEmailVerified(subject, `${subject}@example.test`, NOW);
+  }
+});
+
 describe('the roles every deployment starts with', () => {
   it('give a user every part of the app, and an administrator everything', async () => {
     const roles = getDataStore().roles;
@@ -69,6 +83,37 @@ describe('what a session starts with', () => {
     await givePersonRoles({ subject: 'bob', roleIds: [guest], ...by });
     expect(await permissionsAtSignIn('bob', NOW)).toEqual(['projects.use']);
     expect(await permissionsAtSignIn('bob', NOW, [])).toEqual(['projects.use']);
+  });
+
+  it('is nothing until the person’s email is proven, whatever roles they hold', async () => {
+    const identities = getDataStore().identities;
+    const guest = await made('Visitor', ['projects.use']);
+    await identities.upsert({
+      subject: 'cy',
+      email: 'cy@example.test',
+      displayName: null,
+      idpGroups: [],
+    });
+    const open = await session(7, 'cy');
+    await givePersonRoles({ subject: 'cy', roleIds: [guest], ...by });
+    expect(await permissionsAtSignIn('cy', NOW)).toEqual([]);
+    expect(await open()).toEqual([]);
+
+    await identities.setEmailVerified('cy', 'cy@example.test', NOW);
+    expect(await permissionsAtSignIn('cy', NOW)).toEqual(['projects.use']);
+  });
+
+  it('a sign-in through the organization’s provider proves the address it gives', async () => {
+    const identities = getDataStore().identities;
+    await identities.upsert({
+      subject: 'dee',
+      email: 'dee@example.test',
+      displayName: null,
+      idpGroups: [],
+    });
+    expect(await identities.emailVerifiedAt('dee')).toBeNull();
+    expect(await permissionsAtSignIn('dee', NOW, ['renkei-user'])).not.toEqual([]);
+    expect(await identities.emailVerifiedAt('dee')).toEqual(NOW);
   });
 
   it('is nothing for someone with no role', async () => {

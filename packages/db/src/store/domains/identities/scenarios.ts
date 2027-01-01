@@ -10,6 +10,16 @@ const fixture = {
   ],
 };
 
+const PROVEN = new Date('2030-01-01T00:00:00Z');
+const verifiedFixture = {
+  identities: [
+    { subject: 'v-a', email: 'ann@example.test', idp_groups: [], email_verified_at: PROVEN },
+    { subject: 'v-b', email: 'bob@example.test', idp_groups: [], email_verified_at: PROVEN },
+    { subject: 'v-d', email: 'dee@example.test', idp_groups: [] },
+    { subject: 'v-c', email: 'cy@example.test', idp_groups: [] },
+  ],
+};
+
 export const identityScenarios: Scenario<DataStore>[] = [
   {
     method: 'identities.get',
@@ -36,6 +46,68 @@ export const identityScenarios: Scenario<DataStore>[] = [
       });
       return [await store.identities.get('s-new'), await store.identities.get('s-a')];
     },
+  },
+  {
+    method: 'identities.upsert',
+    name: 'a proven address stays proven through a sign-in, its case aside, and is unproven once it changes',
+    fixture: verifiedFixture,
+    run: async (store) => {
+      const again = (subject: string, email: string) =>
+        store.identities.upsert({ subject, email, displayName: null, idpGroups: [] });
+      await again('v-a', 'ANN@example.test');
+      await again('v-b', 'bob@elsewhere.test');
+      await again('v-new', 'new@example.test');
+      return {
+        same: await store.identities.emailVerifiedAt('v-a'),
+        changed: await store.identities.emailVerifiedAt('v-b'),
+        newcomer: await store.identities.emailVerifiedAt('v-new'),
+      };
+    },
+  },
+  {
+    method: 'identities.emailVerifiedAt',
+    name: 'when an address was proven; null for one that was not, and for a stranger',
+    fixture: verifiedFixture,
+    run: async (store) => [
+      await store.identities.emailVerifiedAt('v-a'),
+      await store.identities.emailVerifiedAt('v-c'),
+      await store.identities.emailVerifiedAt('nobody'),
+    ],
+  },
+  {
+    method: 'identities.setEmailVerified',
+    name: 'records the address as the person’s and proven; nobody for an unknown subject',
+    fixture: verifiedFixture,
+    run: async (store) => ({
+      set: await store.identities.setEmailVerified(
+        'v-c',
+        'cy@work.test',
+        new Date('2030-02-01T00:00:00Z')
+      ),
+      unknown: await store.identities.setEmailVerified(
+        'nobody',
+        'x@y.test',
+        new Date('2030-02-01T00:00:00Z')
+      ),
+      row: await store.identities.get('v-c'),
+      at: await store.identities.emailVerifiedAt('v-c'),
+    }),
+  },
+  {
+    method: 'identities.verifiedEmailHolder',
+    name: 'who has proven an address, its case aside; nobody for one merely recorded',
+    fixture: verifiedFixture,
+    run: async (store) => [
+      await store.identities.verifiedEmailHolder('Ann@Example.test'),
+      await store.identities.verifiedEmailHolder('cy@example.test'),
+      await store.identities.verifiedEmailHolder('nobody@example.test'),
+    ],
+  },
+  {
+    method: 'identities.unverifiedSubjects',
+    name: 'everyone whose address is not proven, ascending',
+    fixture: verifiedFixture,
+    run: (store) => store.identities.unverifiedSubjects(),
   },
   {
     method: 'identities.setExternal',

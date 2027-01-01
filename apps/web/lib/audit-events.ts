@@ -70,6 +70,8 @@ export type AuditAction =
   | 'second_step.removed'
   /** An administrator cleared a person's second step so they can set one up again (details: subject). */
   | 'second_step.reset'
+  /** A person's email was proven theirs (details: by a mailed code, or by an administrator). */
+  | 'email.verified'
   /** An administrator made a link with which a person chooses a new password (details: subject). */
   | 'password.reset_link'
   | 'invite.created'

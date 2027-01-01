@@ -20,13 +20,13 @@ const fixture = {
   password_credentials: [
     {
       login_id: LOGIN.ann,
-      email: 'ann@partner.test',
+      username: 'ann@partner.test',
       password_hash: 'hash-ann',
       changed_at: at(0),
     },
     {
       login_id: LOGIN.bob,
-      email: 'bob@partner.test',
+      username: 'bob@partner.test',
       password_hash: 'hash-bob',
       changed_at: at(0),
       failed_count: 4,
@@ -126,12 +126,12 @@ const resetFixture = {
 
 export const passwordLoginScenarios: Scenario<DataStore>[] = [
   {
-    method: 'passwordLogins.credentialByEmail',
+    method: 'passwordLogins.credentialByUsername',
     name: 'the credential an address is typed for, with whose it is, and an address with none',
     fixture,
     run: async (store) => [
-      await store.passwordLogins.credentialByEmail('bob@partner.test'),
-      await store.passwordLogins.credentialByEmail('nobody@partner.test'),
+      await store.passwordLogins.credentialByUsername('bob@partner.test'),
+      await store.passwordLogins.credentialByUsername('nobody@partner.test'),
     ],
   },
   {
@@ -284,7 +284,7 @@ export const passwordLoginScenarios: Scenario<DataStore>[] = [
         app: await store.passwordLogins.totp('ann'),
         passkeys: await store.passwordLogins.passkeys('ann'),
         codes: await store.passwordLogins.recoveryCodesLeft('ann'),
-        password: (await store.passwordLogins.credentialOf('ann'))?.email,
+        password: (await store.passwordLogins.credentialOf('ann'))?.username,
         bobsApp: (await store.passwordLogins.totp('bob'))?.secret,
         bobsCodes: await store.passwordLogins.recoveryCodesLeft('bob'),
       };
@@ -292,20 +292,20 @@ export const passwordLoginScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'passwordLogins.createCredential',
-    name: 'a login gets its password, and an address is one credential’s',
+    name: 'a login gets its password under a username, which is one credential’s whatever its case',
     fixture,
     run: async (store) => ({
       made: await store.passwordLogins.createCredential({
         loginId: LOGIN.spare,
-        email: 'cy@partner.test',
+        username: 'Cy@Partner.test',
         passwordHash: 'hash-cy',
       }),
       taken: await store.passwordLogins.createCredential({
         loginId: LOGIN.spare,
-        email: 'ann@partner.test',
+        username: 'ANN@partner.test',
         passwordHash: 'hash-x',
       }),
-      subject: (await store.passwordLogins.credentialByEmail('cy@partner.test'))?.subject,
+      subject: (await store.passwordLogins.credentialByUsername('CY@partner.TEST'))?.subject,
     }),
   },
   {
@@ -314,9 +314,9 @@ export const passwordLoginScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => ({
       ann: await store.passwordLogins.noteFailure(LOGIN.ann, 5, at(30)),
-      annLocked: (await store.passwordLogins.credentialByEmail('ann@partner.test'))?.lockedUntil,
+      annLocked: (await store.passwordLogins.credentialByUsername('ann@partner.test'))?.lockedUntil,
       bob: await store.passwordLogins.noteFailure(LOGIN.bob, 5, at(30)),
-      bobLocked: (await store.passwordLogins.credentialByEmail('bob@partner.test'))?.lockedUntil,
+      bobLocked: (await store.passwordLogins.credentialByUsername('bob@partner.test'))?.lockedUntil,
     }),
   },
   {
@@ -326,7 +326,7 @@ export const passwordLoginScenarios: Scenario<DataStore>[] = [
     run: async (store) => {
       await store.passwordLogins.noteFailure(LOGIN.bob, 5, at(30));
       await store.passwordLogins.noteSuccess(LOGIN.bob);
-      const bob = await store.passwordLogins.credentialByEmail('bob@partner.test');
+      const bob = await store.passwordLogins.credentialByUsername('bob@partner.test');
       return { failedCount: bob?.failedCount, lockedUntil: bob?.lockedUntil };
     },
   },

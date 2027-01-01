@@ -26,7 +26,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   const made = await makePasswordLogin(
-    { inviteToken: token, name: body.name, password: body.password, invitePath: invitePath(token) },
+    {
+      inviteToken: token,
+      name: body.name,
+      username: isString(body.username) ? body.username : undefined,
+      password: body.password,
+      invitePath: invitePath(token),
+    },
     new Date()
   );
   if (!made.ok) return refuse(made.status, made.error);

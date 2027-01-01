@@ -184,7 +184,7 @@ describe('choosing a password from an invite, then setting a second step up', ()
 
     // Next time, the passkey is the second step.
     const later = fresh();
-    expect(await later.post(signIn, '', { email: EMAIL, password: PASSWORD })).toEqual({
+    expect(await later.post(signIn, '', { username: EMAIL, password: PASSWORD })).toEqual({
       status: 200,
       body: { next: '/sign-in/verify' },
     });
@@ -212,7 +212,7 @@ describe('signing in with a password', () => {
     const { codes } = await enrolled();
     const page = fresh();
     const first = await page.post(signIn, '', {
-      email: EMAIL,
+      username: EMAIL,
       password: PASSWORD,
       redirect: '/projects',
     });
@@ -238,7 +238,7 @@ describe('signing in with a password', () => {
     const { codes } = await enrolled();
     const page = fresh();
     await page.post(signIn, '', {
-      email: EMAIL,
+      username: EMAIL,
       password: PASSWORD,
       redirect: 'https://evil.test/x',
     });
@@ -249,24 +249,28 @@ describe('signing in with a password', () => {
 
   it('says the same for a wrong password and an address nobody has, and makes both wait alike', async () => {
     await enrolled();
-    const wrong = { status: 401, body: { error: 'Wrong email or password.' } };
+    const wrong = { status: 401, body: { error: 'Wrong username or password.' } };
     const wait = { status: 429, body: { error: 'Too many tries. Try again in 15 minutes.' } };
     for (const email of [EMAIL, 'nobody@partner.test']) {
       const page = fresh();
       for (let tries = 1; tries <= 4; tries += 1) {
-        expect(await page.post(signIn, '', { email, password: 'not the password' })).toEqual(wrong);
+        expect(
+          await page.post(signIn, '', { username: email, password: 'not the password' })
+        ).toEqual(wrong);
       }
-      expect(await page.post(signIn, '', { email, password: 'not the password' })).toEqual(wait);
+      expect(
+        await page.post(signIn, '', { username: email, password: 'not the password' })
+      ).toEqual(wait);
       expect(page.jar.size).toBe(0);
     }
     // The right password waits too, now.
-    expect(await fresh().post(signIn, '', { email: EMAIL, password: PASSWORD })).toEqual(wait);
+    expect(await fresh().post(signIn, '', { username: EMAIL, password: PASSWORD })).toEqual(wait);
   });
 
   it('ends the attempt at the fifth wrong second step', async () => {
     await enrolled();
     const page = fresh();
-    await page.post(signIn, '', { email: EMAIL, password: PASSWORD });
+    await page.post(signIn, '', { username: EMAIL, password: PASSWORD });
     for (let tries = 1; tries <= 4; tries += 1) {
       expect(await page.post(secondStep, '/second-step', { totp: '000000' })).toMatchObject({
         status: 401,
@@ -283,7 +287,7 @@ describe('signing in with a password', () => {
     await enrolled();
     await setPasswordSignIn(false, new Date());
     const page = fresh();
-    expect(await page.post(signIn, '', { email: EMAIL, password: PASSWORD })).toMatchObject({
+    expect(await page.post(signIn, '', { username: EMAIL, password: PASSWORD })).toMatchObject({
       status: 404,
     });
     expect(

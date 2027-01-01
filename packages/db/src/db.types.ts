@@ -1235,6 +1235,7 @@ export interface Identities {
   created_at: Generated<Timestamp>;
   display_name: string | null;
   email: string;
+  email_verified_at: Timestamp | null;
   external: Generated<boolean>;
   idp_groups: Generated<string[]>;
   subject: string;
@@ -1856,11 +1857,11 @@ export interface ProjectFiles {
 
 export interface PasswordCredentials {
   changed_at: Generated<Timestamp>;
-  email: string;
   failed_count: Generated<number>;
   locked_until: Timestamp | null;
   login_id: string;
   password_hash: string;
+  username: string;
 }
 
 export interface TotpSecrets {

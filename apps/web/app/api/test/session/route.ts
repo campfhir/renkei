@@ -73,7 +73,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
     return NextResponse.json({ error: 'Could not record' }, { status: 500 });
   }
-  // As a sign-in through the identity provider would: its role names become the built-in roles.
+  // As a sign-in through the identity provider would: its role names become the built-in
+  // roles, and the address it gives is taken as theirs.
   const permissions = await permissionsAtSignIn(subject, new Date(), roles);
   const session = await createSession(subject, permissions, SESSION_TTL_SECONDS);
   if (!session.ok) {

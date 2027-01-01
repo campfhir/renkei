@@ -52,7 +52,7 @@ async function withPassword(subject = 'ann') {
   });
   await store.passwordLogins.createCredential({
     loginId: login.id,
-    email,
+    username: email,
     passwordHash: await hashPassword(PASSWORD),
   });
   await store.passwordLogins.startTotp(subject, 'sealed');
@@ -137,7 +137,7 @@ describe('a person’s logins', () => {
     const methods = await signInMethods('ann');
     expect(methods.logins.map((login) => login.provider).sort()).toEqual(['google', 'password']);
     expect(methods.logins.find((login) => login.provider === 'google')).toMatchObject({
-      email: 'ann@gmail.test',
+      name: 'ann@gmail.test',
       lastUsedAt: NOW.toISOString(),
     });
   });
@@ -255,7 +255,7 @@ describe('a first password, for someone who signs in another way', () => {
     const methods = await signInMethods('cy');
     expect(methods.logins.map((login) => login.provider).sort()).toEqual(['google', 'password']);
     const checked = await checkPassword(
-      { email: 'cy@gmail.test', password: PASSWORD, returnPath: null },
+      { username: 'cy@gmail.test', password: PASSWORD, returnPath: null },
       NOW
     );
     expect(checked).toMatchObject({ ok: true, next: VERIFY_PATH });
@@ -273,11 +273,11 @@ describe('a first password, for someone who signs in another way', () => {
     expect((await getDataStore().identities.get('cy'))?.email).toBe('Cy@Gmail.test');
     for (const typed of ['cy.work@example.test', 'CY.WORK@EXAMPLE.TEST', ' Cy.Work@Example.test']) {
       expect(
-        await checkPassword({ email: typed, password: PASSWORD, returnPath: null }, NOW)
+        await checkPassword({ username: typed, password: PASSWORD, returnPath: null }, NOW)
       ).toMatchObject({ ok: true });
     }
     const other = await checkPassword(
-      { email: 'cy@gmail.test', password: PASSWORD, returnPath: null },
+      { username: 'cy@gmail.test', password: PASSWORD, returnPath: null },
       NOW
     );
     expect(other.ok).toBe(false);
@@ -322,7 +322,7 @@ describe('a password reset link', () => {
     const token = tokenOf(made?.link ?? '');
     expect(await openPasswordReset(token, NOW)).toMatchObject({
       subject: 'ann',
-      email: 'ann@partner.test',
+      username: 'ann@partner.test',
     });
 
     expect(await resetPassword(token, 'short', NOW)).toMatchObject({ ok: false, status: 400 });
@@ -337,12 +337,12 @@ describe('a password reset link', () => {
     });
     expect((await signInMethods('ann')).totp).toBe(true);
     const old = await checkPassword(
-      { email: 'ann@partner.test', password: PASSWORD, returnPath: null },
+      { username: 'ann@partner.test', password: PASSWORD, returnPath: null },
       NOW
     );
     expect(old.ok).toBe(false);
     const fresh = await checkPassword(
-      { email: 'ann@partner.test', password: 'another long password', returnPath: null },
+      { username: 'ann@partner.test', password: 'another long password', returnPath: null },
       NOW
     );
     // The link alone signs nobody in: the second step is next.

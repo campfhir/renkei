@@ -8,10 +8,11 @@
  * have a second step.
  */
 
-import { passwordProblem } from '@/lib/sign-in/password/rules';
+import { passwordProblem, usernameProblem } from '@/lib/sign-in/password/rules';
 
 export interface Methods {
-  logins: { id: string; provider: string; email: string | null; lastUsedAt: string | null }[];
+  /** `name` is what the login is called there: the account's address, or a password's username. */
+  logins: { id: string; provider: string; name: string | null; lastUsedAt: string | null }[];
   password: boolean;
   totp: boolean;
   passkeys: { id: string; name: string; createdAt: string; lastUsedAt: string | null }[];
@@ -28,7 +29,7 @@ export interface Removal {
 export type Dialog =
   | null
   | { kind: 'password'; current: string; next: string; again: string }
-  | { kind: 'newPassword'; email: string; next: string; again: string }
+  | { kind: 'newPassword'; username: string; next: string; again: string }
   | { kind: 'totp'; secret: string; uri: string; code: string; copied: boolean }
   | { kind: 'codes'; codes: string[] }
   | ({ kind: 'remove' } & Removal);
@@ -43,9 +44,9 @@ export interface MethodsState {
 
 export type MethodsAction =
   | { type: 'passwordOpened' }
-  /** `email` is the account's address: a start, theirs to change. */
-  | { type: 'newPasswordOpened'; email: string }
-  | { type: 'emailTyped'; email: string }
+  /** `username` is a start, theirs to change: the account's address. */
+  | { type: 'newPasswordOpened'; username: string }
+  | { type: 'usernameTyped'; username: string }
   | { type: 'passwordTyped'; field: 'current' | 'next' | 'again'; value: string }
   | { type: 'removalAsked'; removal: Removal }
   | { type: 'totpStarted'; secret: string; uri: string }
@@ -74,12 +75,12 @@ export function reducer(state: MethodsState, action: MethodsAction): MethodsStat
     case 'newPasswordOpened':
       return {
         ...state,
-        dialog: { kind: 'newPassword', email: action.email, next: '', again: '' },
+        dialog: { kind: 'newPassword', username: action.username, next: '', again: '' },
         error: null,
       };
-    case 'emailTyped':
+    case 'usernameTyped':
       return state.dialog?.kind === 'newPassword'
-        ? { ...state, dialog: { ...state.dialog, email: action.email }, error: null }
+        ? { ...state, dialog: { ...state.dialog, username: action.username }, error: null }
         : state;
     case 'passwordTyped':
       if (state.dialog?.kind === 'newPassword' && action.field !== 'current') {
@@ -147,50 +148,51 @@ export const canAddPassword = (state: MethodsState, offered: boolean): boolean =
 export const showsSecondStep = (state: MethodsState, offered: boolean): boolean =>
   state.methods.password || offered;
 
-const LOOKS_LIKE_ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export function canSaveNewPassword(state: MethodsState): boolean {
   const dialog = state.dialog;
   return (
     !state.busy &&
     dialog?.kind === 'newPassword' &&
-    LOOKS_LIKE_ADDRESS.test(dialog.email.trim()) &&
-    passwordProblem(dialog.next, dialog.email.trim()) === null &&
+    usernameProblem(dialog.username) === null &&
+    passwordProblem(dialog.next, dialog.username) === null &&
     dialog.again === dialog.next
   );
 }
 
 export const newPasswordBody = (state: MethodsState) =>
   state.dialog?.kind === 'newPassword'
-    ? { email: state.dialog.email.trim(), password: state.dialog.next }
+    ? { username: state.dialog.username.trim(), password: state.dialog.next }
     : null;
 
 /**
- * What is wrong with the new password typed so far, or null. A first
- * password is held to the address typed beside it; a changed one to the
- * address it already has.
+ * What is wrong with what is typed so far, or null. A first password is
+ * held to the username typed beside it, after the username's own rule; a
+ * changed one to the username it already has.
  */
-export function newPasswordProblem(state: MethodsState, email: string): string | null {
+export function newPasswordProblem(state: MethodsState, username: string): string | null {
   const dialog = state.dialog;
-  if ((dialog?.kind !== 'password' && dialog?.kind !== 'newPassword') || dialog.next === '') {
-    return null;
+  if (dialog?.kind !== 'password' && dialog?.kind !== 'newPassword') return null;
+  if (dialog.kind === 'newPassword') {
+    const name = usernameProblem(dialog.username);
+    if (name) return name;
   }
+  if (dialog.next === '') return null;
   const rule = passwordProblem(
     dialog.next,
-    dialog.kind === 'newPassword' ? dialog.email.trim() : email
+    dialog.kind === 'newPassword' ? dialog.username : username
   );
   if (rule) return rule;
   const { next, again } = dialog;
   return again !== '' && again !== next ? 'The two passwords differ.' : null;
 }
 
-export function canChangePassword(state: MethodsState, email: string): boolean {
+export function canChangePassword(state: MethodsState, username: string): boolean {
   const dialog = state.dialog;
   return (
     !state.busy &&
     dialog?.kind === 'password' &&
     dialog.current !== '' &&
-    passwordProblem(dialog.next, email) === null &&
+    passwordProblem(dialog.next, username) === null &&
     dialog.again === dialog.next
   );
 }

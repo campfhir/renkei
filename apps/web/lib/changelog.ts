@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-01',
     entries: [
       {
+        kind: 'changed',
+        title: 'Usernames for passwords, and verified email',
+        detail:
+          'A password is now typed with a username, which need not be an email and is matched whatever its case. Your email is separate and must be verified before you can use anything but Preferences; an administrator can mark it verified on Organization › Access.',
+      },
+      {
         kind: 'added',
         title: 'Add a password to your sign-in, and reset a forgotten one',
         detail:

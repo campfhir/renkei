@@ -9,8 +9,8 @@
 export interface PasswordCredentialRecord {
   loginId: string;
   subject: string;
-  /** The address the password is typed with, lower case. */
-  email: string;
+  /** What the password is typed with, lower case. It need not be an address. */
+  username: string;
   passwordHash: string;
   changedAt: Date;
   /** Wrong tries since the last right one. */
@@ -85,8 +85,8 @@ export interface PasswordResetRecord {
   id: string;
   loginId: string;
   subject: string;
-  /** The address the password is typed with. */
-  email: string;
+  /** What the password is typed with. */
+  username: string;
   expiresAt: Date;
   usedAt: Date | null;
 }
@@ -112,18 +112,18 @@ export interface EmailCheckRecord {
 }
 
 export interface PasswordLoginStore {
-  /** The credential typed with this address (lower case), or null. */
-  credentialByEmail(email: string): Promise<PasswordCredentialRecord | null>;
+  /** The credential typed with this username, whatever its case, or null. */
+  credentialByUsername(username: string): Promise<PasswordCredentialRecord | null>;
   /** A person's password credential, or null when they have no password. */
   credentialOf(subject: string): Promise<PasswordCredentialRecord | null>;
   /** Everyone who has a password, in order. */
   subjectsWithPassword(): Promise<string[]>;
   /** Put a new hash in a credential's place; false when there is no such credential. */
   setPasswordHash(loginId: string, passwordHash: string, at: Date): Promise<boolean>;
-  /** Give a login its password; false when the address already has one. */
+  /** Give a login its password under a username (kept in lower case); false when the username is taken. */
   createCredential(credential: {
     loginId: string;
-    email: string;
+    username: string;
     passwordHash: string;
   }): Promise<boolean>;
   /**

@@ -12,11 +12,13 @@ import { randomUUID } from 'crypto';
 import { getDataStore, type LoginRecord, type PasskeyRecord } from '@renkei/db';
 import { hashPassword, passwordMatches } from './password/passwords';
 import { passwordProblem } from './password/rules';
-import { normalEmail } from './password/sign-in';
+import { normalUsername, usernameProblem } from './password/rules';
+import { USERNAME_TAKEN, usernameTaken } from './password/usernames';
 import { PASSWORD_ISSUER, PASSWORD_PROVIDER } from './providers';
 
 export interface SignInMethods {
-  logins: { id: string; provider: string; email: string | null; lastUsedAt: string | null }[];
+  /** `name` is what the login is called there: the account's address, or a password's username. */
+  logins: { id: string; provider: string; name: string | null; lastUsedAt: string | null }[];
   /** Whether one of the logins is a password. */
   password: boolean;
   totp: boolean;
@@ -24,10 +26,10 @@ export interface SignInMethods {
   recoveryCodesLeft: number;
 }
 
-const loginView = (login: LoginRecord) => ({
+const loginView = (login: LoginRecord, username: string | null) => ({
   id: login.id,
   provider: login.provider,
-  email: login.email,
+  name: login.provider === PASSWORD_PROVIDER ? username : login.email,
   lastUsedAt: login.lastUsedAt?.toISOString() ?? null,
 });
 const passkeyView = (passkey: PasskeyRecord) => ({
@@ -39,14 +41,15 @@ const passkeyView = (passkey: PasskeyRecord) => ({
 
 export async function signInMethods(subject: string): Promise<SignInMethods> {
   const store = getDataStore();
-  const [logins, totp, passkeys, recoveryCodesLeft] = await Promise.all([
+  const [logins, credential, totp, passkeys, recoveryCodesLeft] = await Promise.all([
     store.logins.listForSubject(subject),
+    store.passwordLogins.credentialOf(subject),
     store.passwordLogins.totp(subject),
     store.passwordLogins.passkeys(subject),
     store.passwordLogins.recoveryCodesLeft(subject),
   ]);
   return {
-    logins: logins.map(loginView),
+    logins: logins.map((login) => loginView(login, credential?.username ?? null)),
     password: logins.some((login) => login.provider === PASSWORD_PROVIDER),
     totp: Boolean(totp?.confirmedAt),
     passkeys: passkeys.map(passkeyView),
@@ -105,7 +108,7 @@ export async function changePassword(
   if (!(await passwordMatches(current, credential.passwordHash))) {
     return refuse(403, 'Your current password is not right.');
   }
-  const problem = passwordProblem(next, credential.email);
+  const problem = passwordProblem(next, credential.username);
   if (problem) return refuse(400, problem);
   await store.setPasswordHash(credential.loginId, await hashPassword(next), now);
   return done;
@@ -113,32 +116,26 @@ export async function changePassword(
 
 export const SECOND_STEP_FIRST = 'Add a passkey or an authenticator app first.';
 
-const LOOKS_LIKE_ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 /**
  * A password for someone who signs in another way, only once they have a
- * second step: a password is never a person's only check. The address
- * it is typed with is theirs to choose. It names this login and nothing
- * else: it is matched whatever its case, it is not the account's
- * address, and it links to no other account that has it.
+ * second step: a password is never a person's only check. They choose
+ * the username it is typed with; it is not their email, and it links to
+ * nobody else.
  */
 export async function addPassword(
   subject: string,
-  address: string,
+  chosen: string,
   password: string
 ): Promise<Changed> {
   const store = getDataStore();
   const methods = await signInMethods(subject);
   if (methods.password) return refuse(409, 'You already have a password.');
   if (secondStepCount(methods) === 0) return refuse(409, SECOND_STEP_FIRST);
-  const email = normalEmail(address);
-  if (email.length > 254 || !LOOKS_LIKE_ADDRESS.test(email)) {
-    return refuse(400, 'Enter an email address to sign in with.');
-  }
-  const problem = passwordProblem(password, email);
+  const username = normalUsername(chosen);
+  const problem = usernameProblem(username) ?? passwordProblem(password, username);
   if (problem) return refuse(400, problem);
-  const taken = refuse(409, 'That address already has a password.');
-  if (await store.passwordLogins.credentialByEmail(email)) return taken;
+  const taken = refuse(409, USERNAME_TAKEN);
+  if (await usernameTaken(username, subject)) return taken;
 
   const passwordHash = await hashPassword(password);
   const login = await store.logins.createIfAbsent({
@@ -147,9 +144,11 @@ export async function addPassword(
     provider: PASSWORD_PROVIDER,
     issuer: PASSWORD_ISSUER,
     externalId: randomUUID(),
-    email,
+    email: null,
   });
-  if (!(await store.passwordLogins.createCredential({ loginId: login.id, email, passwordHash }))) {
+  if (
+    !(await store.passwordLogins.createCredential({ loginId: login.id, username, passwordHash }))
+  ) {
     await store.logins.remove(subject, login.id);
     return taken;
   }

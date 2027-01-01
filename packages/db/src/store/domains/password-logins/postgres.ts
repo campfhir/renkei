@@ -8,19 +8,19 @@ const taken = (error: unknown) =>
 
 export function postgresPasswordLogins(db: () => Kysely<DB>): PasswordLoginStore {
   return {
-    async credentialByEmail(email) {
+    async credentialByUsername(username) {
       const row = await db()
         .selectFrom('password_credentials')
         .innerJoin('logins', 'logins.id', 'password_credentials.login_id')
         .selectAll('password_credentials')
         .select('logins.subject')
-        .where('password_credentials.email', '=', email)
+        .where('password_credentials.username', '=', username.toLowerCase())
         .executeTakeFirst();
       if (!row) return null;
       return {
         loginId: row.login_id,
         subject: row.subject,
-        email: row.email,
+        username: row.username,
         passwordHash: row.password_hash,
         changedAt: row.changed_at,
         failedCount: row.failed_count,
@@ -40,7 +40,7 @@ export function postgresPasswordLogins(db: () => Kysely<DB>): PasswordLoginStore
       return {
         loginId: row.login_id,
         subject: row.subject,
-        email: row.email,
+        username: row.username,
         passwordHash: row.password_hash,
         changedAt: row.changed_at,
         failedCount: row.failed_count,
@@ -65,11 +65,15 @@ export function postgresPasswordLogins(db: () => Kysely<DB>): PasswordLoginStore
         .executeTakeFirst();
       return Number(result.numUpdatedRows) > 0;
     },
-    async createCredential({ loginId, email, passwordHash }) {
+    async createCredential({ loginId, username, passwordHash }) {
       try {
         await db()
           .insertInto('password_credentials')
-          .values({ login_id: loginId, email, password_hash: passwordHash })
+          .values({
+            login_id: loginId,
+            username: username.toLowerCase(),
+            password_hash: passwordHash,
+          })
           .execute();
         return true;
       } catch (error) {
@@ -272,7 +276,7 @@ export function postgresPasswordLogins(db: () => Kysely<DB>): PasswordLoginStore
           'password_resets.expires_at',
           'password_resets.used_at',
           'logins.subject',
-          'password_credentials.email',
+          'password_credentials.username',
         ])
         .where('password_resets.token_hash', '=', tokenHash)
         .executeTakeFirst();
@@ -281,7 +285,7 @@ export function postgresPasswordLogins(db: () => Kysely<DB>): PasswordLoginStore
         id: row.id,
         loginId: row.login_id,
         subject: row.subject,
-        email: row.email,
+        username: row.username,
         expiresAt: row.expires_at,
         usedAt: row.used_at,
       };

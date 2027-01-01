@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Choose a new password', referrer: 'no-referrer' };
 
 /**
- * Where a reset link leads: a new password for the address the link is
+ * Where a reset link leads: a new password for the login the link is
  * for. The link is the credential; it signs nobody in.
  */
 export default async function ResetPasswordPage({
@@ -32,10 +32,10 @@ export default async function ResetPasswordPage({
   return (
     <SignInFrame className="text-center">
       <h1 className="text-xl font-semibold">Choose a new password</h1>
-      <p className="mb-5 mt-1 truncate text-sm text-gray-500" data-testid="reset-email">
-        {open.email}
+      <p className="mb-5 mt-1 truncate text-sm text-gray-500" data-testid="reset-username">
+        {open.username}
       </p>
-      <ResetPassword token={token} email={open.email} />
+      <ResetPassword token={token} username={open.username} />
       <SignInReady />
     </SignInFrame>
   );

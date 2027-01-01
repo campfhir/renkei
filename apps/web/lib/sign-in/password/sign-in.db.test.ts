@@ -114,7 +114,7 @@ async function enrolled() {
 /** A right password at `at`: the attempt it starts. */
 async function passwordTyped(at: Date) {
   const checked = await checkPassword(
-    { email: EMAIL, password: PASSWORD, returnPath: '/projects' },
+    { username: EMAIL, password: PASSWORD, returnPath: '/projects' },
     at
   );
   if (!checked.ok) throw new Error(checked.reason);
@@ -135,7 +135,7 @@ describe('choosing a password from an invite', () => {
     expect(await store.logins.listForSubject(subject)).toMatchObject([
       { provider: 'password', issuer: 'renkei' },
     ]);
-    const kept = await store.passwordLogins.credentialByEmail(EMAIL);
+    const kept = await store.passwordLogins.credentialByUsername(EMAIL);
     expect(kept?.passwordHash).toMatch(/^scrypt\$/);
     expect(kept?.passwordHash).not.toContain(PASSWORD);
     expect(next).toBe(ENROLL_PATH);
@@ -154,14 +154,14 @@ describe('choosing a password from an invite', () => {
     expect(await makePasswordLogin({ ...base, name: '  ' }, NOW)).toMatchObject({ status: 400 });
     expect(await makePasswordLogin({ ...base, password: 'PRIYA@partner.test' }, NOW)).toMatchObject(
       {
-        error: 'Do not use your email address.',
+        error: 'Do not use your username.',
       }
     );
     expect(await makePasswordLogin(base, minutes(8 * 24 * 60))).toMatchObject({ status: 410 });
-    expect(await getDataStore().passwordLogins.credentialByEmail(EMAIL)).toBeNull();
+    expect(await getDataStore().passwordLogins.credentialByUsername(EMAIL)).toBeNull();
   });
 
-  it('is refused for an address that already has a password', async () => {
+  it('is refused for a username that is taken', async () => {
     await registered();
     expect(
       await makePasswordLogin(
@@ -173,7 +173,7 @@ describe('choosing a password from an invite', () => {
         },
         NOW
       )
-    ).toMatchObject({ ok: false, status: 409, error: 'This address already has a password.' });
+    ).toMatchObject({ ok: false, status: 409, error: 'That username is taken.' });
   });
 });
 
@@ -225,11 +225,11 @@ describe('a password is never enough alone', () => {
 describe('the password', () => {
   it('is refused the same way for a wrong one and for an address nobody has', async () => {
     await enrolled();
-    const wrong = { email: EMAIL, password: 'not the password', returnPath: null };
+    const wrong = { username: EMAIL, password: 'not the password', returnPath: null };
     expect(await checkPassword(wrong, NOW)).toEqual({ ok: false, reason: 'wrong' });
     expect(
       await checkPassword(
-        { email: 'nobody@partner.test', password: PASSWORD, returnPath: null },
+        { username: 'nobody@partner.test', password: PASSWORD, returnPath: null },
         NOW
       )
     ).toEqual({ ok: false, reason: 'wrong' });
@@ -239,7 +239,7 @@ describe('the password', () => {
     await enrolled();
     expect(
       await checkPassword(
-        { email: ' PRIYA@Partner.Test ', password: PASSWORD, returnPath: null },
+        { username: ' PRIYA@Partner.Test ', password: PASSWORD, returnPath: null },
         NOW
       )
     ).toMatchObject({ ok: true });
@@ -247,16 +247,16 @@ describe('the password', () => {
 
   it('locks for fifteen minutes after five wrong tries in a row, the right one included', async () => {
     await enrolled();
-    const wrong = { email: EMAIL, password: 'not the password', returnPath: null };
+    const wrong = { username: EMAIL, password: 'not the password', returnPath: null };
     for (let tries = 0; tries < 5; tries += 1) await checkPassword(wrong, NOW);
-    const right = { email: EMAIL, password: PASSWORD, returnPath: null };
+    const right = { username: EMAIL, password: PASSWORD, returnPath: null };
     expect(await checkPassword(right, minutes(14))).toEqual({ ok: false, reason: 'locked' });
     expect(await checkPassword(right, minutes(16))).toMatchObject({ ok: true });
   });
 
   it('forgets earlier wrong tries once a sign-in is finished', async () => {
     const { secret } = await enrolled();
-    const wrong = { email: EMAIL, password: 'not the password', returnPath: null };
+    const wrong = { username: EMAIL, password: 'not the password', returnPath: null };
     for (let tries = 0; tries < 4; tries += 1) await checkPassword(wrong, NOW);
     const { subject, attempt } = await passwordTyped(minutes(1));
     expect(await checkTotp(subject, totpCode(secret, totpStepAt(minutes(1))), minutes(1))).toBe(
@@ -265,7 +265,7 @@ describe('the password', () => {
     await finishSignIn(attempt, minutes(1));
     await checkPassword(wrong, minutes(2));
     expect(
-      await checkPassword({ email: EMAIL, password: PASSWORD, returnPath: null }, minutes(2))
+      await checkPassword({ username: EMAIL, password: PASSWORD, returnPath: null }, minutes(2))
     ).toMatchObject({ ok: true });
   });
 });
@@ -302,7 +302,7 @@ describe('the second step', () => {
     expect(await secondStepFailed(attempt, at)).toBe(true);
     expect(await attemptOf(token, at)).toBeNull();
     expect(
-      await checkPassword({ email: EMAIL, password: PASSWORD, returnPath: null }, minutes(6))
+      await checkPassword({ username: EMAIL, password: PASSWORD, returnPath: null }, minutes(6))
     ).toEqual({ ok: false, reason: 'locked' });
   });
 

@@ -7,9 +7,9 @@ import { Button, Input, labelClass } from '@renkei/ui';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { canSubmit, init, problem, reducer, requestBody } from './reset-password.model';
 
-export default function ResetPassword({ token, email }: { token: string; email: string }) {
+export default function ResetPassword({ token, username }: { token: string; username: string }) {
   const [state, dispatch] = useReducer(reducer, undefined, init);
-  const wrong = problem(state, email);
+  const wrong = problem(state, username);
 
   async function save() {
     dispatch({ type: 'sent' });
@@ -30,11 +30,11 @@ export default function ResetPassword({ token, email }: { token: string; email: 
       className="space-y-3 text-left"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canSubmit(state, email)) void save();
+        if (canSubmit(state, username)) void save();
       }}
     >
-      {/* Lets a password manager file the new password under the address. */}
-      <input type="email" autoComplete="username" value={email} readOnly hidden />
+      {/* Lets a password manager file the new password under the username. */}
+      <input type="text" autoComplete="username" value={username} readOnly hidden />
       <div>
         <label className={labelClass} htmlFor="reset-password">
           New password
@@ -66,7 +66,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
           {wrong}
         </p>
       )}
-      <Button type="submit" size="lg" className="w-full" disabled={!canSubmit(state, email)}>
+      <Button type="submit" size="lg" className="w-full" disabled={!canSubmit(state, username)}>
         Save
       </Button>
     </form>

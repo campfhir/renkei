@@ -13,6 +13,7 @@ import RevokeSessionsButton from './revoke-sessions-button';
 import PasswordResetButton from './password-reset-button';
 import PersonRoles from './person-roles';
 import ResetSecondStepButton from './reset-second-step-button';
+import VerifyEmailButton from './verify-email-button';
 import { resetOffered } from './reset-second-step-button.model';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { cardClass } from '@renkei/ui';
@@ -79,6 +80,8 @@ export default async function AccessPage(): Promise<React.ReactNode> {
     store.roles.listPeople(),
     store.identities.externalSubjects(),
     store.passwordLogins.subjectsWithPassword(),
+    // Whose email is not proven theirs: they reach only their preferences.
+    store.identities.unverifiedSubjects(),
   ]).catch(() => null);
   if (!loaded) {
     return (
@@ -90,7 +93,18 @@ export default async function AccessPage(): Promise<React.ReactNode> {
       </div>
     );
   }
-  const [identities, grants, activity, keyRows, roles, personRoles, externals, passwords] = loaded;
+  const [
+    identities,
+    grants,
+    activity,
+    keyRows,
+    roles,
+    personRoles,
+    externals,
+    passwords,
+    unproven,
+  ] = loaded;
+  const unverified = new Set(unproven);
   const roleChoices = roles.map(({ id, name }) => ({ id, name }));
   const external = new Set(externals);
   const withPassword = new Set(passwords);
@@ -206,6 +220,9 @@ export default async function AccessPage(): Promise<React.ReactNode> {
                         }}
                         editable={person.subject !== session.subject}
                       />
+                      {unverified.has(person.subject) ? (
+                        <VerifyEmailButton subject={person.subject} />
+                      ) : null}
                       {person.subject !== session.subject ? (
                         <span className="mt-1 flex flex-wrap gap-1">
                           <RevokeSessionsButton

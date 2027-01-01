@@ -3515,7 +3515,7 @@ exports[`scenarios: m-r passwordLogins.createAttempt: a new attempt is kept, and
 }
 `;
 
-exports[`scenarios: m-r passwordLogins.createCredential: a login gets its password, and an address is one credential’s 1`] = `
+exports[`scenarios: m-r passwordLogins.createCredential: a login gets its password under a username, which is one credential’s whatever its case 1`] = `
 {
   "made": true,
   "subject": "cy",
@@ -3527,7 +3527,6 @@ exports[`scenarios: m-r passwordLogins.createReset: a new link takes the place o
 {
   "bobs": "00000000-0000-4000-8000-000000000042",
   "fresh": {
-    "email": "ann@partner.test",
     "expiresAt": {
       "$date": "2030-01-01T13:30:00.000Z",
     },
@@ -3535,23 +3534,24 @@ exports[`scenarios: m-r passwordLogins.createReset: a new link takes the place o
     "loginId": "00000000-0000-4000-8000-000000000001",
     "subject": "ann",
     "usedAt": null,
+    "username": "ann@partner.test",
   },
   "old": null,
 }
 `;
 
-exports[`scenarios: m-r passwordLogins.credentialByEmail: the credential an address is typed for, with whose it is, and an address with none 1`] = `
+exports[`scenarios: m-r passwordLogins.credentialByUsername: the credential an address is typed for, with whose it is, and an address with none 1`] = `
 [
   {
     "changedAt": {
       "$date": "2030-01-01T12:00:00.000Z",
     },
-    "email": "bob@partner.test",
     "failedCount": 4,
     "lockedUntil": null,
     "loginId": "00000000-0000-4000-8000-000000000002",
     "passwordHash": "hash-bob",
     "subject": "bob",
+    "username": "bob@partner.test",
   },
   null,
 ]
@@ -3563,12 +3563,12 @@ exports[`scenarios: m-r passwordLogins.credentialOf: a person’s password, and 
     "changedAt": {
       "$date": "2030-01-01T12:00:00.000Z",
     },
-    "email": "ann@partner.test",
     "failedCount": 0,
     "lockedUntil": null,
     "loginId": "00000000-0000-4000-8000-000000000001",
     "passwordHash": "hash-ann",
     "subject": "ann",
+    "username": "ann@partner.test",
   },
   null,
 ]
@@ -3695,7 +3695,6 @@ exports[`scenarios: m-r passwordLogins.removeTotp: a person’s app is taken awa
 exports[`scenarios: m-r passwordLogins.reset: a link’s record with whose password it is, and no record for a token nobody made 1`] = `
 [
   {
-    "email": "ann@partner.test",
     "expiresAt": {
       "$date": "2030-01-01T13:00:00.000Z",
     },
@@ -3703,9 +3702,9 @@ exports[`scenarios: m-r passwordLogins.reset: a link’s record with whose passw
     "loginId": "00000000-0000-4000-8000-000000000001",
     "subject": "ann",
     "usedAt": null,
+    "username": "ann@partner.test",
   },
   {
-    "email": "bob@partner.test",
     "expiresAt": {
       "$date": "2030-01-01T13:00:00.000Z",
     },
@@ -3715,6 +3714,7 @@ exports[`scenarios: m-r passwordLogins.reset: a link’s record with whose passw
     "usedAt": {
       "$date": "2030-01-01T12:02:00.000Z",
     },
+    "username": "bob@partner.test",
   },
   null,
 ]
@@ -3733,12 +3733,12 @@ exports[`scenarios: m-r passwordLogins.setPasswordHash: a new hash takes the old
     "changedAt": {
       "$date": "2030-01-01T12:50:00.000Z",
     },
-    "email": "ann@partner.test",
     "failedCount": 0,
     "lockedUntil": null,
     "loginId": "00000000-0000-4000-8000-000000000001",
     "passwordHash": "hash-ann-2",
     "subject": "ann",
+    "username": "ann@partner.test",
   },
   "bob": "hash-bob",
   "changed": true,
@@ -3770,7 +3770,6 @@ exports[`scenarios: m-r passwordLogins.spendReset: a link is used up once 1`] = 
   "alreadyUsed": false,
   "first": true,
   "row": {
-    "email": "ann@partner.test",
     "expiresAt": {
       "$date": "2030-01-01T13:00:00.000Z",
     },
@@ -3780,6 +3779,7 @@ exports[`scenarios: m-r passwordLogins.spendReset: a link is used up once 1`] = 
     "usedAt": {
       "$date": "2030-01-01T12:05:00.000Z",
     },
+    "username": "ann@partner.test",
   },
 }
 `;

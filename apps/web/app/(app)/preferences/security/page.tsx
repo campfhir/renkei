@@ -40,7 +40,8 @@ export default async function SecurityPage({
         initial={methods}
         linkable={offered.ok ? offered.val : []}
         passwordOffered={passwords}
-        email={password?.email ?? session.actor.email ?? ''}
+        username={password?.name ?? ''}
+        suggested={session.actor.email ?? ''}
         linked={typeof query.link === 'string' ? query.link : undefined}
       />
       {keyStatus ? (

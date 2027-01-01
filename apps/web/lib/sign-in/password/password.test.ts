@@ -18,7 +18,7 @@ describe('a password', () => {
       'Use at most 200 characters.'
     );
     expect(passwordProblem('Ann@Partner.test', 'ann@partner.test')).toBe(
-      'Do not use your email address.'
+      'Do not use your username.'
     );
     expect(passwordProblem('correct horse battery', 'ann@partner.test')).toBeNull();
   });

@@ -40,6 +40,8 @@ describe('making someone an administrator', () => {
     expect(result).toMatchObject({ ok: true, subject: 'sub-ada', already: false });
     expect(await db.store.roles.permissionsOf('sub-ada')).toContain('*');
     expect(await db.store.roles.ofPerson('sub-ada')).toHaveLength(2);
+    // An administrator with an unproven address could do nothing.
+    expect(await db.store.identities.emailVerifiedAt('sub-ada')).toEqual(NOW);
   });
 
   it('finds a person by subject too, and says when they already were one', async () => {

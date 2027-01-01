@@ -154,7 +154,7 @@ const PUBLIC: Record<string, string> = {
     'starts the redirect to a provider the organization offers beside its own; throttled like ' +
     'the OIDC start',
   'api/auth/password/route.ts':
-    'the first step of a password sign-in: an address and a password, answered with an attempt ' +
+    'the first step of a password sign-in: a username and a password, answered with an attempt ' +
     'and never a session; throttled, and locked after five wrong tries',
   'api/auth/password/register/route.ts':
     'choosing a password from an invite: the invite link is the credential, the address is the ' +
