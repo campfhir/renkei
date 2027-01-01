@@ -12,7 +12,12 @@ import { useTestDataStore } from '@renkei/db/testing';
 import type { ResolvedLlm } from '@renkei/agent-llm';
 import type { ContentCipher } from './content-crypto';
 import type { StoredMessage } from './messages';
-import { chatSuggestions, cleanSuggestions, conversationTail } from './suggested-prompts';
+import {
+  chatSuggestions,
+  cleanSuggestions,
+  conversationTail,
+  keptSuggestions,
+} from './suggested-prompts';
 
 useTestDataStore({ per: 'file' });
 
@@ -27,6 +32,7 @@ const cipher = {
 
 const said = (seq: number, role: 'user' | 'assistant', text: string, status = 'complete') =>
   ({
+    id: `message-${seq}`,
     seq,
     role,
     kind: role === 'user' ? 'prompt' : 'assistant',
@@ -82,6 +88,32 @@ describe('a chat’s suggested prompts', () => {
     const stored = await getDataStore().chatThreads.getSuggestions(chatId);
     expect(stored?.afterSeq).toBe(2);
     expect(stored?.sealed.startsWith('sealed:')).toBe(true);
+  });
+
+  it('come with the chat’s page once written, and not before', async () => {
+    const chatId = await newChat();
+    const { llm } = modelSuggesting(['Why did travel go up?']);
+
+    expect(await keptSuggestions({ chatId, messages: talk, cipher })).toBeNull();
+    await chatSuggestions({ subject, chatId, messages: talk, cipher, llm });
+
+    expect(await keptSuggestions({ chatId, messages: talk, cipher })).toEqual([
+      'Why did travel go up?',
+    ]);
+    const movedOn = [...talk, said(3, 'user', 'Thanks'), said(4, 'assistant', 'Anything else?')];
+    expect(await keptSuggestions({ chatId, messages: movedOn, cipher })).toBeNull();
+  });
+
+  it('are asked of the model once when the chat is opened again while they are being written', async () => {
+    const chatId = await newChat();
+    const { llm, complete } = modelSuggesting(['Why did travel go up?']);
+    const ask = () => chatSuggestions({ subject, chatId, messages: talk, cipher, llm });
+
+    expect(await Promise.all([ask(), ask()])).toEqual([
+      ['Why did travel go up?'],
+      ['Why did travel go up?'],
+    ]);
+    expect(complete).toHaveBeenCalledTimes(1);
   });
 
   it('are written anew once the chat has moved on', async () => {
