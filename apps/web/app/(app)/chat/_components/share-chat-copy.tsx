@@ -2,11 +2,11 @@
 
 /**
  * "Send a copy" in a chat's Share dialog: the chat as Markdown. Copy puts
- * it on the clipboard, Download saves the file (a DownloadLink, so the
- * iOS home-screen app opens its share sheet), and where the browser has
- * a share sheet Share hands the file to it (Messages, Mail, AirDrop, Save
- * to Files). Each is a split button, as a reply's Copy is: the button
- * sends the chat without its tool calls, the chevron's menu with them.
+ * it on the clipboard; Download saves the file, and on a phone or tablet
+ * hands it to the device's share sheet (Messages, Mail, AirDrop, Save to
+ * Files) — elsewhere it is a DownloadLink. Each is a split button, as a
+ * reply's Copy is: the button sends the chat without its tool calls, the
+ * chevron's menu with them.
  * The fetches are here; the rules are share-chat-copy.model.ts's.
  */
 
@@ -18,19 +18,26 @@ import { clientLogger } from '@/lib/client-logger';
 import { exportFilename } from '@/lib/chat/export-markdown';
 import {
   WITH_TOOL_CALLS,
+  downloadWay,
   exportHref,
   initialShareCopy,
   shareCopyReducer,
-  shareKind,
   textToSend,
   type SendWay,
 } from './share-chat-copy.model';
 
 export default function ShareChatCopy({ chatId, title }: { chatId: string; title: string | null }) {
   const [state, dispatch] = useReducer(shareCopyReducer, initialShareCopy);
-  const [hasShareSheet] = useState(
-    () => typeof navigator !== 'undefined' && typeof navigator.share === 'function'
-  );
+  // Asked once, as the dialog opens: the device does not change under it.
+  const [way] = useState(() => {
+    if (typeof navigator === 'undefined') return 'link';
+    const probe = { files: [new File([''], 'chat.md', { type: 'text/markdown' })] };
+    return downloadWay({
+      hasShareSheet: typeof navigator.share === 'function',
+      touch: window.matchMedia('(pointer: coarse)').matches,
+      sharesFile: typeof navigator.canShare === 'function' && navigator.canShare(probe),
+    });
+  });
   const name = exportFilename(title);
 
   useEffect(() => {
@@ -68,14 +75,12 @@ export default function ShareChatCopy({ chatId, title }: { chatId: string; title
     );
   };
 
-  const share = (toolCalls: boolean) => {
+  const toSheet = (toolCalls: boolean) => {
     const text = textToSend(state, toolCalls);
     if (text === null) return;
-    const files = { files: [new File([text], name, { type: 'text/markdown' })] };
-    const canShareFile = typeof navigator.canShare === 'function' && navigator.canShare(files);
     // Called in the press itself: an await before it would cost the user gesture.
     navigator
-      .share(shareKind(canShareFile) === 'file' ? files : { title: name, text })
+      .share({ files: [new File([text], name, { type: 'text/markdown' })] })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === 'AbortError') return;
         clientLogger.warn('chat-export', 'share sheet failed', error);
@@ -90,17 +95,31 @@ export default function ShareChatCopy({ chatId, title }: { chatId: string; title
     onToggle: () => dispatch({ type: 'menuToggled', way }),
     onClose: closeMenu,
   });
-  const downloadLink = (toolCalls: boolean, className: string, children: ReactNode) => (
-    <DownloadLink
-      href={exportHref(chatId, toolCalls)}
-      filename={name}
-      role={toolCalls ? 'menuitem' : undefined}
-      onClick={closeMenu}
-      className={`${className} data-[pending]:opacity-60`}
-    >
-      {children}
-    </DownloadLink>
-  );
+  const download = (toolCalls: boolean, className: string, label: string) =>
+    way === 'sheet' ? (
+      <button
+        type="button"
+        role={toolCalls ? 'menuitem' : undefined}
+        disabled={textToSend(state, toolCalls) === null}
+        onClick={() => {
+          closeMenu();
+          toSheet(toolCalls);
+        }}
+        className={className}
+      >
+        {label}
+      </button>
+    ) : (
+      <DownloadLink
+        href={exportHref(chatId, toolCalls)}
+        filename={name}
+        role={toolCalls ? 'menuitem' : undefined}
+        onClick={closeMenu}
+        className={`${className} data-[pending]:opacity-60`}
+      >
+        {label}
+      </DownloadLink>
+    );
 
   return (
     <div>
@@ -135,38 +154,9 @@ export default function ShareChatCopy({ chatId, title }: { chatId: string; title
         />
         <SplitButton
           {...split('download')}
-          main={(className) => downloadLink(false, className, 'Download')}
-          item={(className) => downloadLink(true, className, WITH_TOOL_CALLS.download)}
+          main={(className) => download(false, className, 'Download')}
+          item={(className) => download(true, className, WITH_TOOL_CALLS.download)}
         />
-        {hasShareSheet ? (
-          <SplitButton
-            {...split('share')}
-            main={(className) => (
-              <button
-                type="button"
-                disabled={textToSend(state, false) === null}
-                onClick={() => share(false)}
-                className={className}
-              >
-                Share
-              </button>
-            )}
-            item={(className) => (
-              <button
-                type="button"
-                role="menuitem"
-                disabled={textToSend(state, true) === null}
-                onClick={() => {
-                  dispatch({ type: 'menuClosed' });
-                  share(true);
-                }}
-                className={className}
-              >
-                {WITH_TOOL_CALLS.share}
-              </button>
-            )}
-          />
-        ) : null}
       </div>
       {state.error ? (
         <p role="alert" className="mt-2 text-red-600 dark:text-red-400">

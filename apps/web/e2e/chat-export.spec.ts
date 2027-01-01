@@ -1,9 +1,9 @@
 /**
  * A chat's "Send a copy" end to end, in its Share dialog: on a chat whose
  * reply really called a tool, Copy puts the whole thread on the clipboard
- * as Markdown, Download's chevron saves a file that holds the call, and
- * Share's chevron hands the same file to the device's share sheet. At phone width the buttons are still on screen. The chat's ⋯
- * menu has no Export, and a viewer cannot fetch the file.
+ * as Markdown and Download's chevron saves a file that holds the call. On
+ * a phone Download hands the file to the device's share sheet instead.
+ * The chat's ⋯ menu has no Export, and a viewer cannot fetch the file.
  *
  * What the Markdown holds is lib/chat/export-markdown.test.ts's; the
  * section's rules are share-chat-copy.model.test.ts's.
@@ -42,19 +42,6 @@ test('chat export: the owner copies, downloads and shares the chat as Markdown f
     });
 
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    // This Chromium has no share sheet: stand one in that keeps what it is handed.
-    await page.addInitScript(() => {
-      const shared: { name: string; text: string }[] = [];
-      Reflect.set(window, 'sharedFiles', shared);
-      Object.assign(navigator, {
-        canShare: () => true,
-        share: async (data: ShareData) => {
-          for (const file of data.files ?? []) {
-            shared.push({ name: file.name, text: await file.text() });
-          }
-        },
-      });
-    });
     await page.goto(`/chat/${chatId}`);
     const main = page.getByRole('main');
     await expect(main.getByText(done)).toBeVisible();
@@ -79,30 +66,50 @@ test('chat export: the owner copies, downloads and shares the chat as Markdown f
     await dialog.getByRole('button', { name: 'More options: Download with tool calls' }).click();
     const withTools = dialog.getByRole('menuitem', { name: 'Download with tool calls' });
     await reviewShot(page, { path: shot('chat-share-send-a-copy.png') });
-    const [download] = await Promise.all([page.waitForEvent('download'), withTools.click()]);
-    expect(download.suggestedFilename()).toBe(`${title}.md`);
-    const file = await readFile(await download.path(), 'utf8');
+    const [saved] = await Promise.all([page.waitForEvent('download'), withTools.click()]);
+    expect(saved.suggestedFilename()).toBe(`${title}.md`);
+    const file = await readFile(await saved.path(), 'utf8');
     expect(file).toContain('Tool call: chat_rename');
     expect(file).toContain(`"title": "${title}"`);
     expect(file.trimEnd().endsWith(done)).toBe(true);
 
-    // Share's chevron: the same file goes to the device's share sheet.
-    await dialog.getByRole('button', { name: 'More options: Share with tool calls' }).click();
-    await dialog.getByRole('menuitem', { name: 'Share with tool calls' }).click();
+    // On a phone Download goes to the share sheet. This Chromium has neither
+    // a sheet nor a finger: stand both in, keeping what the sheet is handed.
+    await page.addInitScript(() => {
+      const shared: { name: string; text: string }[] = [];
+      Reflect.set(window, 'sharedFiles', shared);
+      Object.assign(navigator, {
+        canShare: () => true,
+        share: async (data: ShareData) => {
+          for (const file of data.files ?? []) {
+            shared.push({ name: file.name, text: await file.text() });
+          }
+        },
+      });
+      const matchMedia = window.matchMedia.bind(window);
+      window.matchMedia = (query) => matchMedia(query === '(pointer: coarse)' ? 'all' : query);
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(main.getByText(done)).toBeVisible();
+    await hydrated(page);
+    await main.getByRole('button', { name: 'More', exact: true }).click();
+    await main.getByRole('menuitem', { name: 'Share' }).click();
+    const download = dialog.getByRole('button', { name: 'Download', exact: true });
+    await download.scrollIntoViewIfNeeded();
+    await expect(download).toBeInViewport();
+    await expect(download).toBeEnabled();
+    await reviewShot(page, { path: shot('chat-share-send-a-copy-phone.png') });
+    await download.click();
     const sent = () => page.evaluate(() => Reflect.get(window, 'sharedFiles'));
     await expect.poll(sent).toHaveLength(1);
-    const [handed] = await sent();
-    expect(handed.name).toBe(`${title}.md`);
+    await dialog.getByRole('button', { name: 'More options: Download with tool calls' }).click();
+    await dialog.getByRole('menuitem', { name: 'Download with tool calls' }).click();
+    await expect.poll(sent).toHaveLength(2);
+    const [plain, handed] = await sent();
+    expect(plain.name).toBe(`${title}.md`);
+    expect(plain.text).not.toContain('Tool call:');
     expect(handed.text).toContain('Tool call: chat_rename');
-
-    // Phone width: the buttons are still on screen.
-    await page.setViewportSize({ width: 390, height: 844 });
-    const copy = dialog.getByRole('button', { name: /^Cop/ });
-    await copy.scrollIntoViewIfNeeded();
-    await expect(copy).toBeInViewport();
-    await expect(dialog.getByRole('link', { name: 'Download' })).toBeInViewport();
-
-    await reviewShot(page, { path: shot('chat-share-send-a-copy-phone.png') });
 
     // A viewer reads the chat, and is refused its file.
     const viewer = await createPerson(request, { displayName: `Export Viewer ${tag}` });

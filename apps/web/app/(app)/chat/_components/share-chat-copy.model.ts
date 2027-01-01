@@ -1,15 +1,15 @@
 /**
  * "Send a copy" in a chat's Share dialog (share-chat-copy.tsx): the chat
- * as Markdown — copied, downloaded, or handed to the device's share
- * sheet. Each button sends the chat without its tool calls; the chevron
- * beside it offers the same with them, as a reply's Copy does. The
- * clipboard and the sheet take the Markdown only in the press itself, so
- * both forms are fetched ahead (the export route) and Copy and Share wait
- * for theirs. What the Markdown holds is lib/chat/export-markdown.ts's.
+ * as Markdown, copied or downloaded. Each button sends the chat without
+ * its tool calls; the chevron beside it offers the same with them, as a
+ * reply's Copy does. On a phone or tablet Download hands the file to the
+ * device's share sheet instead of the browser's downloads. The clipboard
+ * and the sheet take the Markdown only in the press itself, so both forms
+ * are fetched ahead (the export route) and a press waits for its own. What the Markdown holds is lib/chat/export-markdown.ts's.
  * Tested in share-chat-copy.model.test.ts.
  */
 
-export type SendWay = 'copy' | 'download' | 'share';
+export type SendWay = 'copy' | 'download';
 
 export interface ShareCopyState {
   /** The Markdown in hand, without and with tool calls; null while it is fetched. */
@@ -70,15 +70,20 @@ export function textToSend(state: ShareCopyState, toolCalls: boolean): string | 
 export const WITH_TOOL_CALLS: Record<SendWay, string> = {
   copy: 'Copy with tool calls',
   download: 'Download with tool calls',
-  share: 'Share with tool calls',
 };
 
 /**
- * What the share sheet is handed: the file where the device shares files
- * of this kind, else the Markdown as text under the chat's name.
+ * How Download delivers the file: through the share sheet on a device
+ * whose pointer is a finger and whose sheet takes a Markdown file, else
+ * as the browser's own download (a desktop has a folder for those; a
+ * phone's sheet is where "Save to Files" and the apps are).
  */
-export function shareKind(canShareFile: boolean): 'file' | 'text' {
-  return canShareFile ? 'file' : 'text';
+export function downloadWay(device: {
+  hasShareSheet: boolean;
+  touch: boolean;
+  sharesFile: boolean;
+}): 'sheet' | 'link' {
+  return device.hasShareSheet && device.touch && device.sharesFile ? 'sheet' : 'link';
 }
 
 /** Where the Markdown is fetched from, and what Download links to. */

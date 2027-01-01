@@ -1,8 +1,8 @@
 import {
+  downloadWay,
   exportHref,
   initialShareCopy,
   shareCopyReducer,
-  shareKind,
   textToSend,
   type ShareCopyAction,
 } from './share-chat-copy.model';
@@ -38,7 +38,7 @@ describe('Send a copy, in a chat’s Share dialog', () => {
     expect(
       fold({ type: 'menuToggled', way: 'copy' }, { type: 'menuToggled', way: 'copy' }).menu
     ).toBeNull();
-    expect(fold({ type: 'menuToggled', way: 'share' }, { type: 'menuClosed' }).menu).toBeNull();
+    expect(fold({ type: 'menuToggled', way: 'download' }, { type: 'menuClosed' }).menu).toBeNull();
   });
 
   it('says Copied after a copy', () => {
@@ -64,8 +64,17 @@ describe('Send a copy, in a chat’s Share dialog', () => {
     expect(exportHref('c1', true)).toBe('/api/chat/chats/c1/export?tools=1');
   });
 
-  it('hands the share sheet the file where the device shares such files, else the text', () => {
-    expect(shareKind(true)).toBe('file');
-    expect(shareKind(false)).toBe('text');
+  it('downloads through the share sheet on a phone whose sheet takes the file', () => {
+    expect(downloadWay({ hasShareSheet: true, touch: true, sharesFile: true })).toBe('sheet');
+  });
+
+  it('downloads as a browser download on a desktop, share sheet or not', () => {
+    expect(downloadWay({ hasShareSheet: true, touch: false, sharesFile: true })).toBe('link');
+    expect(downloadWay({ hasShareSheet: false, touch: false, sharesFile: false })).toBe('link');
+  });
+
+  it('falls back to a browser download on a phone whose sheet will not take the file', () => {
+    expect(downloadWay({ hasShareSheet: true, touch: true, sharesFile: false })).toBe('link');
+    expect(downloadWay({ hasShareSheet: false, touch: true, sharesFile: false })).toBe('link');
   });
 });
