@@ -305,6 +305,7 @@ export const EXPECTED_MIGRATIONS = [
   '279-project-invites',
   '280-password-logins',
   '281-password-resets',
+  '282-email-checks',
 ];
 
 export interface MigrationStatus {

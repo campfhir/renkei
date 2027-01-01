@@ -101,6 +101,16 @@ export interface NewPasswordReset {
   expiresAt: Date;
 }
 
+/** An address waiting for the code mailed to it. */
+export interface EmailCheckRecord {
+  subject: string;
+  email: string;
+  codeHash: string;
+  failedCount: number;
+  createdAt: Date;
+  expiresAt: Date;
+}
+
 export interface PasswordLoginStore {
   /** The credential typed with this address (lower case), or null. */
   credentialByEmail(email: string): Promise<PasswordCredentialRecord | null>;
@@ -162,6 +172,20 @@ export interface PasswordLoginStore {
   reset(tokenHash: string): Promise<PasswordResetRecord | null>;
   /** Use a reset up; false when it was used already. */
   spendReset(id: string, at: Date): Promise<boolean>;
+
+  /** Start checking an address for a person, in place of any check they had. */
+  startEmailCheck(check: {
+    subject: string;
+    email: string;
+    codeHash: string;
+    at: Date;
+    expiresAt: Date;
+  }): Promise<void>;
+  /** The check a person has waiting, run out or not, or null. */
+  emailCheck(subject: string): Promise<EmailCheckRecord | null>;
+  /** Count a wrong code; answers the count, 0 when there is no check. */
+  noteEmailCheckFailure(subject: string): Promise<number>;
+  endEmailCheck(subject: string): Promise<void>;
 
   /** Start an attempt, clearing away those that ran out before `now`. */
   createAttempt(attempt: NewSignInAttempt, now: Date): Promise<void>;

@@ -3576,10 +3576,38 @@ exports[`scenarios: m-r passwordLogins.credentialOf: a person’s password, and 
 
 exports[`scenarios: m-r passwordLogins.deleteAttempt: an attempt is over 1`] = `null`;
 
+exports[`scenarios: m-r passwordLogins.emailCheck: the check a person has waiting, and a person with none 1`] = `
+[
+  {
+    "codeHash": "code-1",
+    "createdAt": {
+      "$date": "2030-01-01T12:01:00.000Z",
+    },
+    "email": "ann@other.test",
+    "expiresAt": {
+      "$date": "2030-01-01T12:16:00.000Z",
+    },
+    "failedCount": 2,
+    "subject": "ann",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r passwordLogins.endEmailCheck: a person’s check is gone 1`] = `null`;
+
 exports[`scenarios: m-r passwordLogins.noteAttemptFailure: wrong second steps are counted 1`] = `
 [
   1,
   2,
+  0,
+]
+`;
+
+exports[`scenarios: m-r passwordLogins.noteEmailCheckFailure: a wrong code is counted, and there is nothing to count for a person with no check 1`] = `
+[
+  3,
+  4,
   0,
 ]
 `;
@@ -3763,6 +3791,35 @@ exports[`scenarios: m-r passwordLogins.spendTotpStep: a time step is spent once,
   "same": false,
   "unconfirmed": false,
 }
+`;
+
+exports[`scenarios: m-r passwordLogins.startEmailCheck: a new check takes the place of the person’s earlier one, its wrong tries forgotten 1`] = `
+[
+  {
+    "codeHash": "code-2",
+    "createdAt": {
+      "$date": "2030-01-01T12:05:00.000Z",
+    },
+    "email": "ann@work.test",
+    "expiresAt": {
+      "$date": "2030-01-01T12:20:00.000Z",
+    },
+    "failedCount": 0,
+    "subject": "ann",
+  },
+  {
+    "codeHash": "code-3",
+    "createdAt": {
+      "$date": "2030-01-01T12:05:00.000Z",
+    },
+    "email": "cy@work.test",
+    "expiresAt": {
+      "$date": "2030-01-01T12:20:00.000Z",
+    },
+    "failedCount": 0,
+    "subject": "cy",
+  },
+]
 `;
 
 exports[`scenarios: m-r passwordLogins.startTotp: a new secret for someone with none or an unconfirmed one; a confirmed one stays 1`] = `

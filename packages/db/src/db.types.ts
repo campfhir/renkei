@@ -1889,6 +1889,15 @@ export interface RecoveryCodes {
   used_at: Timestamp | null;
 }
 
+export interface EmailChecks {
+  code_hash: string;
+  created_at: Generated<Timestamp>;
+  email: string;
+  expires_at: Timestamp;
+  failed_count: Generated<number>;
+  subject: string;
+}
+
 export interface PasswordResets {
   created_by: string;
   expires_at: Timestamp;
@@ -2783,6 +2792,7 @@ export interface DB {
   password_credentials: PasswordCredentials;
   project_invites: ProjectInvites;
   recovery_codes: RecoveryCodes;
+  email_checks: EmailChecks;
   password_resets: PasswordResets;
   sign_in_attempts: SignInAttempts;
   totp_secrets: TotpSecrets;

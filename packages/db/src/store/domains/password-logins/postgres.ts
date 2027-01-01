@@ -296,6 +296,49 @@ export function postgresPasswordLogins(db: () => Kysely<DB>): PasswordLoginStore
       return Number(result.numUpdatedRows) > 0;
     },
 
+    async startEmailCheck(check) {
+      const values = {
+        email: check.email,
+        code_hash: check.codeHash,
+        failed_count: 0,
+        created_at: check.at,
+        expires_at: check.expiresAt,
+      };
+      await db()
+        .insertInto('email_checks')
+        .values({ subject: check.subject, ...values })
+        .onConflict((oc) => oc.column('subject').doUpdateSet(values))
+        .execute();
+    },
+    async emailCheck(subject) {
+      const row = await db()
+        .selectFrom('email_checks')
+        .selectAll()
+        .where('subject', '=', subject)
+        .executeTakeFirst();
+      if (!row) return null;
+      return {
+        subject: row.subject,
+        email: row.email,
+        codeHash: row.code_hash,
+        failedCount: row.failed_count,
+        createdAt: row.created_at,
+        expiresAt: row.expires_at,
+      };
+    },
+    async noteEmailCheckFailure(subject) {
+      const row = await db()
+        .updateTable('email_checks')
+        .set((eb) => ({ failed_count: eb('failed_count', '+', 1) }))
+        .where('subject', '=', subject)
+        .returning('failed_count')
+        .executeTakeFirst();
+      return row?.failed_count ?? 0;
+    },
+    async endEmailCheck(subject) {
+      await db().deleteFrom('email_checks').where('subject', '=', subject).execute();
+    },
+
     async createAttempt(attempt, now) {
       await db().deleteFrom('sign_in_attempts').where('expires_at', '<', now).execute();
       await db()

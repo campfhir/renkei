@@ -89,6 +89,20 @@ const fixture = {
   ],
 };
 
+const checkFixture = {
+  ...fixture,
+  email_checks: [
+    {
+      subject: 'ann',
+      email: 'ann@other.test',
+      code_hash: 'code-1',
+      failed_count: 2,
+      created_at: at(1),
+      expires_at: at(16),
+    },
+  ],
+};
+
 const resetFixture = {
   ...fixture,
   password_resets: [
@@ -128,6 +142,59 @@ export const passwordLoginScenarios: Scenario<DataStore>[] = [
       await store.passwordLogins.credentialOf('ann'),
       await store.passwordLogins.credentialOf('cy'),
     ],
+  },
+  {
+    method: 'passwordLogins.startEmailCheck',
+    name: 'a new check takes the place of the person’s earlier one, its wrong tries forgotten',
+    fixture: checkFixture,
+    run: async (store) => {
+      await store.passwordLogins.startEmailCheck({
+        subject: 'ann',
+        email: 'ann@work.test',
+        codeHash: 'code-2',
+        at: at(5),
+        expiresAt: at(20),
+      });
+      await store.passwordLogins.startEmailCheck({
+        subject: 'cy',
+        email: 'cy@work.test',
+        codeHash: 'code-3',
+        at: at(5),
+        expiresAt: at(20),
+      });
+      return [
+        await store.passwordLogins.emailCheck('ann'),
+        await store.passwordLogins.emailCheck('cy'),
+      ];
+    },
+  },
+  {
+    method: 'passwordLogins.emailCheck',
+    name: 'the check a person has waiting, and a person with none',
+    fixture: checkFixture,
+    run: async (store) => [
+      await store.passwordLogins.emailCheck('ann'),
+      await store.passwordLogins.emailCheck('bob'),
+    ],
+  },
+  {
+    method: 'passwordLogins.noteEmailCheckFailure',
+    name: 'a wrong code is counted, and there is nothing to count for a person with no check',
+    fixture: checkFixture,
+    run: async (store) => [
+      await store.passwordLogins.noteEmailCheckFailure('ann'),
+      await store.passwordLogins.noteEmailCheckFailure('ann'),
+      await store.passwordLogins.noteEmailCheckFailure('bob'),
+    ],
+  },
+  {
+    method: 'passwordLogins.endEmailCheck',
+    name: 'a person’s check is gone',
+    fixture: checkFixture,
+    run: async (store) => {
+      await store.passwordLogins.endEmailCheck('ann');
+      return store.passwordLogins.emailCheck('ann');
+    },
   },
   {
     method: 'passwordLogins.createReset',
