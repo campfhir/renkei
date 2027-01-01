@@ -21,7 +21,7 @@
     "@renkei/rate-limit": "workspace:*",
     "@renkei/user-keys": "workspace:*",
     "@tryjsky/v9u-smb2": "^1.1.0",
-    "ssh2-sftp-client": "^12.1.1"
+    "ssh2-sftp-client": "^13.0.1"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
