@@ -55,6 +55,15 @@ const PILL_PART =
 const PILL_RULE = 'hidden h-3.5 w-px bg-gray-300 @md:block dark:bg-gray-700';
 /** The pill's height: taller where its numbers sit under their marks. */
 const PILL_HEIGHT = 'h-12 @md:h-9';
+/**
+ * The pill's two ends: the taller it is the deeper they curve, so what it
+ * holds starts past the curve. The left one is the way back to the latest
+ * message while that is offered, else the counts'.
+ */
+const PILL_LEFT_END = 'pl-4 @md:pl-3';
+const PILL_RIGHT_END = 'pr-4 @md:pr-3';
+/** With a single count the taller pill would be nearly round: it is at least this wide. */
+const PILL_MIN_WIDTH = 'min-w-22 justify-center @md:min-w-0';
 
 function clockTime(iso: string): string {
   const date = new Date(iso);
@@ -375,7 +384,7 @@ export function BackgroundActivity({
             aria-label={jumpLabel(pill.jump)}
             title={jumpLabel(pill.jump)}
             onClick={onJumpToLatest}
-            className={`${chipClass()} flex ${PILL_HEIGHT} items-center gap-1 rounded-r-none border-r-0 bg-white pr-2 dark:bg-gray-900 ${warn}`}
+            className={`${chipClass()} flex ${PILL_HEIGHT} items-center gap-1 rounded-r-none border-r-0 bg-white pr-2 ${PILL_LEFT_END} dark:bg-gray-900 ${warn}`}
           >
             {pill.jump === 'message' ? (
               <Icon path={ICONS.chat} className="h-4 w-4 text-blue-600 dark:text-blue-400" />
@@ -391,8 +400,8 @@ export function BackgroundActivity({
           suppressHydrationWarning
           aria-label={pill.label}
           onClick={() => dispatch({ type: 'toggled' })}
-          className={`${chipClass()} flex ${PILL_HEIGHT} items-center gap-2.5 bg-white font-medium tabular-nums dark:bg-gray-900 ${warn} ${
-            pill.jump !== 'none' ? 'rounded-l-none pl-2' : ''
+          className={`${chipClass()} flex ${PILL_HEIGHT} items-center gap-2.5 bg-white font-medium tabular-nums dark:bg-gray-900 ${warn} ${PILL_RIGHT_END} ${
+            pill.jump !== 'none' ? 'rounded-l-none pl-2' : `${PILL_LEFT_END} ${PILL_MIN_WIDTH}`
           }`}
         >
           {pill.agents > 0 ? (

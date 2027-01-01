@@ -6,6 +6,7 @@
 
 import { connectedMachine, machineView } from '@/lib/code/local/machine';
 import { getDataStore } from '@renkei/db';
+import { getSuggestionPrefs } from '@renkei/user-prefs';
 import type { ChatAccess } from './access';
 import { listMessages, toMessageView, type StoredMessage } from './messages';
 import type { ContextBreakdown } from '@/lib/usage/token-breakdown.model';
@@ -16,6 +17,7 @@ import { listWidgetDecisions } from './widget-tools';
 import { loadQueuedSends } from './queued-sends';
 import { chatBackground } from './background';
 import { loadDraft } from './drafts';
+import { keptSuggestions } from './suggested-prompts';
 import { estimateRequestTokens, getRequestOverhead, latestChatSummary } from './compaction';
 import { widgetStateKeyOf } from './views';
 import type {
@@ -66,6 +68,7 @@ export async function loadChatView(
     draft,
     taskWait,
     background,
+    suggestionPrefs,
   ] = await Promise.all([
     listMessages(chat.id, access.cipher),
     getActiveTurn(chat.id),
@@ -84,7 +87,11 @@ export async function loadChatView(
     getDataStore().chatTasks.getWait(chat.id),
     // What is going on behind the chat, so the page shows it without asking again.
     chatBackground(chat.id, access.cipher),
+    chat.ownerSubject === viewerSubject ? getSuggestionPrefs(viewerSubject) : Promise.resolve(null),
   ]);
+  const suggestions = suggestionPrefs?.enabled
+    ? await keptSuggestions({ chatId: chat.id, messages: rows, cipher: access.cipher })
+    : null;
   const branches =
     space?.kind === 'code' && chat.workspaceId
       ? await workspaceBranches([chat.workspaceId])
@@ -151,6 +158,7 @@ export async function loadChatView(
       contextBreakdown: lastContextBreakdown(rows, summary?.createdAt ?? null),
       queue,
       draft,
+      suggestions,
     },
     messages: rows.map((row) => {
       const view = toMessageView(row);

@@ -208,9 +208,9 @@ test('admin — bot oversight totals', async ({ page, sweep: _sweep }, testInfo)
   // One period at a time: the toggle drives the org card AND every agent
   // card. Flip to a non-default bucket before the shot.
   await page.getByRole('button', { name: 'This quarter' }).click();
-  await expect(page.getByText('All bots · this quarter')).toBeVisible();
-  await expect(page.getByText('across all bots')).toBeVisible();
-  await expect(page.getByText('Model usage')).toBeVisible();
+  await expect(page.getByText('All bots · this quarter').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('across all bots').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Model usage').filter({ visible: true })).toBeVisible();
   await shot(page, testInfo, 'admin-agent-oversight');
 });
 

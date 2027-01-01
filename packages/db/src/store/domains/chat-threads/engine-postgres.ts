@@ -199,6 +199,12 @@ export function postgresChatTurnEngine(db: () => Kysely<DB>): ChatTurnEngineStor
               removed.push(...artifacts.map((row) => ({ id: row.id, blobKey: row.blob_key })));
             }
             await trx.deleteFrom('chat_messages').where('id', 'in', messageIds).execute();
+            // The next reply may take a removed one's seq: its suggestions go with it.
+            await trx
+              .deleteFrom('chat_suggestions')
+              .where('chat_id', '=', chatId)
+              .where('after_seq', '>=', fromSeq)
+              .execute();
           }
           if (turnIds.length > 0) {
             await trx

@@ -2,7 +2,8 @@
  * A chat's suggested prompts end to end: after a reply the page asks the
  * server, the stand-in model (e2e/support/stub-model.ts) suggests two
  * prompts, they end the thread on the person's side, and a press puts one
- * in the box without sending it. Emptying the box brings them back, on a
+ * in the box without sending it. Opened again, the chat has them from its
+ * page and asks for nothing. Emptying the box brings them back, on a
  * phone too.
  *
  * When the row shows and what a press does are composer.model.test.ts's;
@@ -37,6 +38,16 @@ test('chat suggestions: a press puts the suggested prompt in the box, unsent', a
     await hydrated(page);
     const row = page.getByLabel('Suggestions');
     await expect(row.getByRole('button')).toHaveText(prompts);
+
+    // Opened again with nothing new said: they come with the page, unasked.
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith(`/chats/${chatId}/suggestions`)) asked.push(request.url());
+    });
+    await page.reload();
+    await hydrated(page);
+    await expect(row.getByRole('button')).toHaveText(prompts);
+    expect(asked).toEqual([]);
 
     const box = page.getByRole('textbox', { name: 'Message' });
     // They are in the thread, above the box, and on the right as the person's messages are.

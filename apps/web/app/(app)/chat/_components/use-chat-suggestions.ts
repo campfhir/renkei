@@ -1,39 +1,43 @@
 'use client';
 
 /**
- * The prompts a chat suggests after its last reply, asked of the server each time
- * the chat comes to rest on a reply: when it is opened, and when a turn
- * ends. While a reply runs there are none, and an answer that arrives
- * after the chat has moved on is dropped. A chat nothing has been said in
- * is not asked about.
+ * The prompts a chat suggests after its last reply: the set the page came
+ * with, else asked of the server when the chat comes to rest on a reply it
+ * has none for. An answer that arrives after the chat has moved on is
+ * dropped. What is asked and shown when is chat-suggestions.model.ts's.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import { chatClient } from '@/lib/chat/client';
+import {
+  askAfter,
+  chatSuggestionsReducer,
+  initChatSuggestions,
+  shownSuggestions,
+  type ChatStanding,
+} from './chat-suggestions.model';
 
-const NONE: readonly string[] = [];
-
-export function useChatSuggestions(input: {
-  chatId: string;
-  /** The viewer composes here and the chat has something to go on. */
-  enabled: boolean;
-  running: boolean;
-  /** The last message's id: a new one means the chat has moved on. */
-  lastMessageId: string | null;
-}): readonly string[] {
-  const { chatId, enabled, running, lastMessageId } = input;
-  const [suggested, setSuggested] = useState<{ after: string; prompts: string[] } | null>(null);
+export function useChatSuggestions(
+  input: ChatStanding & {
+    chatId: string;
+    /** The set the page came with for its last message; null when none was kept. */
+    kept: readonly string[] | null;
+  }
+): readonly string[] {
+  const { chatId } = input;
+  const [state, dispatch] = useReducer(chatSuggestionsReducer, input, initChatSuggestions);
+  const after = askAfter(state, input);
   useEffect(() => {
-    if (!enabled || running || !lastMessageId) return;
+    if (!after) return;
     let current = true;
     void chatClient.getSuggestions(chatId).then((result) => {
-      if (current && result.data)
-        setSuggested({ after: lastMessageId, prompts: result.data.prompts });
+      if (current && result.data) {
+        dispatch({ type: 'answered', after, prompts: result.data.prompts });
+      }
     });
     return () => {
       current = false;
     };
-  }, [chatId, enabled, running, lastMessageId]);
-  if (!enabled || running || !suggested || suggested.after !== lastMessageId) return NONE;
-  return suggested.prompts;
+  }, [chatId, after]);
+  return shownSuggestions(state, input);
 }
