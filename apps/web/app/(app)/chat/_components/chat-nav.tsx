@@ -424,6 +424,7 @@ function ChatRow({
           kind="chat"
           resourceId={chat.id}
           title={`Share “${chat.title ?? 'New chat'}”`}
+          chatTitle={chat.title}
           onClose={() => setDialog(null)}
         />
       ) : null}
