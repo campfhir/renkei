@@ -173,7 +173,14 @@ const FILE_ATTACHMENT = {
 };
 
 const ready = (more: Record<string, unknown>) =>
-  fileAttachments.mockResolvedValue({ ok: true, copies: [], links: [], note: '', ...more });
+  fileAttachments.mockResolvedValue({
+    ok: true,
+    copies: [],
+    links: [],
+    shared: '',
+    note: '',
+    ...more,
+  });
 
 /** A message as Graph is sent it: whole in a direct send, or as a draft's own fields. */
 type SentMessage = { body: { content: string }; attachments?: unknown };
@@ -194,18 +201,22 @@ describe('attachFiles', () => {
     await call('outlook_send_mail', {
       ...MAIL,
       attachFiles: ['onedrive:Reports/q3.pdf'],
-      attachAs: 'copy',
+      cc: ['dana@example.com'],
+      attachAs: 'link',
       uploadTo: 'onedrive:Clients',
+      shareAccess: { with: 'people' },
     });
     expect(fileAttachments.mock.calls[0]?.[2]).toEqual({
       refs: ['onedrive:Reports/q3.pdf'],
-      attachAs: 'copy',
+      attachAs: 'link',
       uploadTo: 'onedrive:Clients',
+      shareAccess: { with: 'people' },
+      recipients: ['lee@example.com', 'dana@example.com'],
     });
   });
 
   it('sends a shared file as a link under the text, with nothing attached', async () => {
-    ready({ links: [LINK] });
+    ready({ links: [LINK], shared: 'everyone in the organization can view' });
     const { call } = await tools();
     const result = await call('outlook_send_mail', { ...MAIL, attachFiles: ['onedrive:q3.pdf'] });
     const message = bodyOf('/me/sendMail').message;
@@ -214,7 +225,9 @@ describe('attachFiles', () => {
       '<a href="https://contoso.sharepoint.com/:b:/g/x">q3.pdf</a>'
     );
     expect(message).not.toHaveProperty('attachments');
-    expect(result.content[0]?.text).toContain('Shared as links: q3.pdf.');
+    expect(result.content[0]?.text).toContain(
+      'Shared as links (everyone in the organization can view): q3.pdf.'
+    );
   });
 
   it('sends a copy on the message, and passes on why it was not a link', async () => {

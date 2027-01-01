@@ -16,11 +16,15 @@ import type { MCPToolContext } from '../common';
 import { graphPost, graphPutContent, rec, str } from '../graph/client';
 import { resolveDriveItem, resolveMyDriveId, type DriveItemRef } from '../graph/resolve';
 import {
+  DEFAULT_SHARE_ACCESS,
   MAX_ATTACHED_BYTES,
+  describeShareAccess,
   parseFileRefs,
+  parseShareAccess,
   parseUploadTarget,
   planDelivery,
   type FileRef,
+  type ShareAccess,
   type UploadTarget,
 } from './file-refs';
 
@@ -46,6 +50,8 @@ export interface FileAttachments {
   ok: true;
   copies: FileCopy[];
   links: SharedLink[];
+  /** Who can open the links and what they may do, in words; '' with no links. */
+  shared: string;
   /** Something the model should pass on about how the files went, or ''. */
   note: string;
 }
@@ -125,13 +131,16 @@ async function driveCopy(
   };
 }
 
+/** A file in a drive, as sharing it needs it. */
+type SharedItem = Pick<DriveItemRef, 'driveId' | 'itemId' | 'name' | 'webUrl'>;
+
 /** Put a chat's file where it is shared from; the name is kept, and a taken one gets a number. */
 async function upload(
   context: MCPToolContext,
   auth: AuthedFetch,
   file: FileCopy,
   target: UploadTarget
-): Promise<{ driveId: string; itemId: string; name: string } | Failed> {
+): Promise<SharedItem | Failed> {
   let address: string;
   if (target.kind === 'onedrive') {
     address = `/me/drive/root:/${encodePath(`${target.folder}/${file.name}`)}:`;
@@ -175,23 +184,43 @@ async function upload(
   if (!driveId || !itemId) {
     return { ok: false, error: `${file.name} was uploaded, but Graph did not say where.` };
   }
-  return { driveId, itemId, name: str(created.name) || file.name };
+  return { driveId, itemId, name: str(created.name) || file.name, webUrl: str(created.webUrl) };
 }
 
-/** A link the people of the organization can open and read with. */
+/**
+ * A link to the file for the people `access` names. The organization and
+ * "anyone" get a sharing link; named people are given access to the file
+ * itself, with no invitation sent (the email is the invitation), and the
+ * link is the file's own address.
+ */
 async function share(
   context: MCPToolContext,
   auth: AuthedFetch,
-  item: { driveId: string; itemId: string; name: string }
+  item: SharedItem,
+  access: ShareAccess
 ): Promise<SharedLink | Failed> {
-  const created = await graphPost(
-    context,
-    auth,
-    `/drives/${item.driveId}/items/${item.itemId}/createLink`,
-    { type: 'view', scope: 'organization' }
-  );
-  if (!created.ok)
+  const address = `/drives/${item.driveId}/items/${item.itemId}`;
+  if (access.who === 'people') {
+    const invited = await graphPost(context, auth, `${address}/invite`, {
+      recipients: access.people.map((email) => ({ email })),
+      roles: [access.can === 'edit' ? 'write' : 'read'],
+      requireSignIn: true,
+      sendInvitation: false,
+    });
+    if (!invited.ok) {
+      return { ok: false, error: `${item.name} could not be shared: ${invited.error}` };
+    }
+    return item.webUrl
+      ? { name: item.name, url: item.webUrl }
+      : { ok: false, error: `${item.name} was shared, but Graph gave no link to it.` };
+  }
+  const created = await graphPost(context, auth, `${address}/createLink`, {
+    type: access.can,
+    scope: access.who === 'anyone' ? 'anonymous' : 'organization',
+  });
+  if (!created.ok) {
     return { ok: false, error: `${item.name} could not be shared: ${created.error}` };
+  }
   const url = str(rec(created.body.link).webUrl);
   return url ? { name: item.name, url } : { ok: false, error: `${item.name} got no sharing link.` };
 }
@@ -240,9 +269,16 @@ export function inlineAttachment(file: FileCopy): Record<string, unknown> {
 export async function fileAttachments(
   context: MCPToolContext,
   auth: AuthedFetch,
-  input: { refs: unknown; attachAs?: unknown; uploadTo?: unknown }
+  input: {
+    refs: unknown;
+    attachAs?: unknown;
+    uploadTo?: unknown;
+    shareAccess?: unknown;
+    /** The people the email is addressed to, as far as the call names them. */
+    recipients?: readonly string[];
+  }
 ): Promise<FileAttachments | Failed> {
-  const found: FileAttachments = { ok: true, copies: [], links: [], note: '' };
+  const found: FileAttachments = { ok: true, copies: [], links: [], shared: '', note: '' };
   const parsed = parseFileRefs(input.refs);
   if (!parsed.ok) return parsed;
   if (parsed.files.length === 0) return found;
@@ -260,13 +296,17 @@ export async function fileAttachments(
   });
   if (!delivery.ok) return delivery;
   found.note = delivery.note;
+  const sharing = parseShareAccess(input.shareAccess, input.recipients ?? []);
+  if (!sharing.ok) return sharing;
+  const access = delivery.as === 'link' ? sharing.access : DEFAULT_SHARE_ACCESS;
+  if (delivery.as === 'link') found.shared = describeShareAccess(access);
 
   let copied = 0;
   for (const file of parsed.files) {
     if (delivery.as === 'link' && file.kind !== 'chat') {
       const item = await driveItem(context, auth, file);
       if ('ok' in item) return item;
-      const link = await share(context, auth, item);
+      const link = await share(context, auth, item, access);
       if ('ok' in link) return link;
       found.links.push(link);
       continue;
@@ -277,7 +317,7 @@ export async function fileAttachments(
     if (delivery.as === 'link') {
       const item = await upload(context, auth, copy, target.target);
       if ('ok' in item) return item;
-      const link = await share(context, auth, item);
+      const link = await share(context, auth, item, access);
       if ('ok' in link) return link;
       found.links.push(link);
       continue;

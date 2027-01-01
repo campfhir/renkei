@@ -46,7 +46,7 @@ const item = (name: string, isFolder = false) => ({
     driveId: 'drive-1',
     itemId: `item-${name}`,
     name,
-    webUrl: '',
+    webUrl: `https://drive/${name}`,
     isFolder,
     parentItemId: '',
   },
@@ -76,12 +76,12 @@ beforeEach(() => {
   });
 });
 
-const files = (refs: string[], more: { attachAs?: string; uploadTo?: string } = {}) =>
+const files = (refs: string[], more: Record<string, unknown> = {}) =>
   fileAttachments(context, auth, { refs, ...more });
 
 describe('fileAttachments', () => {
   it('is nothing, and asks nothing, when no file is named', async () => {
-    expect(await files([])).toEqual({ ok: true, copies: [], links: [], note: '' });
+    expect(await files([])).toEqual({ ok: true, copies: [], links: [], shared: '', note: '' });
     expect(oneDriveStateFor).not.toHaveBeenCalled();
   });
 
@@ -91,6 +91,7 @@ describe('fileAttachments', () => {
       ok: true,
       copies: [],
       links: [{ name: 'q3.pdf', url: 'https://share/link' }],
+      shared: 'everyone in the organization can view',
       note: '',
     });
     expect(resolveDriveItem.mock.calls[0]?.slice(2)).toEqual([
@@ -102,6 +103,37 @@ describe('fileAttachments', () => {
       { type: 'view', scope: 'organization' },
     ]);
     expect(graphDownload).not.toHaveBeenCalled();
+  });
+
+  it('gives the people named access to the file itself, with no invitation of its own', async () => {
+    const result = await files(['onedrive:Reports/q3.pdf'], {
+      shareAccess: { with: 'people', can: 'edit' },
+      recipients: ['lee@example.com'],
+    });
+    expect(graphPost.mock.calls[0]?.slice(2)).toEqual([
+      '/drives/drive-1/items/item-q3.pdf/invite',
+      {
+        recipients: [{ email: 'lee@example.com' }],
+        roles: ['write'],
+        requireSignIn: true,
+        sendInvitation: false,
+      },
+    ]);
+    expect(result).toMatchObject({
+      links: [{ name: 'q3.pdf', url: 'https://drive/q3.pdf' }],
+      shared: 'lee@example.com can edit',
+    });
+  });
+
+  it('makes a link for anyone when asked', async () => {
+    await files(['onedrive:Reports/q3.pdf'], { shareAccess: { with: 'anyone' } });
+    expect(graphPost.mock.calls[0]?.[3]).toEqual({ type: 'view', scope: 'anonymous' });
+  });
+
+  it('reads and shares nothing when "people" names nobody', async () => {
+    const result = await files(['onedrive:Reports/q3.pdf'], { shareAccess: { with: 'people' } });
+    expect(result).toMatchObject({ ok: false });
+    expect(graphPost).not.toHaveBeenCalled();
   });
 
   it('puts a chat’s file in the person’s OneDrive, then shares it', async () => {

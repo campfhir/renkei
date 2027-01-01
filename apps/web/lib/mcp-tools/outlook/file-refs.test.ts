@@ -7,6 +7,8 @@
 import {
   MAX_ATTACHED_FILES,
   OFFER_ONEDRIVE_TEXT,
+  describeShareAccess,
+  parseShareAccess,
   parseFileRef,
   parseFileRefs,
   parseUploadTarget,
@@ -124,6 +126,50 @@ describe('planDelivery', () => {
   it('shares from SharePoint without asking anything of OneDrive', () => {
     expect(plan(null, 'none', false)).toEqual({ ok: true, as: 'link', note: '' });
     expect(plan(null, 'off', false)).toEqual({ ok: true, as: 'link', note: '' });
+  });
+});
+
+describe('parseShareAccess', () => {
+  const recipients = ['lee@example.com', 'dana@example.com'];
+
+  it('lets everyone in the organization view unless the call says otherwise', () => {
+    expect(parseShareAccess(undefined, recipients)).toEqual({
+      ok: true,
+      access: { who: 'organization', can: 'view' },
+    });
+    expect(parseShareAccess({ can: 'edit' }, recipients)).toMatchObject({
+      access: { who: 'organization', can: 'edit' },
+    });
+  });
+
+  it('shares with the people named, or with the email’s recipients when none are', () => {
+    expect(parseShareAccess({ people: ['sam@example.com'] }, recipients)).toEqual({
+      ok: true,
+      access: { who: 'people', people: ['sam@example.com'], can: 'view' },
+    });
+    expect(parseShareAccess({ with: 'people', can: 'edit' }, recipients)).toMatchObject({
+      access: { who: 'people', people: recipients, can: 'edit' },
+    });
+  });
+
+  it('refuses "people" with nobody to share with, and a word it does not know', () => {
+    expect(parseShareAccess({ with: 'people' }, [])).toMatchObject({ ok: false });
+    expect(parseShareAccess({ with: 'team' }, recipients)).toMatchObject({ ok: false });
+  });
+
+  it('makes a link for anyone only when asked', () => {
+    expect(parseShareAccess({ with: 'anyone' }, recipients)).toMatchObject({
+      access: { who: 'anyone', can: 'view' },
+    });
+  });
+
+  it('says who can do what', () => {
+    expect(describeShareAccess({ who: 'organization', can: 'view' })).toBe(
+      'everyone in the organization can view'
+    );
+    expect(describeShareAccess({ who: 'people', people: ['sam@example.com'], can: 'edit' })).toBe(
+      'sam@example.com can edit'
+    );
   });
 });
 

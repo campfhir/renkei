@@ -975,13 +975,21 @@ const UPLOAD_TO_HINT =
   'OneDrive (an "Email attachments" folder). "onedrive:<folder path>" names another folder ' +
   'there; "sharepoint:<link to a folder>" only when the person asked for SharePoint.';
 
+const SHARE_ACCESS_HINT =
+  'Who can open the shared links and what they may do. Leave it out: everyone in the ' +
+  'organization can view, and sharing can be changed after the email has gone. Set it only ' +
+  'when the person said who should have access: `with` "people" gives access to the ' +
+  'addresses in `people` (the email\u2019s recipients when none are named), "anyone" makes a ' +
+  'link that needs no sign-in (an organization may refuse it); `can` "edit" lets them change ' +
+  'the file.';
+
 /** What went with the email, for the tool's answer: the copies and events, the links, and any note. */
 function attachedText(events: EventAttachments['events'], files?: FileAttachments): string {
   const attached = [...events, ...(files?.copies ?? [])].map((each) => each.name);
   const shared = (files?.links ?? []).map((link) => link.name);
   return (
     (attached.length > 0 ? ` Attached: ${attached.join(', ')}.` : '') +
-    (shared.length > 0 ? ` Shared as links: ${shared.join(', ')}.` : '') +
+    (shared.length > 0 ? ` Shared as links (${files?.shared}): ${shared.join(', ')}.` : '') +
     (files?.note ? ` ${files.note}` : '')
   );
 }
@@ -992,6 +1000,10 @@ const filesOf = (context: MCPToolContext, auth: AuthedFetch, args: Record<string
     refs: args.attachFiles,
     attachAs: args.attachAs,
     uploadTo: args.uploadTo,
+    shareAccess: args.shareAccess,
+    recipients: [args.to, args.additionalTo, args.cc, args.bcc].flatMap((list) =>
+      Array.isArray(list) ? list.map(String).filter(Boolean) : []
+    ),
   });
 
 /** The copies as a preview card lists them, and names them again for a rebuilt draft. */
@@ -1233,6 +1245,14 @@ export async function registerOutlookTools(
       .optional(),
     attachAs: z.enum(['link', 'copy']).describe(ATTACH_AS_HINT).optional(),
     uploadTo: z.string().describe(UPLOAD_TO_HINT).optional(),
+    shareAccess: z
+      .object({
+        with: z.enum(['organization', 'people', 'anyone']).optional(),
+        people: z.array(z.string().min(1)).optional(),
+        can: z.enum(['view', 'edit']).optional(),
+      })
+      .describe(SHARE_ACCESS_HINT)
+      .optional(),
   };
 
   // The async bulk mail job pair (replacing the synchronous outlook_bulk_*

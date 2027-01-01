@@ -19,6 +19,8 @@
  * calls). Tested in file-refs.test.ts.
  */
 
+import { isRecord, isString } from '@renkei/guards';
+
 /** How many files one email may carry. */
 export const MAX_ATTACHED_FILES = 10;
 
@@ -165,6 +167,62 @@ export function planDelivery(input: {
     as: 'copy',
     note: 'The person has no OneDrive to share from, so the files are attached as copies.',
   };
+}
+
+/**
+ * Who a sharing link is for and what they may do with the file. Everyone
+ * in the organization may view unless the call says otherwise: sharing
+ * can be widened or narrowed after the email has gone, and a link nobody
+ * outside can open is the safe one to start from.
+ */
+export type ShareAccess =
+  | { who: 'organization' | 'anyone'; can: 'view' | 'edit' }
+  | { who: 'people'; people: string[]; can: 'view' | 'edit' };
+
+export const DEFAULT_SHARE_ACCESS: ShareAccess = { who: 'organization', can: 'view' };
+
+export type ShareAccessParse = { ok: true; access: ShareAccess } | { ok: false; error: string };
+
+/**
+ * What a call asked for. `recipients` are the people the email is
+ * addressed to, as far as the call names them: "people" with nobody named
+ * means them.
+ */
+export function parseShareAccess(value: unknown, recipients: readonly string[]): ShareAccessParse {
+  if (!isRecord(value)) return { ok: true, access: DEFAULT_SHARE_ACCESS };
+  const can = value.can === 'edit' ? 'edit' : 'view';
+  const named = Array.isArray(value.people)
+    ? [...new Set(value.people.filter(isString).map((each) => each.trim()))].filter(Boolean)
+    : [];
+  const who = isString(value.with) ? value.with : named.length > 0 ? 'people' : 'organization';
+  if (who === 'organization' || who === 'anyone') return { ok: true, access: { who, can } };
+  if (who !== 'people') {
+    return {
+      ok: false,
+      error: `shareAccess.with is "organization", "people" or "anyone", not "${who}".`,
+    };
+  }
+  const people = named.length > 0 ? named : [...new Set(recipients)];
+  if (people.length === 0) {
+    return {
+      ok: false,
+      error:
+        'shareAccess names no people, and this call names no recipients to share with. Give ' +
+        'their addresses in shareAccess.people. Nothing was drafted or sent.',
+    };
+  }
+  return { ok: true, access: { who, people, can } };
+}
+
+/** Who can open the links, as the tool's answer says it. */
+export function describeShareAccess(access: ShareAccess): string {
+  const who =
+    access.who === 'people'
+      ? access.people.join(', ')
+      : access.who === 'anyone'
+        ? 'anyone with the link'
+        : 'everyone in the organization';
+  return `${who} can ${access.can}`;
 }
 
 /** The lines a message's text ends with for the files shared as links, in Markdown. */
