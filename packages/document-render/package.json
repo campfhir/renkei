@@ -20,7 +20,7 @@
   "devDependencies": {
     "@renkei/document-text": "workspace:*",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "@types/pdfkit": "^0.17.7",
     "jest": "^30.5.2",
     "ts-jest": "^29.4.15",
