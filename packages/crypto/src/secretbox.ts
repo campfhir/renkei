@@ -193,6 +193,7 @@ export const AAD_PURPOSE = {
   oidcClientSecret: 'oidc-client-secret',
   signInProviderSecret: 'sign-in-provider-secret',
   totpSecret: 'totp-secret',
+  messageSigningKey: 'message-signing-key',
   knowledgeChunk: 'knowledge-chunk',
 } as const;
 

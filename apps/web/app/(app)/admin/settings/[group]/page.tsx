@@ -18,6 +18,8 @@ import { SETTINGS_HREF, settingsGroup } from '../../admin-nav.model';
 import { editableSettings } from '../editable-settings';
 import IdentityForm from '../identity-form';
 import SignInProviders from '../sign-in-providers';
+import MailSetup from '../mail-setup';
+import { mailSetup } from '@/lib/message-service/setup';
 import SignInProviderIcon from '@/components/sign-in-provider-icon';
 import { PROVIDER_LABELS } from '@/lib/sign-in/providers';
 import { SettingsForm } from '../settings-form';
@@ -81,6 +83,7 @@ export default async function SettingsGroupPage({
       ) : null}
       {group.id === 'sandbox' ? <SizeRequests requests={await listSizeRequests()} /> : null}
       {group.id === 'general' ? <Identity /> : null}
+      {group.id === 'general' ? <Mail me={access.actor.email ?? ''} /> : null}
       {group.id === 'general' ? (
         <div id="app-themes" className="mt-4 scroll-mt-20">
           <AppThemesEditor init={await getOrgAppThemes({ fresh: true })} />
@@ -112,6 +115,11 @@ async function LockedTools({
       <HighRiskForm kind="org" groups={toolGroups} locked={locked} />
     </div>
   );
+}
+
+async function Mail({ me }: { me: string }): Promise<React.ReactNode> {
+  const origin = await getOrigin();
+  return <MailSetup initial={await mailSetup(origin.ok ? origin.val : '')} me={me} />;
 }
 
 async function Identity(): Promise<React.ReactNode> {

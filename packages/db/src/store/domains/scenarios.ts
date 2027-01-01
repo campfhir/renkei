@@ -101,6 +101,7 @@ import { sandboxEnvSecretScenarios } from './sandbox-env-secrets/scenarios';
 import { sandboxCrawlScenarios } from './sandbox-crawls/scenarios';
 import { resourceKeyScenarios } from './resource-keys/scenarios';
 import { delegateSigningKeyScenarios } from './delegate-signing-keys/scenarios';
+import { messageSigningKeyScenarios } from './message-signing-keys/scenarios';
 import { delegateAccessEventScenarios } from './delegate-access-events/scenarios';
 import { delegateGitTicketScenarios } from './delegate-git-tickets/scenarios';
 import { fabricOperationScenarios } from './fabric-operations/scenarios';
@@ -222,6 +223,7 @@ export const SCENARIOS: Scenario<DataStore>[] = [
   ...agentRunSweepScenarios,
   ...resourceKeyScenarios,
   ...delegateSigningKeyScenarios,
+  ...messageSigningKeyScenarios,
   ...delegateAccessEventScenarios,
   ...delegateGitTicketScenarios,
   ...fabricOperationScenarios,

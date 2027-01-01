@@ -1212,6 +1212,59 @@ exports[`scenarios: m-r mcpServers.update: patches given fields, clears to null,
 ]
 `;
 
+exports[`scenarios: m-r messageSigningKeys.add: a new key goes ahead of the ones before it 1`] = `
+[
+  "newest",
+  "newer",
+  "older",
+]
+`;
+
+exports[`scenarios: m-r messageSigningKeys.list: none on a fresh deployment 1`] = `[]`;
+
+exports[`scenarios: m-r messageSigningKeys.list: the newest first 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-02-01T00:00:00.000Z",
+    },
+    "createdBy": "grace",
+    "kid": "newer",
+    "publicJwk": {
+      "e": "AQAB",
+      "kid": "newer",
+      "kty": "RSA",
+      "n": "n-2",
+    },
+    "sealedPrivateKey": "sealed-newer",
+  },
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "createdBy": "ada",
+    "kid": "older",
+    "publicJwk": {
+      "e": "AQAB",
+      "kid": "older",
+      "kty": "RSA",
+      "n": "n-1",
+    },
+    "sealedPrivateKey": "sealed-older",
+  },
+]
+`;
+
+exports[`scenarios: m-r messageSigningKeys.remove: takes one key away and says whether there was one 1`] = `
+[
+  true,
+  false,
+  [
+    "newer",
+  ],
+]
+`;
+
 exports[`scenarios: m-r mirthInstances.connectionPermissions: enabled instances only, by instance id 1`] = `
 [
   [

@@ -6,8 +6,9 @@
  * by the test.
  */
 
-import { exportPKCS8, generateKeyPair, jwtVerify, type CryptoKey } from 'jose';
-import { messageService, messageServiceConfig, type EmailToSend } from './client';
+import { generateKeyPair, jwtVerify, type CryptoKey } from 'jose';
+import { messageService, type EmailToSend, type MessageServiceConfig } from './client';
+import type { Signer } from './keys';
 import { emailCodesBy, invitesBy } from './mail';
 
 const URL_ = 'https://mail.example.test';
@@ -24,13 +25,14 @@ interface Call {
   body: Record<string, unknown>;
 }
 
-let privateKey: string;
+let signing: Signer;
 let publicKey: CryptoKey;
 beforeAll(async () => {
-  const pair = await generateKeyPair('RS256', { extractable: true });
-  privateKey = await exportPKCS8(pair.privateKey);
+  const pair = await generateKeyPair('RS256');
+  signing = { kid: 'k1', key: pair.privateKey };
   publicKey = pair.publicKey;
 });
+const signer = () => Promise.resolve(signing);
 
 /** A service that answers each request with the next of `answers`, and keeps what it was sent. */
 function service(answers: [number, unknown][]) {
@@ -52,41 +54,18 @@ const TOKEN: [number, unknown] = [
   { access_token: 'tok-1', token_type: 'Bearer', expires_in: 3600 },
 ];
 const ACCEPTED: [number, unknown] = [202, { success: true, messageId: 'm1', status: 'pending' }];
-const config = (over: Record<string, string> = {}) => {
-  const made = messageServiceConfig({
-    MESSAGE_SERVICE_URL: `${URL_}/`,
-    MESSAGE_SERVICE_CLIENT_ID: 'client_abc',
-    MESSAGE_SERVICE_PRIVATE_KEY: privateKey,
-    ...over,
-  });
-  if (!made) throw new Error('not configured');
-  return made;
-};
-
-describe('the deployment’s configuration', () => {
-  it('is nothing until the address, the client and its key are all set', () => {
-    expect(messageServiceConfig({})).toBeNull();
-    expect(
-      messageServiceConfig({ MESSAGE_SERVICE_URL: URL_, MESSAGE_SERVICE_CLIENT_ID: 'client_abc' })
-    ).toBeNull();
-    expect(config()).toMatchObject({ url: URL_, algorithm: 'RS256', keyId: null, from: null });
-  });
-
-  it('reads a key kept on one line', () => {
-    const oneLine = privateKey.replace(/\n/g, '\\n');
-    expect(config({ MESSAGE_SERVICE_PRIVATE_KEY: oneLine }).privateKey).toBe(privateKey.trim());
-  });
+const config = (over: Partial<MessageServiceConfig> = {}): MessageServiceConfig => ({
+  url: URL_,
+  clientId: 'client_abc',
+  from: '',
+  ...over,
 });
 
 describe('sending an email', () => {
   it('signs an assertion as the client, for the token address, good for five minutes', async () => {
     const { calls, fetcher } = service([TOKEN, ACCEPTED]);
     const now = Date.parse('2030-01-01T00:00:00Z');
-    const sent = await messageService(
-      config({ MESSAGE_SERVICE_KEY_ID: 'k1' }),
-      fetcher,
-      () => now
-    ).sendEmail(EMAIL);
+    const sent = await messageService(config(), signer, fetcher, () => now).sendEmail(EMAIL);
 
     expect(sent).toEqual({ ok: true, messageId: 'm1' });
     expect(calls[0].url).toBe(`${URL_}/api/auth/token`);
@@ -111,7 +90,8 @@ describe('sending an email', () => {
   it('sends with the token, the template and its values apart', async () => {
     const { calls, fetcher } = service([TOKEN, ACCEPTED]);
     await messageService(
-      config({ MESSAGE_SERVICE_FROM: 'Renkei <no-reply@example.test>' }),
+      config({ from: 'Renkei <no-reply@example.test>' }),
+      signer,
       fetcher
     ).sendEmail({
       ...EMAIL,
@@ -134,7 +114,7 @@ describe('sending an email', () => {
   it('keeps the token until five minutes before it ends', async () => {
     const { calls, fetcher } = service([TOKEN, ACCEPTED, ACCEPTED, TOKEN, ACCEPTED]);
     let now = Date.parse('2030-01-01T00:00:00Z');
-    const mail = messageService(config(), fetcher, () => now);
+    const mail = messageService(config(), signer, fetcher, () => now);
     await mail.sendEmail(EMAIL);
     now += 54 * 60_000;
     await mail.sendEmail(EMAIL);
@@ -152,30 +132,42 @@ describe('sending an email', () => {
     const refused: [number, unknown] = [401, { success: false, error: 'Unauthorized' }];
     const again: [number, unknown] = [200, { access_token: 'tok-2', expires_in: 3600 }];
     const { calls, fetcher } = service([TOKEN, refused, again, ACCEPTED]);
-    expect(await messageService(config(), fetcher).sendEmail(EMAIL)).toMatchObject({ ok: true });
+    expect(await messageService(config(), signer, fetcher).sendEmail(EMAIL)).toMatchObject({
+      ok: true,
+    });
     expect(calls[3].headers.authorization).toBe('Bearer tok-2');
 
     const twice = service([TOKEN, refused, again, refused]);
-    expect(await messageService(config(), twice.fetcher).sendEmail(EMAIL)).toEqual({
+    expect(await messageService(config(), signer, twice.fetcher).sendEmail(EMAIL)).toEqual({
       ok: false,
       reason: 'the send was answered 401 (Unauthorized)',
     });
     expect(twice.calls).toHaveLength(4);
   });
 
+  it('with no key to sign with, nothing is asked of the service', async () => {
+    const { calls, fetcher } = service([TOKEN, ACCEPTED]);
+    const none = () => Promise.resolve(null);
+    expect(await messageService(config(), none, fetcher).sendEmail(EMAIL)).toEqual({
+      ok: false,
+      reason: 'the app has no key to sign with',
+    });
+    expect(calls).toHaveLength(0);
+  });
+
   it('never throws: no token, a refusal and a service that is down all say why', async () => {
     const noToken = service([[401, { error: 'invalid_client' }]]);
-    expect(await messageService(config(), noToken.fetcher).sendEmail(EMAIL)).toEqual({
+    expect(await messageService(config(), signer, noToken.fetcher).sendEmail(EMAIL)).toEqual({
       ok: false,
       reason: 'the token request was answered 401 (invalid_client)',
     });
     const invalid = service([TOKEN, [400, { success: false, error: 'Invalid message request' }]]);
-    expect(await messageService(config(), invalid.fetcher).sendEmail(EMAIL)).toEqual({
+    expect(await messageService(config(), signer, invalid.fetcher).sendEmail(EMAIL)).toEqual({
       ok: false,
       reason: 'the send was answered 400 (Invalid message request)',
     });
     const down: typeof fetch = () => Promise.reject(new Error('connect ECONNREFUSED'));
-    expect(await messageService(config(), down).sendEmail(EMAIL)).toEqual({
+    expect(await messageService(config(), signer, down).sendEmail(EMAIL)).toEqual({
       ok: false,
       reason: 'connect ECONNREFUSED',
     });
@@ -185,7 +177,7 @@ describe('sending an email', () => {
 describe('the mail the app sends', () => {
   it('a verification code: the code in the values, never in the subject', async () => {
     const { calls, fetcher } = service([TOKEN, ACCEPTED]);
-    const delivered = await emailCodesBy(messageService(config(), fetcher)).deliver({
+    const delivered = await emailCodesBy(messageService(config(), signer, fetcher)).deliver({
       email: 'ann@partner.test',
       code: '123456',
       name: 'Ann <b>Lee</b>',
@@ -206,7 +198,7 @@ describe('the mail the app sends', () => {
 
   it('an invite: who asked, onto what, and the link', async () => {
     const { calls, fetcher } = service([TOKEN, ACCEPTED]);
-    const result = await invitesBy(messageService(config(), fetcher)).deliver({
+    const result = await invitesBy(messageService(config(), signer, fetcher)).deliver({
       email: 'ann@partner.test',
       link: 'https://renkei.example.test/invite/tok',
       projectName: 'Clinic & Lab move',
@@ -231,7 +223,7 @@ describe('the mail the app sends', () => {
 
   it('mail that is not accepted is not delivered, and the inviter keeps the link', async () => {
     const { fetcher } = service([[403, { error: 'forbidden' }]]);
-    const mail = messageService(config(), fetcher);
+    const mail = messageService(config(), signer, fetcher);
     expect(
       await emailCodesBy(mail).deliver({
         email: 'a@b.test',
@@ -242,7 +234,7 @@ describe('the mail the app sends', () => {
     ).toBe(false);
     const other = service([[403, { error: 'forbidden' }]]);
     expect(
-      await invitesBy(messageService(config(), other.fetcher)).deliver({
+      await invitesBy(messageService(config(), signer, other.fetcher)).deliver({
         email: 'a@b.test',
         link: 'l',
         projectName: 'P',
