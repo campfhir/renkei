@@ -18,7 +18,7 @@
     "release-version": "node scripts/release-version.mjs"
   },
   "devDependencies": {
-    "@campfhir/safe-functions": "^0.2.0",
+    "@campfhir/safe-functions": "^0.2.1",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
     "eslint-config-next": "^16.5.3",

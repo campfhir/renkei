@@ -12,7 +12,7 @@
     "rewrap": "tsx scripts/rewrap-secrets.ts"
   },
   "dependencies": {
-    "@campfhir/safe-functions": "^0.2.0",
+    "@campfhir/safe-functions": "^0.2.1",
     "@renkei/crypto": "workspace:*",
     "@renkei/db": "workspace:*"
   },

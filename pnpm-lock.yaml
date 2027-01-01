@@ -36,8 +36,8 @@ importers:
   .:
     devDependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0))
@@ -309,8 +309,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@playwright/test':
         specifier: ^1.66.1
         version: 1.66.1
@@ -469,8 +469,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.10)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-admanager':
         specifier: workspace:*
         version: link:../../packages/connector-admanager
@@ -515,8 +515,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.10)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/agent-llm':
         specifier: workspace:*
         version: link:../../packages/agent-llm
@@ -594,8 +594,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.10)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-admanager':
         specifier: workspace:*
         version: link:../../packages/connector-admanager
@@ -664,8 +664,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.10)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-fileshares':
         specifier: workspace:*
         version: link:../../packages/connector-fileshares
@@ -710,8 +710,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.10)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-mirth':
         specifier: workspace:*
         version: link:../../packages/connector-mirth
@@ -756,8 +756,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.10)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-config':
         specifier: workspace:*
         version: link:../../packages/connector-config
@@ -805,8 +805,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.10)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/blob-store':
         specifier: workspace:*
         version: link:../../packages/blob-store
@@ -866,8 +866,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.10)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-sandbox':
         specifier: workspace:*
         version: link:../../packages/connector-sandbox
@@ -912,8 +912,8 @@ importers:
   packages/agent-llm:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -940,8 +940,8 @@ importers:
   packages/agents:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1011,8 +1011,8 @@ importers:
   packages/blob-store:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-config':
         specifier: workspace:*
         version: link:../connector-config
@@ -1110,8 +1110,8 @@ importers:
   packages/connector-admanager:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1144,8 +1144,8 @@ importers:
   packages/connector-atlassian:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/delegate-client':
         specifier: workspace:*
         version: link:../delegate-client
@@ -1178,8 +1178,8 @@ importers:
   packages/connector-config:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1240,8 +1240,8 @@ importers:
   packages/connector-fileshares:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1286,8 +1286,8 @@ importers:
   packages/connector-mcp:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1317,8 +1317,8 @@ importers:
   packages/connector-microsoft:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/delegate-client':
         specifier: workspace:*
         version: link:../delegate-client
@@ -1351,8 +1351,8 @@ importers:
   packages/connector-mirth:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1416,8 +1416,8 @@ importers:
   packages/connector-onbase:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
     devDependencies:
       '@types/jest':
         specifier: ^30.0.0
@@ -1497,8 +1497,8 @@ importers:
   packages/connector-sandbox:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/guards':
         specifier: workspace:*
         version: link:../guards
@@ -1522,8 +1522,8 @@ importers:
   packages/connector-webex:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/delegate-client':
         specifier: workspace:*
         version: link:../delegate-client
@@ -1556,8 +1556,8 @@ importers:
   packages/connector-zoom:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/delegate-client':
         specifier: workspace:*
         version: link:../delegate-client
@@ -1590,8 +1590,8 @@ importers:
   packages/crypto:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
     devDependencies:
       '@types/jest':
         specifier: ^30.0.0
@@ -1615,8 +1615,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.10)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/guards':
         specifier: workspace:*
         version: link:../guards
@@ -1661,8 +1661,8 @@ importers:
   packages/delegate-client:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/guards':
         specifier: workspace:*
         version: link:../guards
@@ -1723,8 +1723,8 @@ importers:
         specifier: workspace:*
         version: link:../guards
       docx:
-        specifier: ^9.19.0
-        version: 9.19.0
+        specifier: ^9.21.0
+        version: 9.21.0
       exceljs:
         specifier: ^4.4.0
         version: 4.4.0
@@ -1763,8 +1763,8 @@ importers:
   packages/document-text:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       pdfjs-dist:
         specifier: 'catalog:'
         version: 6.5.438
@@ -1788,8 +1788,8 @@ importers:
   packages/email-sanitizer:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/db':
         specifier: workspace:*
         version: link:../db
@@ -1850,8 +1850,8 @@ importers:
   packages/gates:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
     devDependencies:
       '@types/jest':
         specifier: ^30.0.0
@@ -1890,8 +1890,8 @@ importers:
   packages/knowledge:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/agent-llm':
         specifier: workspace:*
         version: link:../agent-llm
@@ -2007,8 +2007,8 @@ importers:
   packages/provider-grants:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -2041,8 +2041,8 @@ importers:
   packages/queue:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/db':
         specifier: workspace:*
         version: link:../db
@@ -2168,8 +2168,8 @@ importers:
   packages/settings:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/db':
         specifier: workspace:*
         version: link:../db
@@ -2273,8 +2273,8 @@ importers:
   packages/user-keys:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -2304,8 +2304,8 @@ importers:
   packages/user-prefs:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.2.0
-        version: 0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.1
+        version: 0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/db':
         specifier: workspace:*
         version: link:../db
@@ -2686,8 +2686,8 @@ packages:
       pg:
         optional: true
 
-  '@campfhir/safe-functions@0.2.0':
-    resolution: {integrity: sha512-b/CMxVIewsEmcKTGK/KEhljIf3cBGdG+Inj8zXvuvlgCP65BTQByhWJXq83tX8pj1pZU1r4JGbw5Impf237k1g==}
+  '@campfhir/safe-functions@0.2.1':
+    resolution: {integrity: sha512-abmr050bW/TRBCtvUbFS2B04cOt6e4IZKQA8vJJ1ldoTA7y8W6MvuQWpZbHHG2laKANCK9u4fcCT7B4M2O6PLQ==}
     engines: {node: '>=22'}
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
@@ -3124,6 +3124,9 @@ packages:
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
+
+  '@isaacs/nonrecursive-glob-match@1.1.11':
+    resolution: {integrity: sha512-sOusAQgGncjOTVw+B4F9fZOiyW4Azu+iMCg7zGOSCCUE6G3NgYL7FITkl2vb1sKbSTbZq+7vbd9OYqcGi4ls2g==}
 
   '@istanbuljs/load-nyc-config@1.1.0':
     resolution: {integrity: sha512-VjeHSlIzpv/NyD3N0YuHfXOPDIixcA1q2ZV98wsMqcYlPmv2n3Yb2lYP9XMElnaFVXg5A7YLTeLu6V84uQDjmQ==}
@@ -3984,8 +3987,8 @@ packages:
   '@types/node@25.9.12':
     resolution: {integrity: sha512-49uWGmIcvfuuEnFIm83Pn7MGcDvdY8UQ3v3DF4O0ouWbElWTaT/HudacSntQwFrnLAgiMoKtXEVV5dFC+DZ2cQ==}
 
-  '@types/node@26.6.5':
-    resolution: {integrity: sha512-uMzsv9stDdofIZBx4UGh4Z9ZgXnGC9seRDscilBcTHAeOFk67MZg/k9bWVfO+bk4qZmG+l52hRnLwUiH2LnJTg==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@types/pdfkit@0.17.7':
     resolution: {integrity: sha512-VMOZDWw7HtNtLbjIuHIhVArm9PlV0gxpz32jAl1IuXWlIgbr1lKFoTsrtvEzY8a9BIpQJEE5DwNPKD50otTs6g==}
@@ -4043,31 +4046,15 @@ packages:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
 
-  '@typescript-eslint/project-service@8.74.0':
-    resolution: {integrity: sha512-z/mymuE+JlEeSFIv3Mo70EvgG1Zz74Hl0IDfExfXutARAP834bt+MppTD7mVAwmZO0GdxdOAi0jbTam749eH6g==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    peerDependencies:
-      typescript: '>=4.8.4 <6.1.0'
-
   '@typescript-eslint/project-service@8.77.0':
     resolution: {integrity: sha512-l12aAWXIt75NneURk/9B/QhN95eV+5Vq8uRxFIAZeaJwMZEDyMrdZCWb5ahXLigU5h4LBX6r9F2mcee45rXKnQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       typescript: '>=4.8.4 <6.1.0'
 
-  '@typescript-eslint/scope-manager@8.74.0':
-    resolution: {integrity: sha512-kpOdpu4CpWN5U38ox3f727DwWRBtUAVhyUJtqTBYe5gf2wYoxac7PgKP14txrxN7ICVtcjlLdzjqfRgpSnDKvQ==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-
   '@typescript-eslint/scope-manager@8.77.0':
     resolution: {integrity: sha512-XwAZH/uDu+mmfxj+8RQQPVJhAKi+sXVMB2Q2GmfhlpdBgi1EgyZikbT2UpqhUBsWryOxY36euvrTygKb/hiPpg==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-
-  '@typescript-eslint/tsconfig-utils@8.74.0':
-    resolution: {integrity: sha512-p07wAuaS6BjCYgOSXKJi4YhvTnAf7fiG37e9THcpnYaQEt2QiTTYZWKwUFNgeRiywiMudazhzgddAirZ0GgHtQ==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    peerDependencies:
-      typescript: '>=4.8.4 <6.1.0'
 
   '@typescript-eslint/tsconfig-utils@8.77.0':
     resolution: {integrity: sha512-0L+RQvK6DSK4OMfYilcVVbUEbNQfbNv5CNYROO/iTOZ3P2+KFP+D7aPQQIwhUovrNFQGxp4i7ZAEk7A5mmtONg==}
@@ -4082,23 +4069,9 @@ packages:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
 
-  '@typescript-eslint/types@8.74.0':
-    resolution: {integrity: sha512-MpnMrJCVNpP1iVL8NiHkQZgQqIMBH5ewDGUPBh1pqQXwFtMFjsl1M03QcYPXmv6stCKEiF0PN7CGbU1ZbXFzEA==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-
   '@typescript-eslint/types@8.77.0':
     resolution: {integrity: sha512-NHEz9nEsuZ/r0TdZsix3DesI3E6RYtkg/AjvomHxMQxh0/UCmLf9Ie2SJ08gxosqbygj/GHlMl//cnaIjxb8aA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-
-  '@typescript-eslint/typescript-estree@8.74.0':
-    resolution: {integrity: sha512-wL348k6l92DNG+kPP5rVpKwNBoz7a3xRZy3TPKc1uymQttd7u7gcMv3eENmcuh4CjC4mO3FTM0DYstFXMyDLuw==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    peerDependencies:
-      '@typescript/native': npm:typescript@>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev
-      typescript: '>=4.8.4 <6.1.0'
-    peerDependenciesMeta:
-      '@typescript/native':
-        optional: true
 
   '@typescript-eslint/typescript-estree@8.77.0':
     resolution: {integrity: sha512-vzGgZBLFLQjFSP57Zb+HD1KG+xvS6XnJWJDl7EwYFuD2onhBNOLg5cXGls/MJUedEIy/+iO8OhCijFzA1TDSFw==}
@@ -4113,23 +4086,12 @@ packages:
       tsrs:
         optional: true
 
-  '@typescript-eslint/utils@8.74.0':
-    resolution: {integrity: sha512-IpWXPxXXomzxyTcvjhZJexgdvtTR1TooLAPpuxzaGqQ8BHll1lf4Ysp/BTE/l0U5TJ+x1j7B4bEM8pLRrvY+XA==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    peerDependencies:
-      eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
-      typescript: '>=4.8.4 <6.1.0'
-
   '@typescript-eslint/utils@8.77.0':
     resolution: {integrity: sha512-KYzsvQe0SpAbLwxQr4QgCNhOl6Vq3HvcqS73GUsZbSWS2Q+XnyQkKB3PffGvMmwZabUfGBp7BVz7xSad077IOA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
-
-  '@typescript-eslint/visitor-keys@8.74.0':
-    resolution: {integrity: sha512-XSZmOtMUbWCBIM+2BK134FyMFxmll1mW2mPLk/PSwYQYzGIPMgJAqL929U4qXVizLv7Xq5b7r41/o7Ombuwk0g==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
   '@typescript-eslint/visitor-keys@8.77.0':
     resolution: {integrity: sha512-e9PamQeZQ8a69fJwJ4jX18GIGFUgnax2uKBVWJlXznN7wJI8crevWDo3hKIDE5Yw9MAwlb7ICG/uV3DAq4EfsQ==}
@@ -4138,6 +4100,7 @@ packages:
   '@typespec/ts-http-runtime@0.3.10':
     resolution: {integrity: sha512-vddvvtZ7sejSlCv+OIkn2ztjB1O31Fc2JsxI/YK725r3elXXlF/J3o3lbXJFRhoeWRWK1tjdZ+GTi6Fdtrp+EA==}
     engines: {node: '>=22.0.0'}
+    deprecated: A newer version 0.3.11 has been published.
 
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
@@ -4466,14 +4429,18 @@ packages:
   bn.js@4.12.5:
     resolution: {integrity: sha512-3aRg6/JxfffFD+OlOjOFR3Vo79l39ooBTFucxx+MT3dhCtzn3EmiUPQo+6/OZuI2jbXi3YKgmiTFBgChQMwIRQ==}
 
-  brace-expansion@1.1.21:
-    resolution: {integrity: sha512-9zeA+KLZNNzglF2TPKRQEDyx6Yby7daAkuy8MiPzpXPsYDWi/DRM8jmwUDxokQjYqBpv5DgPiwD4h4ZZSy1Ujw==}
+  brace-expansion@1.1.22:
+    resolution: {integrity: sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ==}
 
   brace-expansion@2.1.7:
     resolution: {integrity: sha512-uZbew1NqdmPDTMJ8ah1y+b+9QEJrfkXFk3RcTQw3X0jW/xRUvFKsg1CfQdSYGdTbXZWExtU3J3ccxtnfw1Fi0g==}
 
   brace-expansion@5.0.12:
     resolution: {integrity: sha512-YovQ3rzhaLMIrDjNDMkNS01tea93qhEhG5xy8f6+R0l+dw3Ki+5sCoIoI942iuLZTHWogWktgwVDhU09iNEimQ==}
+    engines: {node: 20 || >=22}
+
+  brace-expansion@5.1.6:
+    resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
     engines: {node: 20 || >=22}
 
   braces@3.0.3:
@@ -4936,8 +4903,8 @@ packages:
   docx-preview@0.4.1:
     resolution: {integrity: sha512-Dv4g+LeE0swHpPvNC0lAT0YsR5Zq5pAxw7d3vHQ8EChBLgIrqqe9VPL5nVt2HBJap8bEZbXUI0TJob7kBeNU9w==}
 
-  docx@9.19.0:
-    resolution: {integrity: sha512-tv1RhWPobDAlXqEM+zM1d1APfp30Z43q861EWkUsCdaB1nnfL03aRO4k4oDeFsoCVYTutL9KsQhdOzj/P0obYg==}
+  docx@9.21.0:
+    resolution: {integrity: sha512-JtueRJHtKQ8PIORSqrcpHvel8slhdkl3SNS2oG9yv7aD2wEVH26HjgmnA3ktDe5EguJwxjSr1YbFNJq9wDDfXQ==}
     engines: {node: '>=16'}
 
   dompurify@3.5.1:
@@ -5236,9 +5203,6 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
-
-  fflate@0.8.3:
-    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
   fflate@0.8.4:
     resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
@@ -6357,6 +6321,10 @@ packages:
 
   minimatch@11.0.10:
     resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
+    engines: {node: 20 || >=22}
+
+  minimatch@11.0.23:
+    resolution: {integrity: sha512-WHiydKyU5ZyO/Oyu3Cvgzx/P6Gxh8B7Gef9f+AprkOKVyFkCFuxPxvf1zCG1RUiQ1XkKINqazRCtpQSWgAm4Hw==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -7817,15 +7785,16 @@ snapshots:
       kysely: 0.29.10
       pg: 8.23.1
 
-  '@campfhir/safe-functions@0.2.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)':
+  '@campfhir/safe-functions@0.2.1(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)':
     dependencies:
-      '@typescript-eslint/utils': 8.74.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/utils': 8.77.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       eslint: 10.17.0(jiti@2.7.0)
-      minimatch: 11.0.10
+      minimatch: 11.0.23
       typescript: 5.9.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+      - tsrs
 
   '@chevrotain/cst-dts-gen@13.2.0':
     dependencies:
@@ -8138,6 +8107,8 @@ snapshots:
     optional: true
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
+
+  '@isaacs/nonrecursive-glob-match@1.1.11': {}
 
   '@istanbuljs/load-nyc-config@1.1.0':
     dependencies:
@@ -9087,7 +9058,7 @@ snapshots:
     dependencies:
       undici-types: 7.24.6
 
-  '@types/node@26.6.5':
+  '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
 
@@ -9168,15 +9139,6 @@ snapshots:
       - supports-color
       - tsrs
 
-  '@typescript-eslint/project-service@8.74.0(typescript@5.9.3)':
-    dependencies:
-      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@5.9.3)
-      '@typescript-eslint/types': 8.74.0
-      debug: 4.4.3
-      typescript: 5.9.3
-    transitivePeerDependencies:
-      - supports-color
-
   '@typescript-eslint/project-service@8.77.0(typescript@5.9.3)':
     dependencies:
       '@typescript-eslint/tsconfig-utils': 8.77.0(typescript@5.9.3)
@@ -9186,19 +9148,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/scope-manager@8.74.0':
-    dependencies:
-      '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/visitor-keys': 8.74.0
-
   '@typescript-eslint/scope-manager@8.77.0':
     dependencies:
       '@typescript-eslint/types': 8.77.0
       '@typescript-eslint/visitor-keys': 8.77.0
-
-  '@typescript-eslint/tsconfig-utils@8.74.0(typescript@5.9.3)':
-    dependencies:
-      typescript: 5.9.3
 
   '@typescript-eslint/tsconfig-utils@8.77.0(typescript@5.9.3)':
     dependencies:
@@ -9218,24 +9171,7 @@ snapshots:
       - supports-color
       - tsrs
 
-  '@typescript-eslint/types@8.74.0': {}
-
   '@typescript-eslint/types@8.77.0': {}
-
-  '@typescript-eslint/typescript-estree@8.74.0(typescript@5.9.3)':
-    dependencies:
-      '@typescript-eslint/project-service': 8.74.0(typescript@5.9.3)
-      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@5.9.3)
-      '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/visitor-keys': 8.74.0
-      debug: 4.4.3
-      minimatch: 11.0.10
-      semver: 7.8.6
-      tinyglobby: 0.2.17
-      ts-api-utils: 2.5.0(typescript@5.9.3)
-      typescript: 5.9.3
-    transitivePeerDependencies:
-      - supports-color
 
   '@typescript-eslint/typescript-estree@8.77.0(typescript@5.9.3)':
     dependencies:
@@ -9252,18 +9188,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/utils@8.74.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)':
-    dependencies:
-      '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0(jiti@2.7.0))
-      '@typescript-eslint/scope-manager': 8.74.0
-      '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@5.9.3)
-      eslint: 10.17.0(jiti@2.7.0)
-      typescript: 5.9.3
-    transitivePeerDependencies:
-      - '@typescript/native'
-      - supports-color
-
   '@typescript-eslint/utils@8.77.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)':
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0(jiti@2.7.0))
@@ -9276,11 +9200,6 @@ snapshots:
       - '@typescript/native'
       - supports-color
       - tsrs
-
-  '@typescript-eslint/visitor-keys@8.74.0':
-    dependencies:
-      '@typescript-eslint/types': 8.74.0
-      eslint-visitor-keys: 5.0.1
 
   '@typescript-eslint/visitor-keys@8.77.0':
     dependencies:
@@ -9640,7 +9559,7 @@ snapshots:
 
   bn.js@4.12.5: {}
 
-  brace-expansion@1.1.21:
+  brace-expansion@1.1.22:
     dependencies:
       balanced-match: 1.0.2
       concat-map: 0.0.1
@@ -9650,6 +9569,10 @@ snapshots:
       balanced-match: 1.0.2
 
   brace-expansion@5.0.12:
+    dependencies:
+      balanced-match: 4.0.4
+
+  brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
 
@@ -10116,10 +10039,10 @@ snapshots:
     dependencies:
       jszip: 3.10.2
 
-  docx@9.19.0:
+  docx@9.21.0:
     dependencies:
-      '@types/node': 26.6.5
-      fflate: 0.8.3
+      '@types/node': 26.6.12
+      fflate: 0.8.4
       nanoid: 6.0.2
 
   dompurify@3.5.1:
@@ -10600,8 +10523,6 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
-
-  fflate@0.8.3: {}
 
   fflate@0.8.4: {}
 
@@ -12109,9 +12030,14 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
 
+  minimatch@11.0.23:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.11
+      brace-expansion: 5.1.6
+
   minimatch@3.1.5:
     dependencies:
-      brace-expansion: 1.1.21
+      brace-expansion: 1.1.22
 
   minimatch@5.1.9:
     dependencies:
