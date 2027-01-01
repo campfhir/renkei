@@ -57,7 +57,7 @@ async function guestRole(): Promise<string> {
 }
 
 describe('the organization’s roles', () => {
-  it('lists the two built-in roles, with how many people hold each', async () => {
+  it('lists the built-in roles, then the others, with how many people hold each', async () => {
     const guest = await guestRole();
     await give('bob', { roleIds: [guest], external: false });
     const { roles } = await (await GET()).json();
@@ -65,6 +65,7 @@ describe('the organization’s roles', () => {
       roles.map((role: { name: string; holders: number }) => [role.name, role.holders])
     ).toEqual([
       ['Administrator', 0],
+      ['Guest', 0],
       ['User', 0],
       ['Project guest', 1],
     ]);
@@ -98,10 +99,10 @@ describe('the organization’s roles', () => {
   it('changes a role, and refuses to change Administrator', async () => {
     const guest = await guestRole();
     const changed = await put(guest, {
-      name: 'Guest',
+      name: 'Visitor',
       permissions: ['projects.use', 'library.use'],
     });
-    expect((await changed.json()).role).toMatchObject({ name: 'Guest' });
+    expect((await changed.json()).role).toMatchObject({ name: 'Visitor' });
     const admin = (await getDataStore().roles.builtin('administrator'))!;
     expect((await put(admin.id, { name: 'Administrator', permissions: [] })).status).toBe(400);
   });

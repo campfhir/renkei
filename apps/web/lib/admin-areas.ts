@@ -28,7 +28,8 @@ export type AdminAreaIcon =
   | 'flag'
   | 'book'
   | 'activity'
-  | 'home';
+  | 'home'
+  | 'send';
 
 export interface AdminArea {
   href: string;
@@ -219,6 +220,12 @@ export function adminSections(): AdminSection[] {
           label: 'Access',
           detail:
             'Who is connected to what — every person and the connectors they hold, with disconnect.',
+        },
+        {
+          href: `${admin}/invites`,
+          icon: 'send',
+          label: 'Invites',
+          detail: 'Open invites onto projects, for people outside the organization.',
         },
         {
           href: `${admin}/roles`,

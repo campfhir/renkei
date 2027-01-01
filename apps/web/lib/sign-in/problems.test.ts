@@ -5,8 +5,8 @@ describe('what the sign-in page says after a try that signed nobody in', () => {
     expect(signInProblem(undefined)).toBeNull();
   });
 
-  it('tells an account nobody was given to ask for an invitation', () => {
-    expect(signInProblem('no-account')).toMatch(/invited you/);
+  it('tells an account nobody was given that it has not been invited', () => {
+    expect(signInProblem('no-account')).toBe('This account has not been invited.');
   });
 
   it('never shows a word it does not know; it says to try again', () => {

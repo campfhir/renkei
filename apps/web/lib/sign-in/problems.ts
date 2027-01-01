@@ -3,7 +3,7 @@
  * The callback sends a word; the page says the sentence.
  */
 const PROBLEMS: Record<string, string> = {
-  'no-account': 'That account has no access here. Ask whoever invited you for a new invitation.',
+  'no-account': 'This account has not been invited.',
   cancelled: 'Sign-in was cancelled.',
   expired: 'That took too long. Try again.',
   unavailable: 'That way of signing in is not available right now.',

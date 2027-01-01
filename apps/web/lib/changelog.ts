@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Invite people from outside onto a project',
+        detail:
+          'A project manager can now invite someone outside the organization as a contributor, stakeholder or follower, under People on the project. The invite is a link that works once within seven days; whoever opens it signs in with Microsoft, Google or GitHub where those are switched on, and joins the project. Administrators see and can end every open invite under Organization, Invites.',
+      },
+      {
+        kind: 'added',
         title: 'Roles with permissions',
         detail:
           'Under Organization, Roles, an administrator can now make roles and tick what each may do. Roles are given to people under Organization, Access, and belong to the person whichever way they sign in. Administrator and User are built in, and roles your identity provider gives keep working as before.',

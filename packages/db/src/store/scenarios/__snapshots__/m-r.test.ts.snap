@@ -3898,6 +3898,165 @@ exports[`scenarios: m-r platformSettings.update: replaces a stored value; a miss
 ]
 `;
 
+exports[`scenarios: m-r projectInvites.accept: an open invite is taken once; an expired, a taken and a revoked one are not 1`] = `
+{
+  "again": false,
+  "expired": false,
+  "first": true,
+  "revoked": false,
+  "row": {
+    "acceptedAt": {
+      "$date": "2030-01-10T00:00:00.000Z",
+    },
+    "acceptedBy": "cy",
+    "createdAt": {
+      "$date": "2030-01-09T00:00:00.000Z",
+    },
+    "email": "cy@partner.test",
+    "expiresAt": {
+      "$date": "2030-01-16T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000011",
+    "invitedBy": "ann",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "revokedAt": null,
+    "revokedBy": null,
+    "role": "contributor",
+  },
+}
+`;
+
+exports[`scenarios: m-r projectInvites.create: a new invite, open 1`] = `
+{
+  "acceptedAt": null,
+  "acceptedBy": null,
+  "createdAt": true,
+  "email": "cy@partner.test",
+  "expiresAt": {
+    "$date": "2030-01-17T00:00:00.000Z",
+  },
+  "id": "00000000-0000-4000-8000-000000000011",
+  "invitedBy": "ann",
+  "projectId": "00000000-0000-4000-8000-000000000001",
+  "revokedAt": null,
+  "revokedBy": null,
+  "role": "stakeholder",
+}
+`;
+
+exports[`scenarios: m-r projectInvites.findByTokenHash: the invite a token opens, whatever became of it, and a hash nothing has 1`] = `
+[
+  "cy@partner.test",
+  "ann",
+  null,
+]
+`;
+
+exports[`scenarios: m-r projectInvites.get: an invite, and an id nothing has 1`] = `
+[
+  {
+    "acceptedAt": {
+      "$date": "2030-01-09T00:00:00.000Z",
+    },
+    "acceptedBy": "ed",
+    "createdAt": {
+      "$date": "2030-01-08T00:00:00.000Z",
+    },
+    "email": "ed@partner.test",
+    "expiresAt": {
+      "$date": "2030-01-15T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000014",
+    "invitedBy": "ann",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "revokedAt": null,
+    "revokedBy": null,
+    "role": "contributor",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r projectInvites.listOpen: every project’s open invites, with the project’s name 1`] = `
+[
+  [
+    "cy@partner.test",
+    "Portal",
+  ],
+  [
+    "gus@partner.test",
+    "Move",
+  ],
+  [
+    "bo@partner.test",
+    "Portal",
+  ],
+  [
+    "di@partner.test",
+    "Portal",
+  ],
+]
+`;
+
+exports[`scenarios: m-r projectInvites.listOpenForProject: the project’s open invites, newest first, the expired one among them 1`] = `
+[
+  [
+    "cy@partner.test",
+    "contributor",
+  ],
+  [
+    "bo@partner.test",
+    "follower",
+  ],
+  [
+    "di@partner.test",
+    "contributor",
+  ],
+]
+`;
+
+exports[`scenarios: m-r projectInvites.renew: an expired invite gets a new link and date, and the old link opens nothing 1`] = `
+{
+  "accepts": true,
+  "fresh": {
+    "$date": "2030-01-17T00:00:00.000Z",
+  },
+  "old": null,
+  "renewed": true,
+  "revoked": false,
+}
+`;
+
+exports[`scenarios: m-r projectInvites.revoke: an open invite is ended, an expired one too; a taken one is not 1`] = `
+{
+  "expired": true,
+  "left": [
+    "bo@partner.test",
+  ],
+  "open": true,
+  "row": {
+    "acceptedAt": null,
+    "acceptedBy": null,
+    "createdAt": {
+      "$date": "2030-01-09T00:00:00.000Z",
+    },
+    "email": "cy@partner.test",
+    "expiresAt": {
+      "$date": "2030-01-16T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000011",
+    "invitedBy": "ann",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "revokedAt": {
+      "$date": "2030-01-10T00:00:00.000Z",
+    },
+    "revokedBy": "root",
+    "role": "contributor",
+  },
+  "taken": false,
+}
+`;
+
 exports[`scenarios: m-r projects.addBot: one new to the project; one already on it 1`] = `
 [
   true,

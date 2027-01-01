@@ -1854,6 +1854,21 @@ export interface ProjectFiles {
   project_id: string;
 }
 
+export interface ProjectInvites {
+  accepted_at: Timestamp | null;
+  accepted_by: string | null;
+  created_at: Generated<Timestamp>;
+  email: string;
+  expires_at: Timestamp;
+  id: string;
+  invited_by: string;
+  project_id: string;
+  revoked_at: Timestamp | null;
+  revoked_by: string | null;
+  role: string;
+  token_hash: string;
+}
+
 export interface ProjectMembers {
   added_by: string;
   bots_lead: Generated<boolean>;
@@ -2708,6 +2723,7 @@ export interface DB {
   project_deliverables: ProjectDeliverables;
   project_deliverable_tickets: ProjectDeliverableTickets;
   project_files: ProjectFiles;
+  project_invites: ProjectInvites;
   project_members: ProjectMembers;
   project_milestones: ProjectMilestones;
   project_decision_votes: ProjectDecisionVotes;

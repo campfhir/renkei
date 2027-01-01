@@ -65,7 +65,7 @@ describe('what a session starts with', () => {
   });
 
   it('keeps a role given in Renkei, which no sign-in takes away', async () => {
-    const guest = await made('Guest', ['projects.use']);
+    const guest = await made('Visitor', ['projects.use']);
     await givePersonRoles({ subject: 'bob', roleIds: [guest], ...by });
     expect(await permissionsAtSignIn('bob', NOW)).toEqual(['projects.use']);
     expect(await permissionsAtSignIn('bob', NOW, [])).toEqual(['projects.use']);
@@ -80,7 +80,7 @@ describe('a change reaches the sessions already open', () => {
   it('when a person is given a role, and nobody else’s', async () => {
     const bob = await session(1, 'bob');
     const cy = await session(2, 'cy');
-    const guest = await made('Guest', ['projects.use']);
+    const guest = await made('Visitor', ['projects.use']);
     await givePersonRoles({ subject: 'bob', roleIds: [guest], ...by });
     expect(await bob()).toEqual(['projects.use']);
     expect(await cy()).toEqual([]);
@@ -88,11 +88,11 @@ describe('a change reaches the sessions already open', () => {
 
   it('when a role’s permissions are changed, for everyone who holds it', async () => {
     const bob = await session(1, 'bob');
-    const guest = await made('Guest', ['projects.use']);
+    const guest = await made('Visitor', ['projects.use']);
     await givePersonRoles({ subject: 'bob', roleIds: [guest], ...by });
     await saveRole({
       id: guest,
-      name: 'Guest',
+      name: 'Visitor',
       permissions: ['projects.use', 'library.use'],
       ...by,
     });
@@ -101,9 +101,9 @@ describe('a change reaches the sessions already open', () => {
 
   it('when a role is removed', async () => {
     const bob = await session(1, 'bob');
-    const guest = await made('Guest', ['projects.use']);
+    const guest = await made('Visitor', ['projects.use']);
     await givePersonRoles({ subject: 'bob', roleIds: [guest], ...by });
-    expect(await removeRole(guest)).toMatchObject({ name: 'Guest' });
+    expect(await removeRole(guest)).toMatchObject({ name: 'Visitor' });
     expect(await bob()).toEqual([]);
   });
 });

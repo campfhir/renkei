@@ -115,7 +115,7 @@ test('an operator offers GitHub sign-in, and the sign-in page then offers it', a
     await signedOut.goto('/sign-in?problem=no-account');
     // Next's route announcer is a second role=alert, so the page's own.
     await expect(signedOut.getByRole('main').getByRole('alert')).toContainText(
-      'That account has no access here'
+      'This account has not been invited.'
     );
 
     // ── Removed, the choice is gone and so is the start ──

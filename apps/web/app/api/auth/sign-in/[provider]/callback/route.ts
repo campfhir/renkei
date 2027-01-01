@@ -1,7 +1,9 @@
 /**
  * A provider's answer to a sign-in started at `../route.ts`. The account
  * it names is signed in only when a login row says whose it is: an
- * account nobody was given goes back to the sign-in page, told so.
+ * account nobody was given goes back to the sign-in page, told so —
+ * unless the sign-in left from an invite's page, whose link makes the
+ * account a person and puts them on the project (lib/invites/invites.ts).
  *
  * A sign-in here carries no roles. Roles are what the organization's own
  * provider says of its members, and no other provider speaks for it.
@@ -21,6 +23,12 @@ import {
   SESSION_TTL_SECONDS,
 } from '@/lib/session';
 import { accountFromGithub, accountFromOidc } from '@/lib/sign-in/external';
+import {
+  inviteTokenOfPath,
+  joinThroughInvite,
+  openInvite,
+  personForInvitedAccount,
+} from '@/lib/invites/invites';
 import { personForExternalLogin } from '@/lib/sign-in/logins';
 import {
   callbackPath,
@@ -115,9 +123,41 @@ export async function GET(
       });
       return backToSignIn('failed');
     }
-    const { account, email } = result.found;
+    const { account, email, name } = result.found;
+    const now = new Date();
 
-    const subject = await personForExternalLogin(account, email, new Date());
+    let subject = await personForExternalLogin(account, email, now);
+    // A sign-in that left from an invite's page takes the invite up: the
+    // link is what lets an account nobody has yet become a person.
+    let landing = redirect;
+    const inviteToken = inviteTokenOfPath(redirect);
+    if (inviteToken && (await openInvite(inviteToken, now))) {
+      subject ??= await personForInvitedAccount(account, email, name, now);
+      const joined = await joinThroughInvite(inviteToken, subject, now);
+      if (joined.ok) {
+        landing = `/projects/${joined.projectId}`;
+        if (!joined.already) {
+          recordAuditEvent({
+            actorSubject: subject,
+            action: 'invite.accepted',
+            targetKind: 'project',
+            targetLabel: joined.projectName,
+            details: { projectId: joined.projectId, role: joined.role, provider },
+          });
+          logger.info(
+            '{actor} took up an invite to the project "{project}" as {role}, signing in through {provider}',
+            {
+              component: 'auth/sign-in',
+              ...(await actorAttrs(subject)),
+              project: joined.projectName,
+              projectId: joined.projectId,
+              role: joined.role,
+              provider: label,
+            }
+          );
+        }
+      }
+    }
     if (!subject) {
       logger.warn(
         'the {provider} account {account} tried to sign in, but no person has it as a login; nobody was signed in',
@@ -133,7 +173,7 @@ export async function GET(
     }
     const actor = await actorAttrs(subject);
 
-    const permissions = await permissionsAtSignIn(subject, new Date());
+    const permissions = await permissionsAtSignIn(subject, now);
     const session = await createSession(subject, permissions, SESSION_TTL_SECONDS);
     if (!session.ok) {
       logger.error(
@@ -151,10 +191,10 @@ export async function GET(
       component: 'auth/sign-in',
       ...actor,
       provider: label,
-      redirect,
+      redirect: landing,
     });
 
-    const response = NextResponse.redirect(new URL(redirect, origin.val));
+    const response = NextResponse.redirect(new URL(landing, origin.val));
     response.cookies.set(
       sessionCookieName(),
       session.val.id,

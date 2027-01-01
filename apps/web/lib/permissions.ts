@@ -138,6 +138,9 @@ export const PERMISSION_OF_SEGMENT: Record<string, Place> = {
   'csp-report': 'any',
   health: 'any',
   home: 'any',
+  // An invite's link, and taking it up: for whoever holds the link.
+  invite: 'any',
+  invites: 'any',
   keys: 'any',
   notifications: 'any',
   open: 'any',

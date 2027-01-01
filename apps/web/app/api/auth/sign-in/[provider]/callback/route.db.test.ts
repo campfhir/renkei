@@ -12,11 +12,13 @@ jest.mock('@/lib/sign-in/external', () => ({
   accountFromGithub: jest.fn(),
 }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
+jest.mock('@/lib/projects/project-keys', () => ({ shareProjectKey: jest.fn(async () => true) }));
 
 import { randomUUID } from 'crypto';
 import { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
+import { createInvite, inviteTokenOfPath } from '@/lib/invites/invites';
 import { saveSignInRegistration } from '@/lib/sign-in/registrations';
 import { GET } from './route';
 
@@ -191,5 +193,83 @@ describe('a sign-in through Google, Microsoft or GitHub', () => {
   it('is not there for a provider the app does not know', async () => {
     const state = await pendingState();
     expect((await answer(state, { provider: 'okta' })).status).toBe(404);
+  });
+});
+
+describe('a sign-in that left from an invite’s page', () => {
+  /** A project of Dana’s, and the path of an invite onto it. */
+  async function invitePage(now = new Date()) {
+    const store = getDataStore();
+    const id = await store.projects.create({
+      ownerSubject: 'dana',
+      name: 'Website relaunch',
+      goal: null,
+      targetDate: null,
+      members: [{ subject: 'dana', role: 'manager', note: null }],
+      milestones: [],
+    });
+    const made = await createInvite(
+      { subject: 'dana', role: 'manager', project: { id, name: 'Website relaunch' } },
+      { email: 'someone@partner.test', role: 'stakeholder' },
+      'https://renkei.example.test',
+      now
+    );
+    if (!made.ok) throw new Error(made.error);
+    return { projectId: id, path: new URL(made.link).pathname };
+  }
+
+  it('makes an account nobody has a new external person, on the project, with the Guest role', async () => {
+    const store = getDataStore();
+    const { projectId, path } = await invitePage();
+    const response = await answer(await pendingState(), { returnTo: path });
+
+    expect(landedOn(response)).toBe(`/projects/${projectId}`);
+    expect(response.cookies.get('renkei_session')?.value).toBeTruthy();
+    const login = await store.logins.find(GOOGLE);
+    const subject = login!.subject;
+    expect(await store.identities.get(subject)).toMatchObject({ displayName: 'Ann' });
+    expect(await store.identities.externalSubjects()).toEqual([subject]);
+    expect(await store.projects.member(projectId, subject)).toMatchObject({ role: 'stakeholder' });
+    expect(
+      (await store.sessions.find(response.cookies.get('renkei_session')!.value))?.permissions
+    ).toEqual(['projects.use']);
+  });
+
+  it('puts a person who already has the account on the project as themselves', async () => {
+    const store = getDataStore();
+    await store.logins.createIfAbsent({ id: randomUUID(), subject: 'ann', ...GOOGLE, email: null });
+    const { projectId, path } = await invitePage();
+    const response = await answer(await pendingState(), { returnTo: path });
+
+    expect(landedOn(response)).toBe(`/projects/${projectId}`);
+    expect(await store.projects.member(projectId, 'ann')).toMatchObject({ role: 'stakeholder' });
+    expect(await store.identities.externalSubjects()).toEqual([]);
+  });
+
+  it('works once: the next account to follow the link is turned away', async () => {
+    const { path } = await invitePage();
+    await answer(await pendingState(), { returnTo: path });
+    external.accountFromOidc.mockResolvedValue({
+      ok: true,
+      found: { account: { ...GOOGLE, externalId: '2002' }, email: 'eve@gmail.test', name: 'Eve' },
+    });
+    const response = await answer(await pendingState(), { returnTo: path });
+
+    expect(landedOn(response)).toBe(
+      `/sign-in?redirect=${encodeURIComponent(path)}&problem=no-account`
+    );
+    expect(response.cookies.get('renkei_session')).toBeUndefined();
+    expect(await getDataStore().logins.find({ ...GOOGLE, externalId: '2002' })).toBeNull();
+  });
+
+  it('turns an unknown account away from an expired link, and from a link nobody made', async () => {
+    const old = await invitePage(new Date(Date.now() - 8 * 86_400_000));
+    for (const path of [old.path, `/invite/${'x'.repeat(43)}`]) {
+      const response = await answer(await pendingState(), { returnTo: path });
+      expect(landedOn(response)).toContain('problem=no-account');
+      expect(response.cookies.get('renkei_session')).toBeUndefined();
+    }
+    expect(inviteTokenOfPath(old.path)).not.toBeNull();
+    expect(await getDataStore().logins.find(GOOGLE)).toBeNull();
   });
 });

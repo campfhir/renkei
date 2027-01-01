@@ -60,6 +60,10 @@ export type AuditAction =
   /** An administrator made, changed or removed a role (details: role, permissions). */
   | 'role.saved'
   | 'role.removed'
+  /** A project manager invited someone from outside, or an invite was ended or taken up (details: project, email, role). */
+  | 'invite.created'
+  | 'invite.revoked'
+  | 'invite.accepted'
   /** An operator saved an LLM model config (details: modelId, provider, model, baseUrl, keyReplaced). */
   | 'llm_model.configured'
   | 'llm_model.deleted'

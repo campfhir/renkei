@@ -60,6 +60,7 @@ import { firstRun } from './first-run';
 import { personContext } from './person-context';
 import { teams } from './teams';
 import { logins } from './logins';
+import { projectInvites } from './project-invites';
 import { roles } from './roles';
 import { signInProviders } from './sign-in-providers';
 import { oauthConsents } from './oauth-consents';
@@ -173,6 +174,7 @@ export const DOMAINS = {
   personContext,
   teams,
   logins,
+  projectInvites,
   roles,
   signInProviders,
   oauthConsents,
