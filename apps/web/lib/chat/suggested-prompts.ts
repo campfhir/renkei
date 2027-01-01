@@ -4,8 +4,8 @@
  * conversation so far.
  *
  * A set belongs to the message it was written after. It is kept sealed
- * under the chat's key (`chat_suggestions`), so opening the chat again
- * shows it without another call; once the chat has moved on, the stored
+ * under the chat's key (`chat_suggestions`) and comes with the chat's page
+ * (chat-view.ts), so opening the chat again shows it without another call; once the chat has moved on, the stored
  * set is stale and the next ask writes a new one. The call runs beside the
  * chat, never in it: no message row, and its tokens go on the ledger under
  * purpose `suggestions`, which counts against nobody's limit.
@@ -112,25 +112,52 @@ function storedPrompts(cipher: ContentCipher, sealed: string): string[] {
   }
 }
 
+/** The set kept for the chat's last reply; null when there is none, or nothing to suggest after yet. */
+export async function keptSuggestions(input: {
+  chatId: string;
+  messages: readonly StoredMessage[];
+  cipher: ContentCipher;
+}): Promise<string[] | null> {
+  const anchor = suggestionAnchor(input.messages);
+  if (!anchor || input.cipher.unavailable) return null;
+  const stored = await getDataStore().chatThreads.getSuggestions(input.chatId);
+  return stored && stored.afterSeq === anchor.seq
+    ? storedPrompts(input.cipher, stored.sealed)
+    : null;
+}
+
+interface SuggestionsInput {
+  subject: string;
+  chatId: string;
+  messages: readonly StoredMessage[];
+  cipher: ContentCipher;
+  llm: () => Promise<ResolvedLlm | null>;
+}
+
+/** The sets being written now, by the reply they follow: a chat opened again meanwhile waits for the one call. */
+const writing = new Map<string, Promise<string[]>>();
+
 /**
  * The chat's suggestions for where it stands now: the stored set when it
  * follows the last reply, else a new one asked of `llm` (resolved only
  * then) and kept. Throws when the model fails; the caller says so in the
  * log and shows none.
  */
-export async function chatSuggestions(input: {
-  subject: string;
-  chatId: string;
-  messages: readonly StoredMessage[];
-  cipher: ContentCipher;
-  llm: () => Promise<ResolvedLlm | null>;
-}): Promise<string[]> {
+export async function chatSuggestions(input: SuggestionsInput): Promise<string[]> {
   const anchor = suggestionAnchor(input.messages);
   if (!anchor || input.cipher.unavailable) return [];
-  const store = getDataStore();
-  const stored = await store.chatThreads.getSuggestions(input.chatId);
-  if (stored && stored.afterSeq === anchor.seq) return storedPrompts(input.cipher, stored.sealed);
+  const kept = await keptSuggestions(input);
+  if (kept) return kept;
+  const key = `${input.chatId}:${anchor.id}`;
+  const underway = writing.get(key);
+  if (underway) return underway;
+  const written = writeSuggestions(input, anchor).finally(() => writing.delete(key));
+  writing.set(key, written);
+  return written;
+}
 
+/** Ask the model for a set after `anchor`, and keep it. */
+async function writeSuggestions(input: SuggestionsInput, anchor: StoredMessage): Promise<string[]> {
   const tail = conversationTail(input.messages);
   if (!tail) return [];
   const llm = await input.llm();
@@ -170,6 +197,7 @@ export async function chatSuggestions(input: {
   );
   // An empty answer is kept too: the chat is not asked again until it moves on.
   const sealed = input.cipher.seal(JSON.stringify(prompts));
-  if (sealed.ok) await store.chatThreads.saveSuggestions(input.chatId, anchor.seq, sealed.val);
+  if (sealed.ok)
+    await getDataStore().chatThreads.saveSuggestions(input.chatId, anchor.seq, sealed.val);
   return prompts;
 }

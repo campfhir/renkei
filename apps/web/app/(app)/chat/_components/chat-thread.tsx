@@ -317,6 +317,7 @@ export default function ChatThread({
     enabled: isOwner && !sending,
     running,
     lastMessageId: state.messages[state.messages.length - 1]?.id ?? null,
+    kept: initialChat.suggestions ?? null,
   });
   // The bots in this chat (chat-members.tsx): their faces in the header,
   // and — when the chat is a conversation with one bot — who the composer
@@ -2118,6 +2119,7 @@ export default function ChatThread({
             kind="chat"
             resourceId={chat.id}
             title={`Share “${chat.title ?? 'New chat'}”`}
+            chatTitle={chat.title}
             onClose={() => setShare(false)}
           />
         ) : null}

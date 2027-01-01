@@ -280,6 +280,11 @@ export interface ChatView {
   queue: QueuedSend[];
   /** The owner's unsent composer text, '' when there is none (drafts.ts). */
   draft: string;
+  /**
+   * The prompts kept for the chat's last reply (suggested-prompts.ts), owner
+   * only. Null when none are kept for it: the page then asks for them.
+   */
+  suggestions?: string[] | null;
 }
 
 /**

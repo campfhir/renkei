@@ -46,6 +46,29 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2027-01-01',
+    entries: [
+      {
+        kind: 'added',
+        title: 'Copy or download a whole chat as Markdown',
+        detail:
+          "A chat's Share dialog has Copy chat and Download chat for its owner: the whole conversation as Markdown, with its files as links, and with the tool calls from the arrow beside each button. On a phone, Download chat opens the share sheet.",
+      },
+      {
+        kind: 'fixed',
+        title: 'Rounder ends on the background indicator',
+        detail:
+          'On a phone, the indicator above the message box that counts helper bots and watched pull requests has room at both ends, so it reads as an even pill.',
+      },
+      {
+        kind: 'changed',
+        title: 'Suggested prompts are there when you reopen a chat',
+        detail:
+          'A chat you come back to shows the prompts it suggested last time straight away, and new ones are written only once the chat has moved on. Editing or resending a prompt no longer brings back the suggestions of the reply it replaced.',
+      },
+    ],
+  },
+  {
     date: '2026-12-31',
     entries: [
       {
