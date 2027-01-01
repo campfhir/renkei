@@ -22,6 +22,8 @@ import { whoIs } from '@/lib/log-actor';
 export type AuditAction =
   | 'user.signed_in'
   | 'user.signed_out'
+  /** A person set an authenticator app or a passkey up as their second step (details: kind). */
+  | 'user.second_step_added'
   /** An operator ended every session and MCP token of a person (details: subject, counts). */
   | 'user.sessions_revoked'
   /** A person downloaded their own data (details: format — zip or profile — and counts). */

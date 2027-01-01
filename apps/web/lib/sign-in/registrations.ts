@@ -12,6 +12,7 @@ import { getDataStore } from '@renkei/db';
 import {
   callbackPath,
   EXTERNAL_PROVIDERS,
+  PASSWORD_PROVIDER,
   PROVIDER_LABELS,
   type ExternalProvider,
 } from './providers';
@@ -141,5 +142,34 @@ export async function listedSignInProviders(
         enabled: row?.enabled ?? false,
       };
     })
+  );
+}
+
+/**
+ * Whether people may sign in with a password Renkei keeps. It is a
+ * provider like the others, with a switch and nothing to register.
+ */
+export async function passwordSignInOffered(): Promise<boolean> {
+  const row = await wrapAsync(
+    () => getDataStore().signInProviders.get(PASSWORD_PROVIDER),
+    'DB_ERROR' as const
+  );
+  return row.ok && Boolean(row.val?.enabled);
+}
+
+export async function setPasswordSignIn(
+  enabled: boolean,
+  now: Date
+): Promise<Result<boolean, 'DB_ERROR'>> {
+  return wrapAsync(
+    () =>
+      getDataStore().signInProviders.save({
+        provider: PASSWORD_PROVIDER,
+        clientId: '',
+        clientSecret: '',
+        enabled,
+        at: now,
+      }),
+    'DB_ERROR' as const
   );
 }

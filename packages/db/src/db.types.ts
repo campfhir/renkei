@@ -1854,6 +1854,53 @@ export interface ProjectFiles {
   project_id: string;
 }
 
+export interface PasswordCredentials {
+  changed_at: Generated<Timestamp>;
+  email: string;
+  failed_count: Generated<number>;
+  locked_until: Timestamp | null;
+  login_id: string;
+  password_hash: string;
+}
+
+export interface TotpSecrets {
+  confirmed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  last_step: Generated<Int8>;
+  secret: string;
+  subject: string;
+}
+
+export interface Passkeys {
+  counter: Generated<Int8>;
+  created_at: Generated<Timestamp>;
+  credential_id: string;
+  id: string;
+  last_used_at: Timestamp | null;
+  name: string;
+  public_key: string;
+  subject: string;
+  transports: Generated<string[]>;
+}
+
+export interface RecoveryCodes {
+  code_hash: string;
+  subject: string;
+  used_at: Timestamp | null;
+}
+
+export interface SignInAttempts {
+  challenge: string | null;
+  expires_at: Timestamp;
+  failed_count: Generated<number>;
+  id: string;
+  login_id: string;
+  return_path: string | null;
+  stage: string;
+  subject: string;
+  token_hash: string;
+}
+
 export interface ProjectInvites {
   accepted_at: Timestamp | null;
   accepted_by: string | null;
@@ -2723,7 +2770,12 @@ export interface DB {
   project_deliverables: ProjectDeliverables;
   project_deliverable_tickets: ProjectDeliverableTickets;
   project_files: ProjectFiles;
+  passkeys: Passkeys;
+  password_credentials: PasswordCredentials;
   project_invites: ProjectInvites;
+  recovery_codes: RecoveryCodes;
+  sign_in_attempts: SignInAttempts;
+  totp_secrets: TotpSecrets;
   project_members: ProjectMembers;
   project_milestones: ProjectMilestones;
   project_decision_votes: ProjectDecisionVotes;

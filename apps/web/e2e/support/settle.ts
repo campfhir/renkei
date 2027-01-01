@@ -113,6 +113,15 @@ export async function pointerReaches(
  * keys start listening (`data-shortcuts` on <html>, app/(app)/global-shortcuts.tsx).
  * For the first press after a navigation on a signed-in page.
  */
+/**
+ * The same moment on a page of the sign-in (the sign-in page, a second
+ * step, choosing a password), which has no shortcut keys: it marks itself
+ * with `data-sign-in-ready` (components/sign-in-ready.tsx).
+ */
+export async function signInReady(page: Page): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-sign-in-ready', 'true');
+}
+
 export async function hydrated(page: Page): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('data-shortcuts', /.+/);
 }

@@ -15,7 +15,11 @@ jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 import { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
-import { getSignInRegistration, offeredSignInProviders } from '@/lib/sign-in/registrations';
+import {
+  getSignInRegistration,
+  offeredSignInProviders,
+  passwordSignInOffered,
+} from '@/lib/sign-in/registrations';
 import { DELETE, GET, PUT } from './route';
 
 const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mock }>(
@@ -58,6 +62,30 @@ describe('/api/admin/sign-in-providers', () => {
       clientId: '',
     });
     expect(body.providers[1].callbackUrl).toMatch(/\/api\/auth\/sign-in\/google\/callback$/);
+  });
+
+  it('switches password sign-in, which has nothing to register, on and off', async () => {
+    expect((await (await GET(new NextRequest(URL_))).json()).password).toBe(false);
+    expect(await passwordSignInOffered()).toBe(false);
+
+    const on = await put({ provider: 'password', enabled: true });
+    expect(await on.json()).toEqual({ provider: 'password', enabled: true });
+    expect(await passwordSignInOffered()).toBe(true);
+    const listed = await (await GET(new NextRequest(URL_))).json();
+    expect(listed.password).toBe(true);
+    // It is not one of the providers with a registration.
+    expect(listed.providers).toHaveLength(3);
+    expect((await offeredSignInProviders()).val).toEqual([]);
+
+    await put({ provider: 'password', enabled: false });
+    expect(await passwordSignInOffered()).toBe(false);
+    expect((await put({ provider: 'password', enabled: 'yes' })).status).toBe(400);
+  });
+
+  it('switches password sign-in only on a recent sign-in', async () => {
+    mockCheckAccess.mockResolvedValue(operator(20));
+    expect((await put({ provider: 'password', enabled: true })).status).toBe(403);
+    expect(await passwordSignInOffered()).toBe(false);
   });
 
   it('a first save needs a secret', async () => {

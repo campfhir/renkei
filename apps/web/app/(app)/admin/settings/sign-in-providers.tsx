@@ -3,7 +3,8 @@
 /**
  * The organization's sign-in providers, on Settings › General: its own
  * first, which the page draws, then a row each for Microsoft, Google and
- * GitHub, holding the organization's registration with it and a switch. The rules are
+ * GitHub, holding the organization's registration with it and a switch, and
+ * last a switch for passwords Renkei keeps itself. The rules are
  * sign-in-providers.model.ts's.
  */
 
@@ -20,6 +21,7 @@ import {
   type ListedProvider,
   type ProviderRow,
 } from './sign-in-providers.model';
+import PasswordSwitch from './password-switch';
 
 const ROUTE = '/api/admin/sign-in-providers';
 const inputClass = fieldClass('sm');
@@ -34,8 +36,11 @@ async function errorOf(response: Response, fallback: string): Promise<string> {
 export default function SignInProviders({
   initial,
   organization,
+  password,
 }: {
   initial: ListedProvider[];
+  /** Whether people may sign in with a password Renkei keeps. */
+  password: boolean;
   /** The organization's own provider, drawn by the page as the list's first row. */
   organization: ReactNode;
 }) {
@@ -183,6 +188,9 @@ export default function SignInProviders({
             </form>
           </li>
         ))}
+        <li className={`${insetClass()} p-3`} data-testid="sign-in-provider-password">
+          <PasswordSwitch initial={password} />
+        </li>
       </ul>
     </div>
   );

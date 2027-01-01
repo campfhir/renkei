@@ -8,7 +8,7 @@ import { listSizeRequests } from '@/lib/code/size-requests';
 import { observedIdpGroups } from '@/lib/identity';
 import { getTenantOidcSummary } from '@/lib/tenant-operations';
 import { getOrigin } from '@/lib/get-origin';
-import { listedSignInProviders } from '@/lib/sign-in/registrations';
+import { listedSignInProviders, passwordSignInOffered } from '@/lib/sign-in/registrations';
 import { listHighRiskToolGroups } from '@/lib/chat/permission-catalog';
 import CoachTarget from '@/components/coach-marks/anchor';
 import CodeThemesEditor from '@/components/code-themes-editor';
@@ -116,10 +116,11 @@ async function LockedTools({
 
 async function Identity(): Promise<React.ReactNode> {
   const origin = await getOrigin();
-  const [oidcResult, observedGroups, providers] = await Promise.all([
+  const [oidcResult, observedGroups, providers, password] = await Promise.all([
     getTenantOidcSummary(),
     observedIdpGroups('', 10_000),
     listedSignInProviders(origin.ok ? origin.val : ''),
+    passwordSignInOffered(),
   ]);
   const oidc = oidcResult.ok ? oidcResult.val : null;
   return (
@@ -136,6 +137,7 @@ async function Identity(): Promise<React.ReactNode> {
       </h2>
       <SignInProviders
         initial={providers.ok ? providers.val : []}
+        password={password}
         organization={
           <>
             <div className="flex items-center gap-2">

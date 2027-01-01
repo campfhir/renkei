@@ -303,6 +303,7 @@ export const EXPECTED_MIGRATIONS = [
   '277-organization-sign-in-provider',
   '278-roles-and-permissions',
   '279-project-invites',
+  '280-password-logins',
 ];
 
 export interface MigrationStatus {

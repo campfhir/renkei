@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Sign in with a password and a second step',
+        detail:
+          'An administrator can now switch on password sign-in under Settings, General, Sign-in providers. Someone invited onto a project can then choose a password from the invite. A password is never enough alone: they set up a passkey or an authenticator app before they are in, get ten recovery codes, and are asked for the second step at every sign-in. Five wrong tries lock the sign-in for fifteen minutes.',
+      },
+      {
+        kind: 'added',
         title: 'Invite people from outside onto a project',
         detail:
           'A project manager can now invite someone outside the organization as a contributor, stakeholder or follower, under People on the project. The invite is a link that works once within seven days; whoever opens it signs in with Microsoft, Google or GitHub where those are switched on, and joins the project. Administrators see and can end every open invite under Organization, Invites.',

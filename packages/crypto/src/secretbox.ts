@@ -192,6 +192,7 @@ export const AAD_PURPOSE = {
   llmModelKey: 'llm-model-key',
   oidcClientSecret: 'oidc-client-secret',
   signInProviderSecret: 'sign-in-provider-secret',
+  totpSecret: 'totp-secret',
   knowledgeChunk: 'knowledge-chunk',
 } as const;
 

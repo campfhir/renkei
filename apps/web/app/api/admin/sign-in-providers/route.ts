@@ -2,9 +2,11 @@
  * The organization's registrations with the providers people may sign in
  * through beside its own: Microsoft, Google, GitHub. Operator-only.
  *
- *   GET    → { providers: [{ provider, label, callbackUrl, registered, clientId, enabled }] }
+ *   GET    → { providers: [{ provider, label, callbackUrl, registered, clientId, enabled }], password }
  *   PUT    { provider, clientId, clientSecret?, enabled } → registers or changes one;
  *          a secret left out keeps the stored one
+ *   PUT    { provider: 'password', enabled } → lets people sign in with a password
+ *          Renkei keeps, or stops it; there is nothing to register
  *   DELETE ?provider= → forgets one
  *
  * A secret is written and never read back. Changing who may be vouched
@@ -19,11 +21,13 @@ import { getOrigin } from '@/lib/get-origin';
 import { who } from '@/lib/log-actor';
 import { logger } from '@/lib/logger';
 import type { Session } from '@/lib/session';
-import { isExternalProvider, PROVIDER_LABELS } from '@/lib/sign-in/providers';
+import { isExternalProvider, PASSWORD_PROVIDER, PROVIDER_LABELS } from '@/lib/sign-in/providers';
 import {
   listedSignInProviders,
+  passwordSignInOffered,
   removeSignInRegistration,
   saveSignInRegistration,
+  setPasswordSignIn,
 } from '@/lib/sign-in/registrations';
 
 const RECENT_SIGN_IN_MS = 15 * 60 * 1000;
@@ -49,6 +53,34 @@ function staleSignIn(session: Session): NextResponse | null {
   );
 }
 
+/** Password sign-in has a switch and nothing else. */
+async function switchPasswords(session: Session, enabled: unknown): Promise<NextResponse> {
+  if (typeof enabled !== 'boolean') {
+    return NextResponse.json({ error: 'enabled must be true or false' }, { status: 400 });
+  }
+  const saved = await setPasswordSignIn(enabled, new Date());
+  if (!saved.ok) {
+    logger.error(
+      '{actor} switched password sign-in {state}, but it could not be written; nothing was saved',
+      { component: 'api/admin/sign-in-providers', ...who(session), state: enabled ? 'on' : 'off' }
+    );
+    return NextResponse.json({ error: 'Could not save' }, { status: 500 });
+  }
+  recordAuditEvent({
+    actorSubject: session.subject,
+    action: 'settings.updated',
+    targetKind: 'sign-in-provider',
+    targetLabel: 'Password',
+    details: { enabled },
+  });
+  logger.info('{actor} switched password sign-in {state}', {
+    component: 'api/admin/sign-in-providers',
+    ...who(session),
+    state: enabled ? 'on' : 'off',
+  });
+  return NextResponse.json({ provider: PASSWORD_PROVIDER, enabled });
+}
+
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const session = await checkAccess([ROLE_OPERATOR]);
   if (!session) return unauthorized();
@@ -61,7 +93,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
     return NextResponse.json({ error: 'Could not read' }, { status: 500 });
   }
-  return NextResponse.json({ providers: providers.val });
+  return NextResponse.json({ providers: providers.val, password: await passwordSignInOffered() });
 }
 
 export async function PUT(request: NextRequest): Promise<NextResponse> {
@@ -73,6 +105,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   const body = recordOrNull(await request.json().catch(() => null));
   if (!body) return NextResponse.json({ error: 'JSON body required' }, { status: 400 });
   const { provider, clientId, clientSecret, enabled } = body;
+  if (provider === PASSWORD_PROVIDER) return switchPasswords(session, enabled);
   if (typeof provider !== 'string' || !isExternalProvider(provider)) {
     return NextResponse.json({ error: 'Unknown provider' }, { status: 400 });
   }

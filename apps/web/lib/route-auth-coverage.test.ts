@@ -151,6 +151,29 @@ const PUBLIC: Record<string, string> = {
   'api/auth/sign-in/[provider]/route.ts':
     'starts the redirect to a provider the organization offers beside its own; throttled like ' +
     'the OIDC start',
+  'api/auth/password/route.ts':
+    'the first step of a password sign-in: an address and a password, answered with an attempt ' +
+    'and never a session; throttled, and locked after five wrong tries',
+  'api/auth/password/register/route.ts':
+    'choosing a password from an invite: the invite link is the credential, the address is the ' +
+    "invite's, and the answer is an attempt, not a session",
+  'api/auth/password/second-step/route.ts':
+    'the second step of a password sign-in: authorized by the attempt cookie a right password ' +
+    'set, and the thing that creates the session',
+  'api/auth/password/passkey-options/route.ts':
+    'the challenge a passkey answers during a password sign-in: authorized by the attempt cookie',
+  'api/auth/password/enroll/route.ts':
+    'setting a second step up before a first password sign-in ends: authorized by the attempt ' +
+    'cookie, and creates the session only once a second step exists',
+  'sign-in/verify/page.tsx':
+    'the second step of a password sign-in: shows only which kinds the attempt in the cookie ' +
+    'may answer with, and sends anyone without an attempt back to the sign-in page',
+  'sign-in/secure/page.tsx':
+    'setting a second step up before a first password sign-in ends: needs the attempt cookie, ' +
+    'and sends anyone without one back to the sign-in page',
+  'invite/[token]/password/page.tsx':
+    "where an invited person chooses a password: the link is the credential, as on the invite's " +
+    'own page',
   'sign-in/page.tsx':
     'where a signed-out person picks how to sign in; it shows only which providers are offered',
   'api/cli/sign-ins/route.ts':

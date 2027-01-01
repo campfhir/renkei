@@ -1,0 +1,129 @@
+/**
+ * A password login and the second step it always asks for
+ * (password_credentials, totp_secrets, passkeys, recovery_codes,
+ * sign_in_attempts). What is a right password, a right code and a lock
+ * is the caller's to say; this keeps what they are checked against.
+ */
+
+/** What a password login is checked against, with the person whose login it is. */
+export interface PasswordCredentialRecord {
+  loginId: string;
+  subject: string;
+  /** The address the password is typed with, lower case. */
+  email: string;
+  passwordHash: string;
+  changedAt: Date;
+  /** Wrong tries since the last right one. */
+  failedCount: number;
+  lockedUntil: Date | null;
+}
+
+/** A person's authenticator app: unconfirmed until a first code proved the app has the secret. */
+export interface TotpSecretRecord {
+  subject: string;
+  /** Sealed by the caller; never the secret itself. */
+  secret: string;
+  confirmedAt: Date | null;
+  /** The last time step a code was accepted for: none at or before it is accepted again. */
+  lastStep: number;
+}
+
+export interface PasskeyRecord {
+  id: string;
+  subject: string;
+  credentialId: string;
+  /** The credential's public key, base64url. */
+  publicKey: string;
+  counter: number;
+  transports: string[];
+  name: string;
+  createdAt: Date;
+  lastUsedAt: Date | null;
+}
+
+export interface NewPasskey {
+  id: string;
+  subject: string;
+  credentialId: string;
+  publicKey: string;
+  counter: number;
+  transports: string[];
+  name: string;
+}
+
+export type SignInStage = 'second-step' | 'enroll';
+
+/** A password that was right, waiting for its second step. */
+export interface SignInAttemptRecord {
+  id: string;
+  subject: string;
+  loginId: string;
+  /** `enroll` for a person with no second step yet: they set one up before they are in. */
+  stage: SignInStage;
+  /** The passkey challenge last handed out, if any. */
+  challenge: string | null;
+  /** Where the person was going. */
+  returnPath: string | null;
+  /** Wrong second steps so far. */
+  failedCount: number;
+  expiresAt: Date;
+}
+
+export interface NewSignInAttempt {
+  id: string;
+  /** A hash of the token the browser holds. */
+  tokenHash: string;
+  subject: string;
+  loginId: string;
+  stage: SignInStage;
+  returnPath: string | null;
+  expiresAt: Date;
+}
+
+export interface PasswordLoginStore {
+  /** The credential typed with this address (lower case), or null. */
+  credentialByEmail(email: string): Promise<PasswordCredentialRecord | null>;
+  /** Give a login its password; false when the address already has one. */
+  createCredential(credential: {
+    loginId: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<boolean>;
+  /**
+   * Count a wrong try, and lock the credential until `lockUntil` once it
+   * has seen `lockAfter` in a row. Answers the count.
+   */
+  noteFailure(loginId: string, lockAfter: number, lockUntil: Date): Promise<number>;
+  /** A right password and second step: the count starts again and any lock ends. */
+  noteSuccess(loginId: string): Promise<void>;
+
+  totp(subject: string): Promise<TotpSecretRecord | null>;
+  /** Start setting an authenticator app up; false when the person has a confirmed one, which stays. */
+  startTotp(subject: string, secret: string): Promise<boolean>;
+  /** The app showed a right first code, for time step `step`; false when there was nothing to confirm. */
+  confirmTotp(subject: string, step: number, at: Date): Promise<boolean>;
+  /** Spend time step `step`; false when it, or a later one, was already spent. */
+  spendTotpStep(subject: string, step: number): Promise<boolean>;
+
+  /** A person's passkeys, oldest first. */
+  passkeys(subject: string): Promise<PasskeyRecord[]>;
+  addPasskey(passkey: NewPasskey): Promise<void>;
+  /** Note a passkey's use: its new counter and when. */
+  touchPasskey(credentialId: string, counter: number, at: Date): Promise<void>;
+
+  /** Replace a person's recovery codes with these hashes. */
+  setRecoveryCodes(subject: string, codeHashes: string[]): Promise<void>;
+  /** Spend a recovery code; false when the person has no such unspent code. */
+  spendRecoveryCode(subject: string, codeHash: string, at: Date): Promise<boolean>;
+  /** How many of a person's recovery codes are unspent. */
+  recoveryCodesLeft(subject: string): Promise<number>;
+
+  /** Start an attempt, clearing away those that ran out before `now`. */
+  createAttempt(attempt: NewSignInAttempt, now: Date): Promise<void>;
+  /** The attempt a token's hash names, run out or not, or null. */
+  attempt(tokenHash: string): Promise<SignInAttemptRecord | null>;
+  setAttemptChallenge(id: string, challenge: string | null): Promise<void>;
+  /** Count a wrong second step; answers the count. */
+  noteAttemptFailure(id: string): Promise<number>;
+  deleteAttempt(id: string): Promise<void>;
+}

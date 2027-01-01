@@ -3433,6 +3433,257 @@ exports[`scenarios: m-r organizationAccounts.update: changes what the patch name
 }
 `;
 
+exports[`scenarios: m-r passwordLogins.addPasskey: a new passkey joins the person’s 1`] = `
+[
+  {
+    "counter": 0,
+    "createdAt": true,
+    "credentialId": "cred-key",
+    "id": "00000000-0000-4000-8000-000000000023",
+    "lastUsedAt": null,
+    "name": "Security key",
+    "publicKey": "pk-key",
+    "subject": "bob",
+    "transports": [
+      "usb",
+    ],
+  },
+]
+`;
+
+exports[`scenarios: m-r passwordLogins.attempt: the attempt a token names, and a token that names none 1`] = `
+[
+  {
+    "challenge": null,
+    "expiresAt": {
+      "$date": "2030-01-01T12:20:00.000Z",
+    },
+    "failedCount": 0,
+    "id": "00000000-0000-4000-8000-000000000031",
+    "loginId": "00000000-0000-4000-8000-000000000001",
+    "returnPath": "/projects",
+    "stage": "second-step",
+    "subject": "ann",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r passwordLogins.confirmTotp: an app being set up is confirmed once, at the step its code was for 1`] = `
+{
+  "again": false,
+  "bob": true,
+  "nobody": false,
+  "row": {
+    "confirmedAt": {
+      "$date": "2030-01-01T12:09:00.000Z",
+    },
+    "lastStep": 200,
+    "secret": "sealed-bob",
+    "subject": "bob",
+  },
+}
+`;
+
+exports[`scenarios: m-r passwordLogins.createAttempt: a new attempt is kept, and those that ran out are cleared away 1`] = `
+{
+  "made": {
+    "challenge": null,
+    "expiresAt": {
+      "$date": "2030-01-01T12:25:00.000Z",
+    },
+    "failedCount": 0,
+    "id": "00000000-0000-4000-8000-000000000033",
+    "loginId": "00000000-0000-4000-8000-000000000002",
+    "returnPath": null,
+    "stage": "enroll",
+    "subject": "bob",
+  },
+  "ranOut": null,
+  "standing": "00000000-0000-4000-8000-000000000031",
+}
+`;
+
+exports[`scenarios: m-r passwordLogins.createCredential: a login gets its password, and an address is one credential’s 1`] = `
+{
+  "made": true,
+  "subject": "cy",
+  "taken": false,
+}
+`;
+
+exports[`scenarios: m-r passwordLogins.credentialByEmail: the credential an address is typed for, with whose it is, and an address with none 1`] = `
+[
+  {
+    "changedAt": {
+      "$date": "2030-01-01T12:00:00.000Z",
+    },
+    "email": "bob@partner.test",
+    "failedCount": 4,
+    "lockedUntil": null,
+    "loginId": "00000000-0000-4000-8000-000000000002",
+    "passwordHash": "hash-bob",
+    "subject": "bob",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r passwordLogins.deleteAttempt: an attempt is over 1`] = `null`;
+
+exports[`scenarios: m-r passwordLogins.noteAttemptFailure: wrong second steps are counted 1`] = `
+[
+  1,
+  2,
+  0,
+]
+`;
+
+exports[`scenarios: m-r passwordLogins.noteFailure: a wrong try is counted, and the fifth in a row locks the credential 1`] = `
+{
+  "ann": 1,
+  "annLocked": null,
+  "bob": 5,
+  "bobLocked": {
+    "$date": "2030-01-01T12:30:00.000Z",
+  },
+}
+`;
+
+exports[`scenarios: m-r passwordLogins.noteSuccess: a right sign-in starts the count again and ends a lock 1`] = `
+{
+  "failedCount": 0,
+  "lockedUntil": null,
+}
+`;
+
+exports[`scenarios: m-r passwordLogins.passkeys: a person’s passkeys, oldest first, and nobody’s 1`] = `
+[
+  [
+    {
+      "counter": 3,
+      "createdAt": {
+        "$date": "2030-01-01T12:01:00.000Z",
+      },
+      "credentialId": "cred-laptop",
+      "id": "00000000-0000-4000-8000-000000000021",
+      "lastUsedAt": null,
+      "name": "Laptop",
+      "publicKey": "pk-laptop",
+      "subject": "ann",
+      "transports": [
+        "internal",
+      ],
+    },
+    {
+      "counter": 0,
+      "createdAt": {
+        "$date": "2030-01-01T12:02:00.000Z",
+      },
+      "credentialId": "cred-phone",
+      "id": "00000000-0000-4000-8000-000000000022",
+      "lastUsedAt": null,
+      "name": "Phone",
+      "publicKey": "pk-phone",
+      "subject": "ann",
+      "transports": [],
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r passwordLogins.recoveryCodesLeft: the unspent ones 1`] = `
+[
+  2,
+  0,
+]
+`;
+
+exports[`scenarios: m-r passwordLogins.setAttemptChallenge: the challenge handed out is kept, and cleared 1`] = `
+[
+  "challenge-1",
+  null,
+]
+`;
+
+exports[`scenarios: m-r passwordLogins.setRecoveryCodes: new codes replace a person’s old ones, and nobody else’s 1`] = `
+{
+  "ann": 2,
+  "bob": 1,
+  "fresh": true,
+  "old": false,
+}
+`;
+
+exports[`scenarios: m-r passwordLogins.spendRecoveryCode: a code is good once, for its own person 1`] = `
+{
+  "again": false,
+  "first": true,
+  "someoneElses": false,
+  "spent": false,
+}
+`;
+
+exports[`scenarios: m-r passwordLogins.spendTotpStep: a time step is spent once, and none before it after that; never for an unconfirmed app 1`] = `
+{
+  "earlier": false,
+  "later": true,
+  "same": false,
+  "unconfirmed": false,
+}
+`;
+
+exports[`scenarios: m-r passwordLogins.startTotp: a new secret for someone with none or an unconfirmed one; a confirmed one stays 1`] = `
+{
+  "ann": false,
+  "bob": true,
+  "cy": true,
+  "secrets": [
+    "sealed-cy",
+    "sealed-bob-2",
+    "sealed-ann",
+  ],
+}
+`;
+
+exports[`scenarios: m-r passwordLogins.totp: a confirmed app, one still being set up, and a person with none 1`] = `
+[
+  {
+    "confirmedAt": {
+      "$date": "2030-01-01T12:01:00.000Z",
+    },
+    "lastStep": 100,
+    "secret": "sealed-ann",
+    "subject": "ann",
+  },
+  {
+    "confirmedAt": null,
+    "lastStep": 0,
+    "secret": "sealed-bob",
+    "subject": "bob",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r passwordLogins.touchPasskey: a use is noted: the counter and when 1`] = `
+[
+  [
+    "Laptop",
+    4,
+    {
+      "$date": "2030-01-01T12:40:00.000Z",
+    },
+  ],
+  [
+    "Phone",
+    0,
+    null,
+  ],
+]
+`;
+
 exports[`scenarios: m-r pendingSignins.create: optional fields default to null 1`] = `
 {
   "bare": {

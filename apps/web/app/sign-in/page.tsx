@@ -1,11 +1,13 @@
 import { redirect } from 'next/navigation';
 import { buttonClass, cardClass, Notice } from '@renkei/ui';
 import SignInProviderIcon from '@/components/sign-in-provider-icon';
+import SignInReady from '@/components/sign-in-ready';
 import { safeReturnPath } from '@/lib/return-path';
 import { PROVIDER_LABELS } from '@/lib/sign-in/providers';
 import { signInProblem } from '@/lib/sign-in/problems';
-import { offeredSignInProviders } from '@/lib/sign-in/registrations';
+import { offeredSignInProviders, passwordSignInOffered } from '@/lib/sign-in/registrations';
 import { organizationSignInUrl, providerSignInUrl } from '@/lib/sign-in-url';
+import PasswordForm from './password-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +18,8 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 
 /**
  * Where a signed-out person picks how to sign in: the organization's own
- * provider first, then each one it offers beside it. With nothing beside
+ * provider first, then each one it offers beside it, then an address and
+ * a password where the organization keeps those. With nothing beside
  * it there is nothing to pick, and the browser goes straight on to the
  * organization's sign-in, as it did before this page existed.
  */
@@ -32,7 +35,10 @@ export default async function SignInPage({
 
   const offered = await offeredSignInProviders();
   const providers = offered.ok ? offered.val : [];
-  if (providers.length === 0 && !problem) redirect(organizationSignInUrl(returnTo, fresh));
+  const password = await passwordSignInOffered();
+  if (providers.length === 0 && !password && !problem) {
+    redirect(organizationSignInUrl(returnTo, fresh));
+  }
 
   return (
     <div className="flex min-h-screen items-start justify-center bg-gray-50 px-4 py-16 dark:bg-black">
@@ -62,7 +68,13 @@ export default async function SignInPage({
             </a>
           ))}
         </div>
+        {password && (
+          <div className="mt-4 border-t border-gray-200 pt-4 dark:border-gray-800">
+            <PasswordForm redirect={returnTo} />
+          </div>
+        )}
       </main>
+      <SignInReady />
     </div>
   );
 }

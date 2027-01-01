@@ -27,6 +27,8 @@ function describe(event: AuditEventRow): string {
       return 'signed in';
     case 'user.signed_out':
       return 'signed out';
+    case 'user.second_step_added':
+      return `set ${typeof details.kind === 'string' ? details.kind : 'a second step'} up for their sign-in`;
     case 'connector.connected':
       return `connected ${connector}`;
     case 'connector.disconnected':

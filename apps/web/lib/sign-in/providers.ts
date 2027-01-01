@@ -21,6 +21,14 @@ export function isExternalProvider(value: string): value is ExternalProvider {
   return EXTERNAL_PROVIDERS.some((provider) => provider === value);
 }
 
+/**
+ * A password Renkei keeps itself. It has no registration to make, only a
+ * switch, and is never enough alone: lib/sign-in/password/.
+ */
+export const PASSWORD_PROVIDER = 'password';
+/** Who vouches for a password login: this deployment. */
+export const PASSWORD_ISSUER = 'renkei';
+
 /** Every provider a person may sign in through, in the order they are offered. */
 export const SIGN_IN_PROVIDERS = [ORGANIZATION_PROVIDER, ...EXTERNAL_PROVIDERS] as const;
 export type SignInProvider = (typeof SIGN_IN_PROVIDERS)[number];

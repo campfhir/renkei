@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { getDataStore } from '@renkei/db';
 import { Badge, buttonClass, cardClass } from '@renkei/ui';
+import { Icon, ICONS } from '@/components/icons';
 import SignInProviderIcon from '@/components/sign-in-provider-icon';
 import { invitePath, inviteTokenOfPath, inviteView, openInvite } from '@/lib/invites/invites';
 import { ROLE_LABEL } from '@/lib/projects/roles';
 import { getSessionFromCookies } from '@/lib/session';
 import { PROVIDER_LABELS } from '@/lib/sign-in/providers';
-import { offeredSignInProviders } from '@/lib/sign-in/registrations';
+import { offeredSignInProviders, passwordSignInOffered } from '@/lib/sign-in/registrations';
 import { organizationSignInUrl, providerSignInUrl, signInPageUrl } from '@/lib/sign-in-url';
 
 export const dynamic = 'force-dynamic';
@@ -48,6 +49,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const me = session ? await getDataStore().identities.get(session.subject) : null;
   const offered = session ? null : await offeredSignInProviders();
   const providers = offered?.ok ? offered.val : [];
+  const password = !session && (await passwordSignInOffered());
 
   return (
     <Frame>
@@ -86,6 +88,12 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
               Continue with {PROVIDER_LABELS[provider]}
             </a>
           ))}
+          {password && (
+            <a className={`${buttonClass('secondary', 'lg')} ${ROW}`} href={`${here}/password`}>
+              <Icon path={ICONS.lock} className="h-5 w-5" />
+              Continue with a password
+            </a>
+          )}
           <a
             className={`${buttonClass('secondary', 'lg')} ${ROW}`}
             href={organizationSignInUrl(here, false)}
