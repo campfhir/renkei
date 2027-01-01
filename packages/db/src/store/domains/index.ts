@@ -106,6 +106,7 @@ import { sandboxEnvSecrets } from './sandbox-env-secrets';
 import { sandboxCrawls } from './sandbox-crawls';
 import { resourceKeys } from './resource-keys';
 import { delegateSigningKeys } from './delegate-signing-keys';
+import { messageSigningKeys } from './message-signing-keys';
 import { delegateAccessEvents } from './delegate-access-events';
 import { delegateGitTickets } from './delegate-git-tickets';
 import { fabricOperations } from './fabric-operations';
@@ -220,6 +221,7 @@ export const DOMAINS = {
   webexDirtyWindows,
   resourceKeys,
   delegateSigningKeys,
+  messageSigningKeys,
   delegateAccessEvents,
   delegateGitTickets,
   fabricOperations,

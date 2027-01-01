@@ -77,3 +77,22 @@ export function invitesBy(service: MessageService): InviteDelivery {
     },
   };
 }
+
+const TEST_TEMPLATE = [
+  '<p>Hi {{name}},</p>',
+  '<p>This is a test from Renkei, sent by {{sentBy}}. Mail from Renkei reaches you.</p>',
+].join('\n');
+
+/** One message to show an administrator that mail gets through; says why when it does not. */
+export function sendTestEmail(
+  service: MessageService,
+  to: string,
+  sentBy: string
+): ReturnType<MessageService['sendEmail']> {
+  return service.sendEmail({
+    to,
+    subject: 'A test message from Renkei',
+    template: TEST_TEMPLATE,
+    data: { name: to, sentBy },
+  });
+}

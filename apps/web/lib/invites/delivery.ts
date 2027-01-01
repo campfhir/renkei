@@ -48,9 +48,9 @@ export const copyLink: InviteDelivery = {
 
 let current: InviteDelivery | null = null;
 
-export function inviteDelivery(): InviteDelivery {
+export async function inviteDelivery(): Promise<InviteDelivery> {
   if (current) return current;
-  const service = configuredMessageService();
+  const service = await configuredMessageService();
   return service ? invitesBy(service) : copyLink;
 }
 

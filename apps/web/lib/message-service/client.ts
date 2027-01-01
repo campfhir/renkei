@@ -3,51 +3,29 @@
  * the app's behalf, for the mail no person sends — a code that proves an
  * address, an invite's link (mail.ts).
  *
- * The app is a client of it. It signs a short-lived assertion with its
- * own private key, exchanges that for an access token
+ * The app is a client of it. It signs a short-lived assertion with a
+ * key of its own (keys.ts; the service reads the public half from the
+ * app's key set), exchanges that for an access token
  * (`POST /api/auth/token`, the jwt-bearer grant), and sends with the
  * token (`POST /api/message`). The token is kept until shortly before
  * it ends; a 401 on a send fetches a new one and tries once more. The
  * service answers 202: accepted, not delivered.
  *
- * Configured by the deployment (`messageServiceConfig`); with nothing
- * set there is no service, and the app sends no mail of its own.
+ * Configured on Settings › General (settings.ts); with nothing set there
+ * is no service, and the app sends no mail of its own.
  */
 
-import { importPKCS8, SignJWT } from 'jose';
+import { SignJWT } from 'jose';
 import { isRecord, isString } from '@renkei/guards';
+import { currentSigner, SIGNING_ALGORITHM, type Signer } from './keys';
+import { configured, getMessageServiceSettings } from './settings';
 
 export interface MessageServiceConfig {
   /** The service's origin, with no trailing slash. */
   url: string;
   clientId: string;
-  /** PKCS#8 PEM. Its public half is registered with the service. */
-  privateKey: string;
-  /** What the key signs with, as registered: RS256 unless said otherwise. */
-  algorithm: string;
-  /** The `kid` of the key, for a client registered by a JWKS URL. */
-  keyId: string | null;
-  /** The sender, where it is not the service's own default. */
-  from: string | null;
-}
-
-type Env = Record<string, string | undefined>;
-
-/** The deployment's configuration, or null when any of the three it needs is missing. */
-export function messageServiceConfig(env: Env = process.env): MessageServiceConfig | null {
-  const url = env.MESSAGE_SERVICE_URL?.trim().replace(/\/+$/, '');
-  const clientId = env.MESSAGE_SERVICE_CLIENT_ID?.trim();
-  // A PEM kept on one line in an environment file has its line ends spelled out.
-  const privateKey = env.MESSAGE_SERVICE_PRIVATE_KEY?.replace(/\\n/g, '\n').trim();
-  if (!url || !clientId || !privateKey) return null;
-  return {
-    url,
-    clientId,
-    privateKey,
-    algorithm: env.MESSAGE_SERVICE_ALGORITHM?.trim() || 'RS256',
-    keyId: env.MESSAGE_SERVICE_KEY_ID?.trim() || null,
-    from: env.MESSAGE_SERVICE_FROM?.trim() || null,
-  };
+  /** The sender; empty for the service's own default. */
+  from: string;
 }
 
 export interface EmailToSend {
@@ -77,6 +55,7 @@ type Fetcher = typeof fetch;
 
 export function messageService(
   config: MessageServiceConfig,
+  signer: () => Promise<Signer | null> = currentSigner,
   fetcher: Fetcher = fetch,
   now: () => number = Date.now
 ): MessageService {
@@ -84,16 +63,17 @@ export function messageService(
   let token: { value: string; until: number } | null = null;
 
   async function newToken(): Promise<string> {
-    const key = await importPKCS8(config.privateKey, config.algorithm);
+    const signing = await signer();
+    if (!signing) throw new Error('the app has no key to sign with');
     const seconds = Math.floor(now() / 1000);
     const assertion = await new SignJWT({})
-      .setProtectedHeader({ alg: config.algorithm, ...(config.keyId ? { kid: config.keyId } : {}) })
+      .setProtectedHeader({ alg: SIGNING_ALGORITHM, kid: signing.kid })
       .setIssuer(config.clientId)
       .setSubject(config.clientId)
       .setAudience(tokenUrl)
       .setIssuedAt(seconds)
       .setExpirationTime(seconds + ASSERTION_SECONDS)
-      .sign(key);
+      .sign(signing.key);
     const response = await fetcher(tokenUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -154,13 +134,16 @@ export function messageService(
   };
 }
 
-let configured: MessageService | null | undefined;
+let made: { for: string; service: MessageService } | null = null;
 
-/** The deployment's message service, made once; null when none is configured. */
-export function configuredMessageService(): MessageService | null {
-  if (configured === undefined) {
-    const config = messageServiceConfig();
-    configured = config ? messageService(config) : null;
-  }
-  return configured;
+/**
+ * The organization's message service; null when none is set up. Made
+ * again only when its settings change, so a token is kept between sends.
+ */
+export async function configuredMessageService(): Promise<MessageService | null> {
+  const settings = await getMessageServiceSettings();
+  if (!configured(settings)) return null;
+  const key = JSON.stringify(settings);
+  if (made?.for !== key) made = { for: key, service: messageService(settings) };
+  return made.service;
 }

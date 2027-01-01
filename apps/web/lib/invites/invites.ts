@@ -86,7 +86,8 @@ async function handOver(
 ): Promise<LinkMade> {
   const link = `${origin}${invitePath(token)}`;
   const inviter = await getDataStore().identities.get(by.subject);
-  const result = await inviteDelivery()
+  const delivery = await inviteDelivery();
+  const result = await delivery
     .deliver({
       email: invite.email,
       link,

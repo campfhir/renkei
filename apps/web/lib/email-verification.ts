@@ -12,7 +12,7 @@
  * else's to prove.
  *
  * What carries the code is whatever implements `EmailCodeDelivery`: the
- * deployment's message service (lib/message-service) where it has one,
+ * organization's message service (lib/message-service) where it has one,
  * or another given to `useEmailCodeDelivery`. With neither, no code can
  * be sent, and an administrator's word is the way.
  */
@@ -42,9 +42,9 @@ export interface EmailCodeDelivery {
 /** undefined: the deployment's own. null: none, whatever the deployment has. */
 let chosen: EmailCodeDelivery | null | undefined;
 
-export function emailCodeDelivery(): EmailCodeDelivery | null {
+export async function emailCodeDelivery(): Promise<EmailCodeDelivery | null> {
   if (chosen !== undefined) return chosen;
-  const service = configuredMessageService();
+  const service = await configuredMessageService();
   return service ? emailCodesBy(service) : null;
 }
 
@@ -84,7 +84,7 @@ export async function emailStatus(subject: string): Promise<EmailStatus> {
   return {
     email: identity?.email ?? '',
     verified: verifiedAt !== null,
-    canSend: emailCodeDelivery() !== null,
+    canSend: (await emailCodeDelivery()) !== null,
   };
 }
 
@@ -106,7 +106,7 @@ export async function sendEmailCode(
   const email = address.trim();
   if (!looksLikeEmail(email)) return 'invalid';
   if (await someoneElses(subject, email)) return 'taken';
-  const delivery = emailCodeDelivery();
+  const delivery = await emailCodeDelivery();
   if (!delivery) return 'unavailable';
   const waiting = await store.passwordLogins.emailCheck(subject);
   if (waiting && now.getTime() - waiting.createdAt.getTime() < RESEND_SECONDS * 1000) return 'wait';

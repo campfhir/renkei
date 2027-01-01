@@ -453,26 +453,31 @@ function scopeOf(body) {
  * what the suite asks of it: a token for any assertion, and a send that
  * is accepted and kept, so a spec can read the mail its person was sent
  * (`GET /messages/sent?to=<address>`: the last one, its values filled in
- * nowhere — `data` is as the app sent it).
+ * nowhere — `data` is as the app sent it, and `assertion` is what the
+ * app signed for the token that carried it, for a spec to check against
+ * the app's published keys).
  */
 const mailSent = new Map();
+/** The assertion each token was given for. */
+const mailTokens = new Map();
 async function handleMessages(request, url, response) {
   if (request.method === 'POST' && url.pathname === '/messages/api/auth/token') {
     const body = await readBody(request);
     if (typeof body.assertion !== 'string')
       return json(response, 400, { error: 'invalid_request' });
+    const token = `e2e-mail-${randomUUID()}`;
+    mailTokens.set(token, body.assertion);
     return json(response, 200, {
-      access_token: 'e2e-mail',
+      access_token: token,
       token_type: 'Bearer',
       expires_in: 3600,
     });
   }
   if (request.method === 'POST' && url.pathname === '/messages/api/message') {
-    if (request.headers.authorization !== 'Bearer e2e-mail') {
-      return json(response, 401, { success: false, error: 'Unauthorized' });
-    }
+    const assertion = mailTokens.get((request.headers.authorization ?? '').slice('Bearer '.length));
+    if (!assertion) return json(response, 401, { success: false, error: 'Unauthorized' });
     const body = await readBody(request);
-    mailSent.set(String(body.to).toLowerCase(), body);
+    mailSent.set(String(body.to).toLowerCase(), { ...body, assertion });
     return json(response, 202, {
       success: true,
       messageId: `mail-${mailSent.size}`,

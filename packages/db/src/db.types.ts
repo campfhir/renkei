@@ -1899,6 +1899,16 @@ export interface EmailChecks {
   subject: string;
 }
 
+export interface MessageSigningKeys {
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  expires_at: Timestamp;
+  kid: string;
+  public_jwk: Json;
+  sealed_private_key: string;
+  signs_from: Timestamp;
+}
+
 export interface PasswordResets {
   created_by: string;
   expires_at: Timestamp;
@@ -2794,6 +2804,7 @@ export interface DB {
   project_invites: ProjectInvites;
   recovery_codes: RecoveryCodes;
   email_checks: EmailChecks;
+  message_signing_keys: MessageSigningKeys;
   password_resets: PasswordResets;
   sign_in_attempts: SignInAttempts;
   totp_secrets: TotpSecrets;

@@ -24,6 +24,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
+import { mailThroughStub } from './support/mail';
 import { createPerson, signIn } from './support/person';
 import { hydrated } from './support/settle';
 
@@ -38,6 +39,8 @@ test('a manager invites someone by link, they join with one press, and an admini
 }, testInfo) => {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const projectName = `Relaunch ${tag}`;
+  // An invite is mailed, so the dialog says it was sent.
+  await mailThroughStub(page.request);
   const guest = await createPerson(request, { displayName: `Priya ${tag}`, roles: [] });
   const created = await page.request.post('/api/projects', {
     data: { name: projectName, members: [], milestones: [] },

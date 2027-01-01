@@ -200,6 +200,8 @@ const PUBLIC: Record<string, string> = {
   'api/oauth/register/route.ts': 'RFC 7591 dynamic client registration',
   // Operational.
   'api/health/route.ts': 'liveness probe — content-free',
+  'api/auth/jwks/route.ts':
+    'RFC 7517 key set: the public half of the keys the app signs with, for the service that checks them',
   'api/csp-report/route.ts':
     'browser CSP violation reports, sent with no credentials: bounded body, origins and directive ' +
     'only are logged, rate-limited, answers 204',

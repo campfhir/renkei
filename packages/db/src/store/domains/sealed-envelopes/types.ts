@@ -16,7 +16,9 @@ export type SealedEnvelopeTable =
   | 'sandbox_env_secrets'
   | 'code_service_image_rules'
   | 'mcp_servers'
-  | 'delegate_signing_keys';
+  | 'delegate_signing_keys'
+  | 'message_signing_keys'
+  | 'totp_secrets';
 
 /** One sealed column: its table, the columns that identify a row (in walk order), the column. */
 export interface SealedEnvelopeColumn {

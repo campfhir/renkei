@@ -164,6 +164,26 @@ export const REWRAP_TARGETS: readonly RewrapTarget[] = [
     prefix: '',
     ring: 'token',
   },
+  // apps/web/lib/message-service/keys.ts: the private half of each key the
+  // app signs with as a client of the message service.
+  {
+    table: 'message_signing_keys',
+    idColumns: ['kid'],
+    column: 'sealed_private_key',
+    prefix: '',
+    ring: 'token',
+    aad: (id) => aadFor(AAD_PURPOSE.messageSigningKey, id[0]),
+  },
+  // apps/web/lib/sign-in/password/second-step.ts: a person's authenticator
+  // app secret; unreadable, their codes can no longer be checked.
+  {
+    table: 'totp_secrets',
+    idColumns: ['subject'],
+    column: 'secret',
+    prefix: '',
+    ring: 'token',
+    aad: (id) => aadFor(AAD_PURPOSE.totpSecret, id[0]),
+  },
 ];
 
 export interface RewrapCounts {
