@@ -300,6 +300,7 @@ export const EXPECTED_MIGRATIONS = [
   '274-team-summary-notes',
   '275-chat-kind',
   '276-logins-and-sign-in-providers',
+  '277-organization-sign-in-provider',
 ];
 
 export interface MigrationStatus {

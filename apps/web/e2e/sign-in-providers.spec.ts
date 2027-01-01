@@ -1,5 +1,5 @@
 /**
- * Other ways to sign in, in a browser: an operator registers the
+ * The sign-in providers beside the organization's own, in a browser: an operator registers the
  * organization with GitHub on Settings › General, and a signed-out person
  * then has a sign-in page with that choice on it, whose start leaves for
  * GitHub carrying the registration.

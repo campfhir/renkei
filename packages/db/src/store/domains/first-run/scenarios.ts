@@ -11,9 +11,9 @@ export const firstRunScenarios: Scenario<DataStore>[] = [
     method: 'firstRun.identityProviderConfigured',
     name: 'a provider is configured',
     fixture: {
-      oidc_config: [
+      sign_in_providers: [
         {
-          id: '00000000-0000-4000-8000-000000000001',
+          provider: 'organization',
           client_id: 'renkei',
           client_secret: 'enc',
           issuer: 'https://idp.example.test',

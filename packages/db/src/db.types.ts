@@ -1617,19 +1617,12 @@ export interface SignInProviders {
   client_secret: string;
   created_at: Generated<Timestamp>;
   enabled: Generated<boolean>;
-  provider: string;
-  updated_at: Generated<Timestamp>;
-}
-
-export interface OidcConfig {
-  client_id: string;
-  client_secret: string;
-  created_at: Generated<Timestamp>;
   groups_claim: string | null;
-  id: string;
-  issuer: string;
+  issuer: string | null;
   operator_idp_value: string | null;
+  provider: string;
   role_claim: string | null;
+  updated_at: Generated<Timestamp>;
   user_idp_value: string | null;
 }
 
@@ -2671,7 +2664,6 @@ export interface DB {
   oauth_consent_requests: OauthConsentRequests;
   oauth_refresh_tokens: OauthRefreshTokens;
   logins: Logins;
-  oidc_config: OidcConfig;
   sign_in_providers: SignInProviders;
   oidc_role_mappings: OidcRoleMappings;
   operator_sessions: OperatorSessions;

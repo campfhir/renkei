@@ -18,9 +18,11 @@ import { SETTINGS_HREF, settingsGroup } from '../../admin-nav.model';
 import { editableSettings } from '../editable-settings';
 import IdentityForm from '../identity-form';
 import SignInProviders from '../sign-in-providers';
+import SignInProviderIcon from '@/components/sign-in-provider-icon';
+import { PROVIDER_LABELS } from '@/lib/sign-in/providers';
 import { SettingsForm } from '../settings-form';
 import { SizeRequests } from '../size-requests';
-import { cardClass } from '@renkei/ui';
+import { Badge, cardClass } from '@renkei/ui';
 
 /**
  * One group of Settings: the parts of the form the group holds, saved
@@ -132,33 +134,40 @@ async function Identity(): Promise<React.ReactNode> {
       >
         Identity
       </h2>
-      {oidcResult.ok ? (
-        <p className="text-gray-600 dark:text-gray-400">
-          Sign-in (OIDC):{' '}
-          {oidc ? (
-            <>
-              <span className="font-medium text-green-700 dark:text-green-400">configured</span>
-              <span className="ml-2 break-all font-mono text-xs text-gray-500">{oidc.issuer}</span>
-            </>
-          ) : (
-            <span className="font-medium text-amber-700 dark:text-amber-400">not configured</span>
-          )}
-        </p>
-      ) : (
-        <p className="text-gray-600 dark:text-gray-400">Could not read the sign-in settings.</p>
-      )}
-      {oidc && (
-        <IdentityForm
-          initial={{
-            roleClaim: oidc.roleClaim ?? '',
-            operatorIdpValue: oidc.operatorIdpValue ?? '',
-            userIdpValue: oidc.userIdpValue ?? '',
-            groupsClaim: oidc.groupsClaim ?? '',
-          }}
-          observedGroups={observedGroups.length}
-        />
-      )}
-      {providers.ok && <SignInProviders initial={providers.val} />}
+      <SignInProviders
+        initial={providers.ok ? providers.val : []}
+        organization={
+          <>
+            <div className="flex items-center gap-2">
+              <SignInProviderIcon provider="organization" />
+              <span className="font-medium">{PROVIDER_LABELS.organization}</span>
+              {oidcResult.ok ? (
+                <Badge tone={oidc ? 'green' : 'amber'}>
+                  {oidc ? 'Configured' : 'Not configured'}
+                </Badge>
+              ) : (
+                <Badge tone="red">Could not read</Badge>
+              )}
+            </div>
+            {oidc && (
+              <>
+                <code className="mt-2 block break-all text-xs text-gray-600 dark:text-gray-400">
+                  {oidc.issuer}
+                </code>
+                <IdentityForm
+                  initial={{
+                    roleClaim: oidc.roleClaim ?? '',
+                    operatorIdpValue: oidc.operatorIdpValue ?? '',
+                    userIdpValue: oidc.userIdpValue ?? '',
+                    groupsClaim: oidc.groupsClaim ?? '',
+                  }}
+                  observedGroups={observedGroups.length}
+                />
+              </>
+            )}
+          </>
+        }
+      />
     </CoachTarget>
   );
 }

@@ -16,7 +16,6 @@
  * app reads the new value on the next sign-in, with no restart.
  */
 
-import { randomUUID } from 'node:crypto';
 import { AAD_PURPOSE, aadFor, decryptBoundValue, encrypt, type Keyring } from '@renkei/crypto';
 
 /** The same binding the web app seals and opens the client secret under (lib/tenant-operations.ts). */
@@ -208,8 +207,6 @@ export async function applyChange(
 
   if (changed.some((key) => key === 'issuer' || key === 'clientId' || key === 'clientSecret')) {
     await store.oidcConfig.save({
-      // Only used were the row missing; an existing row keeps its id.
-      id: randomUUID(),
       issuer: change.issuer ?? existing.issuer,
       clientId: change.clientId ?? existing.clientId,
       // The stored ciphertext goes back as it is when the secret is not changing.

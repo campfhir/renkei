@@ -1,7 +1,10 @@
 import type { OidcConfigInput, OidcConfigRecord } from './types';
 
+/** The organization's own provider among the sign-in providers. */
+export const ORGANIZATION = 'organization';
+
 export function oidcConfigFromRow(row: {
-  issuer: string;
+  issuer: string | null;
   client_id: string;
   client_secret: string;
   role_claim: string | null;
@@ -10,7 +13,8 @@ export function oidcConfigFromRow(row: {
   groups_claim: string | null;
 }): OidcConfigRecord {
   return {
-    issuer: row.issuer,
+    // Never null on the organization's row (a check constraint holds it).
+    issuer: row.issuer ?? '',
     clientId: row.client_id,
     clientSecret: row.client_secret,
     roleClaim: row.role_claim,
@@ -34,5 +38,5 @@ export function oidcConfigPatch(config: OidcConfigInput) {
 }
 
 export function oidcConfigValues(config: OidcConfigInput) {
-  return { id: config.id, ...oidcConfigPatch(config) };
+  return { provider: ORGANIZATION, enabled: true, ...oidcConfigPatch(config) };
 }

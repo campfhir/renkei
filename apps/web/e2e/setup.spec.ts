@@ -5,7 +5,8 @@
  * starts the server with e2e/setup-secret.ts's value).
  *
  * What decides "first run" is whether an identity provider is stored
- * (`identityProviderConfigured()`, the `oidc_config` row). The suite's
+ * (`identityProviderConfigured()`, the `organization` row of
+ * `sign_in_providers`). The suite's
  * server starts with none, and nothing in the suite can write one: the
  * only route that does (POST /api/oidc) first fetches the provider's
  * discovery document from the server, and no provider answers in e2e. So

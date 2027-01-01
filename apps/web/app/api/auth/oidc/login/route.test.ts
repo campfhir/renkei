@@ -40,7 +40,12 @@ describe('GET /api/auth/oidc/login throttle', () => {
         },
         signInProviders: {
           list: async () =>
-            offered.map((row) => ({ ...row, clientSecret: 'sealed', updatedAt: new Date(0) })),
+            offered.map((row) => ({
+              ...row,
+              clientSecret: 'sealed',
+              issuer: null,
+              updatedAt: new Date(0),
+            })),
         },
       })
     );

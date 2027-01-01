@@ -83,11 +83,7 @@ export interface ChatAgentStore {
   /** One bot's place on a space's team, or null when it is not on it. */
   findSpaceAgent(spaceId: string, agentId: string): Promise<SpaceAgentRecord | null>;
   /** Set what a bot on the team may do in the space; false when it is not on the team. */
-  setSpaceAgentGrants(
-    spaceId: string,
-    agentId: string,
-    grants: SpaceAgentGrants
-  ): Promise<boolean>;
+  setSpaceAgentGrants(spaceId: string, agentId: string, grants: SpaceAgentGrants): Promise<boolean>;
   /** Take an agent off a space's team; false when it was not on it. */
   removeSpaceAgent(spaceId: string, agentId: string): Promise<boolean>;
 }

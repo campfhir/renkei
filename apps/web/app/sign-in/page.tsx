@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { buttonClass, cardClass, Notice } from '@renkei/ui';
+import SignInProviderIcon from '@/components/sign-in-provider-icon';
 import { safeReturnPath } from '@/lib/return-path';
 import { PROVIDER_LABELS } from '@/lib/sign-in/providers';
 import { signInProblem } from '@/lib/sign-in/problems';
@@ -7,6 +8,9 @@ import { offeredSignInProviders } from '@/lib/sign-in/registrations';
 import { organizationSignInUrl, providerSignInUrl } from '@/lib/sign-in-url';
 
 export const dynamic = 'force-dynamic';
+
+/** A button's mark and name, side by side. */
+const ROW = 'flex items-center justify-center gap-2';
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -41,17 +45,19 @@ export default async function SignInPage({
         )}
         <div className="flex flex-col gap-2">
           <a
-            className={`${buttonClass('primary', 'lg')} text-center`}
+            className={`${buttonClass('primary', 'lg')} ${ROW}`}
             href={organizationSignInUrl(returnTo, fresh)}
           >
-            Your organization
+            <SignInProviderIcon provider="organization" />
+            {PROVIDER_LABELS.organization}
           </a>
           {providers.map((provider) => (
             <a
               key={provider}
-              className={`${buttonClass('secondary', 'lg')} text-center`}
+              className={`${buttonClass('secondary', 'lg')} ${ROW}`}
               href={providerSignInUrl(provider, returnTo)}
             >
+              <SignInProviderIcon provider={provider} />
               {PROVIDER_LABELS[provider]}
             </a>
           ))}

@@ -1,15 +1,17 @@
 'use client';
 
 /**
- * The organization's other ways to sign in, on Settings › Identity: a row
- * each for Microsoft, Google and GitHub, holding the organization's
- * registration with it and a switch. The rules are
+ * The organization's sign-in providers, on Settings › General: its own
+ * first, which the page draws, then a row each for Microsoft, Google and
+ * GitHub, holding the organization's registration with it and a switch. The rules are
  * sign-in-providers.model.ts's.
  */
 
-import { useReducer } from 'react';
+import { useReducer, type ReactNode } from 'react';
 import { Button, fieldClass, insetClass, labelClass, Switch } from '@renkei/ui';
+import SignInProviderIcon from '@/components/sign-in-provider-icon';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { isSignInProvider } from '@/lib/sign-in/providers';
 import {
   canSave,
   init,
@@ -29,7 +31,14 @@ async function errorOf(response: Response, fallback: string): Promise<string> {
     : fallback;
 }
 
-export default function SignInProviders({ initial }: { initial: ListedProvider[] }) {
+export default function SignInProviders({
+  initial,
+  organization,
+}: {
+  initial: ListedProvider[];
+  /** The organization's own provider, drawn by the page as the list's first row. */
+  organization: ReactNode;
+}) {
   const [rows, dispatch] = useReducer(reducer, initial, init);
 
   async function save(row: ProviderRow) {
@@ -71,9 +80,12 @@ export default function SignInProviders({ initial }: { initial: ListedProvider[]
   }
 
   return (
-    <div className="mt-6">
-      <h3 className="mb-2 text-sm font-medium">Other ways to sign in</h3>
+    <div>
+      <h3 className="mb-2 text-sm font-medium">Sign-in providers</h3>
       <ul className="space-y-3">
+        <li className={`${insetClass()} p-3`} data-testid="sign-in-provider-organization">
+          {organization}
+        </li>
         {rows.map((row) => (
           <li
             key={row.provider}
@@ -88,7 +100,10 @@ export default function SignInProviders({ initial }: { initial: ListedProvider[]
               className="space-y-3"
             >
               <div className="flex items-center justify-between gap-3">
-                <span className="font-medium">{row.label}</span>
+                <span className="flex items-center gap-2 font-medium">
+                  {isSignInProvider(row.provider) && <SignInProviderIcon provider={row.provider} />}
+                  {row.label}
+                </span>
                 <Switch
                   label={`Sign in with ${row.label}`}
                   checked={row.enabled}

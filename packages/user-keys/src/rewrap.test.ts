@@ -44,7 +44,6 @@ describe('rewrap under the current key of the ring', () => {
     const store = getDataStore();
     // v1 under the old key (a bare key writes v1, as every row from before rings is).
     await store.oidcConfig.save({
-      id: randomUUID(),
       issuer: 'https://idp.test',
       clientId: 'client',
       clientSecret: encrypt('oidc-secret', oldBare.val),
@@ -135,7 +134,7 @@ describe('rewrap under the current key of the ring', () => {
   it('a dry run counts and changes nothing', async () => {
     const before = await stored();
     const report = await rewrapAll(rings, { dryRun: true });
-    expect(report.targets['oidc_config.client_secret']?.rewrapped).toBe(1);
+    expect(report.targets['sign_in_providers.client_secret']?.rewrapped).toBe(1);
     expect(report.targets['llm_model_configs.encrypted_secrets']?.rewrapped).toBe(1);
     expect(report.targets['connector_configs.encrypted_secrets']?.rewrapped).toBe(1);
     expect(report.targets['sandbox_env_secrets.sealed']?.rewrapped).toBe(1);
@@ -151,7 +150,7 @@ describe('rewrap under the current key of the ring', () => {
   it('moves v1 and old-kid rows under the current key, and they still open', async () => {
     const lines: string[] = [];
     const report = await rewrapAll(rings, { log: (line) => lines.push(line) });
-    expect(report.targets['oidc_config.client_secret']).toEqual({
+    expect(report.targets['sign_in_providers.client_secret']).toEqual({
       rewrapped: 1,
       skipped: 0,
       unreadable: [],

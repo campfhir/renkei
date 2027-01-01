@@ -1,12 +1,12 @@
 /**
  * The ways a person can sign in.
  *
- * `organization` is the organization's own identity provider (oidc_config):
- * the only one that gives roles and groups, and the one every member of
- * the organization has. Beside it the organization may offer Microsoft,
- * Google and GitHub accounts, each on a registration of its own
- * (sign_in_providers). A sign-in through one of those is a person only
- * when a login row says which (lib/sign-in/logins.ts).
+ * Each is a row of sign_in_providers. `organization` is the organization's
+ * own identity provider: the one with an address of its own, the only one
+ * that gives roles and groups, and the one whose every account is a
+ * person. Beside it the organization may offer Microsoft, Google and
+ * GitHub accounts; a sign-in through one of those is a person only when a
+ * login row says which (lib/sign-in/logins.ts).
  *
  * Microsoft and Google speak OpenID Connect; GitHub is plain OAuth, with
  * the account read from its API.
@@ -21,7 +21,16 @@ export function isExternalProvider(value: string): value is ExternalProvider {
   return EXTERNAL_PROVIDERS.some((provider) => provider === value);
 }
 
-export const PROVIDER_LABELS: Record<ExternalProvider, string> = {
+/** Every provider a person may sign in through, in the order they are offered. */
+export const SIGN_IN_PROVIDERS = [ORGANIZATION_PROVIDER, ...EXTERNAL_PROVIDERS] as const;
+export type SignInProvider = (typeof SIGN_IN_PROVIDERS)[number];
+
+export function isSignInProvider(value: string): value is SignInProvider {
+  return SIGN_IN_PROVIDERS.some((provider) => provider === value);
+}
+
+export const PROVIDER_LABELS: Record<SignInProvider, string> = {
+  organization: 'Your organization',
   microsoft: 'Microsoft',
   google: 'Google',
   github: 'GitHub',

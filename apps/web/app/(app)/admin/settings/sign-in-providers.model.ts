@@ -1,7 +1,7 @@
 /**
- * Settings › Identity's "Other ways to sign in" (sign-in-providers.tsx):
- * the organization's registration with Microsoft, Google and GitHub, a row
- * each. What a row's Save sends, when it may be pressed, and what a save,
+ * Settings › General's "Sign-in providers" (sign-in-providers.tsx): the
+ * organization's registration with Microsoft, Google and GitHub, a row
+ * each, under its own provider. What a row's Save sends, when it may be pressed, and what a save,
  * a refusal and a removal leave on the row. The component makes the
  * calls; this is tested in sign-in-providers.model.test.ts. What the
  * server accepts is app/api/admin/sign-in-providers/route.db.test.ts's.

@@ -1599,7 +1599,7 @@ names it:
    ```
 
    It walks `connector_configs.encrypted_secrets`,
-   `llm_model_configs.encrypted_secrets`, `oidc_config.client_secret`,
+   `llm_model_configs.encrypted_secrets`, `sign_in_providers.client_secret`,
    `platform_settings.vapid_keys`, `knowledge_chunks.content`,
    `sandbox_env_secrets.sealed` and
    `code_service_image_rules.registry_sealed`, `mcp_servers.encrypted_client_secret`

@@ -1,6 +1,10 @@
 import { sql, type Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
-import type { WebhookSubscriptionProviderPatch, WebhookSubscriptionStore, WebhookSubscriptionSyncRecord } from './types';
+import type {
+  WebhookSubscriptionProviderPatch,
+  WebhookSubscriptionStore,
+  WebhookSubscriptionSyncRecord,
+} from './types';
 
 export const SYNC_COLUMNS = [
   'id',

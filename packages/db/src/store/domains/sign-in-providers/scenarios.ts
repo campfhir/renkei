@@ -6,6 +6,14 @@ const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute));
 const fixture = {
   sign_in_providers: [
     {
+      provider: 'organization',
+      client_id: 'org-client',
+      client_secret: 'sealed-org',
+      issuer: 'https://idp.example.test',
+      created_at: at(2),
+      updated_at: at(2),
+    },
+    {
       provider: 'google',
       client_id: 'google-client',
       client_secret: 'sealed-google',
@@ -27,7 +35,7 @@ const fixture = {
 export const signInProviderScenarios: Scenario<DataStore>[] = [
   {
     method: 'signInProviders.list',
-    name: 'every registration, by name',
+    name: "every registration, the organization's own first",
     fixture,
     run: async (store) => store.signInProviders.list(),
   },
@@ -42,7 +50,7 @@ export const signInProviderScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'signInProviders.save',
-    name: 'a first save needs a secret; a later one may keep it',
+    name: "a first save needs a secret; a later one may keep it; the organization's own is left alone",
     fixture,
     run: async (store) => [
       await store.signInProviders.save({
@@ -71,16 +79,24 @@ export const signInProviderScenarios: Scenario<DataStore>[] = [
         enabled: true,
         at: at(13),
       }),
+      await store.signInProviders.save({
+        provider: 'organization',
+        clientId: 'taken-over',
+        clientSecret: 'sealed-other',
+        enabled: false,
+        at: at(14),
+      }),
       await store.signInProviders.list(),
     ],
   },
   {
     method: 'signInProviders.remove',
-    name: 'forgets one, once',
+    name: "forgets one, once; never the organization's own",
     fixture,
     run: async (store) => [
       await store.signInProviders.remove('github'),
       await store.signInProviders.remove('github'),
+      await store.signInProviders.remove('organization'),
       (await store.signInProviders.list()).map((row) => row.provider),
     ],
   },

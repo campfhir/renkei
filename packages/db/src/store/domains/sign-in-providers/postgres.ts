@@ -1,5 +1,6 @@
 import type { Kysely, Selectable } from 'kysely';
 import type { DB, SignInProviders } from '../../../db.types';
+import { ORGANIZATION } from '../oidc-config/record';
 import type { SignInProviderRecord, SignInProviderStore } from './types';
 
 function providerOf(row: Selectable<SignInProviders>): SignInProviderRecord {
@@ -8,6 +9,7 @@ function providerOf(row: Selectable<SignInProviders>): SignInProviderRecord {
     clientId: row.client_id,
     clientSecret: row.client_secret,
     enabled: row.enabled,
+    issuer: row.issuer,
     updatedAt: row.updated_at,
   };
 }
@@ -18,6 +20,7 @@ export function postgresSignInProviders(db: () => Kysely<DB>): SignInProviderSto
       const rows = await db()
         .selectFrom('sign_in_providers')
         .selectAll()
+        .orderBy((eb) => eb('provider', '<>', ORGANIZATION))
         .orderBy('provider')
         .execute();
       return rows.map(providerOf);
@@ -31,6 +34,7 @@ export function postgresSignInProviders(db: () => Kysely<DB>): SignInProviderSto
       return row ? providerOf(row) : null;
     },
     async save({ provider, clientId, clientSecret, enabled, at }) {
+      if (provider === ORGANIZATION) return false;
       if (clientSecret === undefined) {
         const result = await db()
           .updateTable('sign_in_providers')
@@ -61,6 +65,7 @@ export function postgresSignInProviders(db: () => Kysely<DB>): SignInProviderSto
       return true;
     },
     async remove(provider) {
+      if (provider === ORGANIZATION) return false;
       const result = await db()
         .deleteFrom('sign_in_providers')
         .where('provider', '=', provider)

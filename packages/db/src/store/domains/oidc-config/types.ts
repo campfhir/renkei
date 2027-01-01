@@ -1,7 +1,9 @@
 /**
- * The organization's identity provider configuration (oidc_config: one row
- * at most, held by a unique index on a constant). The client secret is
- * returned and stored as the ciphertext the caller sealed it to.
+ * The organization's own identity provider: the `organization` row of
+ * sign_in_providers, with what only it has (the issuer it is reached at,
+ * the claims that give roles and groups). The client secret is returned
+ * and stored as the ciphertext the caller sealed it to. The providers the
+ * organization offers beside it are domains/sign-in-providers.
  */
 export interface OidcConfigRecord {
   issuer: string;
@@ -20,7 +22,6 @@ export interface OidcConfigRecord {
  * upsert this replaced behaved.
  */
 export interface OidcConfigInput {
-  id: string;
   issuer: string;
   clientId: string;
   clientSecret: string;
@@ -42,7 +43,7 @@ export interface OidcConfigStore {
   get(): Promise<OidcConfigRecord | null>;
   /** Insert unless a configuration exists; true when this call inserted it. */
   createIfAbsent(config: OidcConfigInput): Promise<boolean>;
-  /** Insert, or replace the existing configuration's fields (its id stays). */
+  /** Insert, or replace the existing configuration's fields. */
   save(config: OidcConfigInput): Promise<void>;
   /** Replace only the claim mappings; false when there is no configuration. */
   updateClaims(claims: OidcClaimsInput): Promise<boolean>;
