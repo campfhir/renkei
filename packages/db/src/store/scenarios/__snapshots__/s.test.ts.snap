@@ -3644,6 +3644,7 @@ exports[`scenarios: s sealedEnvelopes.replaceIfUnchanged: swaps only while the s
 exports[`scenarios: s sessions.create: creates one, readable after 1`] = `
 {
   "found": {
+    "areas": null,
     "expiresAt": {
       "$date": "2030-01-01T00:00:00.000Z",
     },
@@ -3682,6 +3683,7 @@ exports[`scenarios: s sessions.deleteForSubject: every session of one subject, n
 exports[`scenarios: s sessions.find: a stored session, and an unknown id 1`] = `
 [
   {
+    "areas": null,
     "createdAt": {
       "$date": "2029-11-30T00:00:00.000Z",
     },
@@ -3780,6 +3782,19 @@ exports[`scenarios: s sessions.revokeAll: sessions and both token kinds, one sub
 ]
 `;
 
+exports[`scenarios: s sessions.setAccess: changes every session of the subject and nobody else’s 1`] = `
+{
+  "ann": [
+    "projects",
+  ],
+  "annRoles": [
+    "renkei-user",
+  ],
+  "bob": null,
+  "changed": 2,
+}
+`;
+
 exports[`scenarios: s sessions.subjectsWithRole: each person once, by subject, on a session that has not expired 1`] = `
 [
   [
@@ -3797,6 +3812,7 @@ exports[`scenarios: s sessions.subjectsWithRole: each person once, by subject, o
 
 exports[`scenarios: s sessions.touch: moves last use; an unknown id is ignored 1`] = `
 {
+  "areas": null,
   "createdAt": {
     "$date": "2029-11-30T00:00:00.000Z",
   },

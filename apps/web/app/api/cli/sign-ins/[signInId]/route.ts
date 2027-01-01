@@ -52,7 +52,12 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Re
   if (!row || cliSignInState(row, new Date()) !== 'waiting') {
     return jsonError(404, 'not_found', GONE);
   }
-  const made = await createSession(session.subject, session.roles, SESSION_TTL_SECONDS);
+  const made = await createSession(
+    session.subject,
+    session.roles,
+    SESSION_TTL_SECONDS,
+    session.areas
+  );
   if (!made.ok) return jsonError(500, 'session', 'The machine could not be signed in.');
   const grant = newGrant(row);
   const accepted = await store.accept(

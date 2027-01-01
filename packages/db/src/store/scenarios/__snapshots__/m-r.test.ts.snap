@@ -3514,6 +3514,150 @@ exports[`scenarios: m-r pendingSignins.findByState: a sign-in, a connect, and an
 ]
 `;
 
+exports[`scenarios: m-r personAccess.get: a person with access, and one nobody has recorded 1`] = `
+[
+  {
+    "areas": [
+      "projects",
+    ],
+    "idpRoles": [],
+    "roles": [
+      "renkei-user",
+    ],
+    "subject": "bob",
+    "updatedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "updatedBy": null,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r personAccess.give: replaces what was given and keeps what the identity provider said; makes a row for someone new 1`] = `
+[
+  {
+    "areas": [
+      "projects",
+      "chat",
+    ],
+    "idpRoles": [
+      "renkei-user",
+    ],
+    "roles": [
+      "renkei-user",
+    ],
+    "subject": "ann",
+    "updatedAt": {
+      "$date": "2029-12-02T00:00:00.000Z",
+    },
+    "updatedBy": "dee",
+  },
+  {
+    "areas": [
+      "projects",
+    ],
+    "idpRoles": [],
+    "roles": [
+      "renkei-user",
+    ],
+    "subject": "bob",
+    "updatedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "updatedBy": null,
+  },
+  {
+    "areas": null,
+    "idpRoles": [],
+    "roles": [],
+    "subject": "cy",
+    "updatedAt": {
+      "$date": "2029-12-02T00:00:00.000Z",
+    },
+    "updatedBy": "dee",
+  },
+]
+`;
+
+exports[`scenarios: m-r personAccess.list: everyone, by subject 1`] = `
+[
+  {
+    "areas": null,
+    "idpRoles": [
+      "renkei-user",
+    ],
+    "roles": [
+      "renkei-operator",
+    ],
+    "subject": "ann",
+    "updatedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "updatedBy": "root",
+  },
+  {
+    "areas": [
+      "projects",
+    ],
+    "idpRoles": [],
+    "roles": [
+      "renkei-user",
+    ],
+    "subject": "bob",
+    "updatedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "updatedBy": null,
+  },
+]
+`;
+
+exports[`scenarios: m-r personAccess.recordIdpRoles: replaces what the identity provider said and keeps what was given; makes a row for someone new 1`] = `
+[
+  {
+    "areas": null,
+    "idpRoles": [
+      "renkei-operator",
+    ],
+    "roles": [
+      "renkei-operator",
+    ],
+    "subject": "ann",
+    "updatedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "updatedBy": "root",
+  },
+  {
+    "areas": [
+      "projects",
+    ],
+    "idpRoles": [],
+    "roles": [
+      "renkei-user",
+    ],
+    "subject": "bob",
+    "updatedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "updatedBy": null,
+  },
+  {
+    "areas": null,
+    "idpRoles": [
+      "renkei-user",
+    ],
+    "roles": [],
+    "subject": "cy",
+    "updatedAt": {
+      "$date": "2029-12-02T00:00:00.000Z",
+    },
+    "updatedBy": null,
+  },
+]
+`;
+
 exports[`scenarios: m-r personContext.claimSurvey: offered on the third prompt and standing after it; never for someone who has answered 1`] = `
 [
   false,

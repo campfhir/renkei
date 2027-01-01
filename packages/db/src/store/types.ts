@@ -92,6 +92,7 @@ export type * from './domains/first-run';
 export type * from './domains/person-context';
 export type * from './domains/teams';
 export type * from './domains/logins';
+export type * from './domains/person-access';
 export type * from './domains/sign-in-providers';
 export type * from './domains/oauth-consents';
 export type * from './domains/device-key-requests';

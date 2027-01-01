@@ -9,15 +9,15 @@
  * (app/api/logs/client/route.test.ts holds what that route accepts).
  */
 
-jest.mock('@/lib/session', () => ({ getSessionFromCookies: jest.fn() }));
+jest.mock('@/lib/session', () => ({ getSessionForArea: jest.fn() }));
 
 import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { searchLogs } from './actions';
 
-const { getSessionFromCookies: mockSession } = jest.requireMock<{
-  getSessionFromCookies: jest.Mock;
+const { getSessionForArea: mockSession } = jest.requireMock<{
+  getSessionForArea: jest.Mock;
 }>('@/lib/session');
 
 let me: string;

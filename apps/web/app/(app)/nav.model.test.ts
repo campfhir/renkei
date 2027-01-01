@@ -25,6 +25,41 @@ const place = (label: string) => {
   return found;
 };
 
+describe('the menu of someone given only some of the app', () => {
+  const facts = {
+    isOperator: false,
+    toursEnabled: true,
+    hasCodeHost: true,
+    seesBatchJobs: true,
+    areas: ['projects'],
+  };
+
+  it('has a row for what they were given and none for the rest', () => {
+    expect(columnPlaces(facts).map((place) => place.label)).toEqual(['Projects']);
+  });
+
+  it('keeps their own account behind the avatar, and drops a group left empty', () => {
+    expect(accountPlaces(facts).map((group) => group.map((place) => place.label))).toEqual([
+      ['Notifications', 'Preferences', 'Tutorials'],
+      ['About'],
+    ]);
+  });
+
+  it('finds nothing in the search that they could not open', () => {
+    const found = searchPlaces(facts).map((place) => place.href);
+    expect(found).toContain('/projects');
+    expect(found).not.toContain('/library');
+    expect(found).not.toContain('/files');
+    expect(found).not.toContain('/activity');
+  });
+
+  it('is the whole menu for someone given everything', () => {
+    const everything = { ...facts, areas: null };
+    expect(columnPlaces(everything)).toEqual(columnPlaces({ hasCodeHost: true }));
+    expect(columnPlaces(everything).length).toBeGreaterThan(5);
+  });
+});
+
 describe('the column', () => {
   it('is six places for a person, in one list', () => {
     expect(column()).toEqual(['Home', 'New chat', 'Bots', 'Library', 'Projects', 'Spaces', 'Code']);

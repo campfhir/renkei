@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { accessAtSignIn } from '@/lib/person-access';
 import { logger } from '@/lib/logger';
 import { getDataStore, actorFields, actorFrom, type ActorFields } from '@renkei/db';
 import { getTenantOidc } from '@/lib/tenant-operations';
@@ -415,7 +416,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     // `expires_in` — that token is never used again after this exchange, and
     // tying our own session to its (often hour-long) lifetime made every
     // sign-in expire far sooner than anyone signing in expects.
-    const sessionResult = await createSession(subject, Array.from(userRoles), SESSION_TTL_SECONDS);
+    // What the provider said is recorded against the person, and joins
+    // what an administrator gave them in Renkei (lib/person-access.ts).
+    const access = await accessAtSignIn(subject, new Date(), Array.from(userRoles));
+    const sessionResult = await createSession(
+      subject,
+      access.roles,
+      SESSION_TTL_SECONDS,
+      access.areas
+    );
     if (!sessionResult.ok) {
       logger.error(
         '{actor} could not be signed in: no session was created, and they saw "Failed to establish session": {error}',

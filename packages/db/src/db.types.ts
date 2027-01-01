@@ -1601,6 +1601,15 @@ export interface OauthRefreshTokens {
   token_id: string;
 }
 
+export interface PersonAccess {
+  areas: string[] | null;
+  idp_roles: Generated<string[]>;
+  roles: Generated<string[]>;
+  subject: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+}
+
 export interface Logins {
   created_at: Generated<Timestamp>;
   email: string | null;
@@ -2330,6 +2339,7 @@ export interface ScheduleCalendars {
 }
 
 export interface Sessions {
+  areas: string[] | null;
   created_at: Generated<Timestamp>;
   expires_at: Timestamp;
   id: string;
@@ -2664,6 +2674,7 @@ export interface DB {
   oauth_consent_requests: OauthConsentRequests;
   oauth_refresh_tokens: OauthRefreshTokens;
   logins: Logins;
+  person_access: PersonAccess;
   sign_in_providers: SignInProviders;
   oidc_role_mappings: OidcRoleMappings;
   operator_sessions: OperatorSessions;

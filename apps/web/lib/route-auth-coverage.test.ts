@@ -27,6 +27,7 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { AREA_OF_SEGMENT, placeOfPath } from './areas';
 
 const APP_DIR = join(__dirname, '..', 'app');
 
@@ -67,6 +68,10 @@ const NON_SESSION_AUTH: Record<string, string> = {
   'api/auth/sign-in/[provider]/callback/route.ts':
     'single-use state row of a sign-in through Microsoft, Google or GitHub; mints the session ' +
     'itself, and only for an account a login row gives to a person',
+  'api/auth/super-admin/route.ts':
+    'SUPER_ADMIN_SECRET from the deployment’s environment, compared by digest in constant ' +
+    'time and limited to a few tries a minute (lib/super-admin.ts); 404 with none set; mints a ' +
+    'one-hour session for the Organization area only',
   'api/logs/route.ts': 'LOG_SHIP_API_KEY bearer gate inside lib/log-ingest',
   'api/logs/register/route.ts': 'same LOG_SHIP_API_KEY bearer gate (trust on first use)',
   'api/mcp/[transport]/route.ts': 'MCP access-token bearer (resolveAccessToken)',
@@ -146,6 +151,9 @@ const PUBLIC: Record<string, string> = {
   'api/auth/sign-in/[provider]/route.ts':
     'starts the redirect to a provider the organization offers beside its own; throttled like ' +
     'the OIDC start',
+  'sign-in/super-admin/page.tsx':
+    'the form the deployment’s super admin secret is typed into; it shows nothing, and is a ' +
+    '404 on a deployment that sets no secret',
   'sign-in/page.tsx':
     'where a signed-out person picks how to sign in; it shows only which providers are offered',
   'api/cli/sign-ins/route.ts':
@@ -294,5 +302,65 @@ describe('every HTTP entry point makes an auth decision', () => {
         expect(`${key}: ${reason.trim()}`.length).toBeGreaterThan(key.length + 12);
       }
     }
+  });
+});
+
+/** The address a page or route file answers at: route groups and the file's own name aside. */
+function addressOf(key: string): string {
+  const segments = key
+    .split('/')
+    .slice(0, -1)
+    .filter((segment) => !segment.startsWith('('));
+  return `/${segments.join('/')}`;
+}
+
+function walkSources(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) walkSources(full, out);
+    else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) out.push(full);
+  }
+  return out;
+}
+
+/**
+ * A person may be given only some of the app (lib/areas.ts), and the
+ * session guards above turn them away from an address outside it. That
+ * only holds while every address is placed: one nothing names is refused
+ * to them, so a new top-level page would be dead to the very people it
+ * might be for, and one placed by accident would be open to them.
+ */
+describe('every HTTP entry point is part of an area', () => {
+  const files = walk(APP_DIR).sort();
+
+  it.each(files.map(keyOf))('%s', (key) => {
+    const address = addressOf(key);
+    if (placeOfPath(address) === null) {
+      throw new Error(
+        `${address} is under no segment lib/areas.ts names. Add its first segment to ` +
+          `AREA_OF_SEGMENT with the area it is part of, or 'any' for a person's own account.`
+      );
+    }
+  });
+
+  it('names no segment nothing answers at', () => {
+    const used = new Set(files.map((file) => addressOf(keyOf(file)).split('/')[1] ?? ''));
+    const api = new Set(
+      files
+        .map((file) => addressOf(keyOf(file)).split('/'))
+        .flatMap((s) => (s[1] === 'api' ? [s[2] ?? ''] : []))
+    );
+    expect(
+      Object.keys(AREA_OF_SEGMENT).filter((name) => !used.has(name) && !api.has(name))
+    ).toEqual([]);
+  });
+
+  it('a server action names its own area, since it is posted to whatever page the browser is on', () => {
+    const astray = walkSources(APP_DIR)
+      .filter((file) => /^['"]use server['"]/m.test(readFileSync(file, 'utf8')))
+      .filter((file) => /getSessionFromCookies|checkAccess\(/.test(readFileSync(file, 'utf8')))
+      .map(keyOf);
+    // getSessionForArea (lib/session.ts) is the guard an action uses.
+    expect(astray).toEqual([]);
   });
 });

@@ -9,7 +9,7 @@
  * pick them on Organization usage, which checks their role on every call.
  */
 
-import { getSessionFromCookies } from '@/lib/session';
+import { getSessionForArea } from '@/lib/session';
 import { ROLE_OPERATOR, ROLE_USER } from '@/lib/access';
 import { safeTimeZone } from '../usage/window';
 import {
@@ -155,7 +155,7 @@ export async function getUtilizationReport(
     limits: null,
   };
 
-  const session = await getSessionFromCookies();
+  const session = await getSessionForArea('activity');
   if (!session) return { ...empty, error: 'Sign in to see your usage', signedOut: true };
   if (!session.roles.includes(ROLE_OPERATOR) && !session.roles.includes(ROLE_USER)) {
     return { ...empty, error: 'Your account has no role in this tenant' };

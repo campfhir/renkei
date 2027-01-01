@@ -82,3 +82,5 @@ export const LLM_STUB_PICTURE = 'A picture the stub model looked at.';
  * other variable the config passes through does.
  */
 export const E2E_SETUP_SECRET = process.env.SETUP_SECRET || 'e2e-setup-secret-0123456789abcdef';
+/** The super admin's secret on the suite's servers (lib/super-admin.ts). */
+export const E2E_SUPER_ADMIN_SECRET = 'e2e-super-admin-secret-0123456789abcdef';

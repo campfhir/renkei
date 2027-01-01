@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-01',
     entries: [
       {
+        kind: 'added',
+        title: 'Roles and areas are given to people on the Access page',
+        detail:
+          'An administrator can now give a person the user or administrator role, and choose which parts of Renkei they may use, under Organization, Access. What is given belongs to the person, whichever way they sign in. Roles your identity provider gives keep working as before.',
+      },
+      {
         kind: 'changed',
         title: "Sign-in checks the identity provider's signature",
         detail:

@@ -10,6 +10,7 @@ import RevokeGrantButton from './revoke-grant-button';
 import ShredKeyButton from './shred-key-button';
 import { removeKeyOffered } from './shred-key-button.model';
 import RevokeSessionsButton from './revoke-sessions-button';
+import PersonAccess from './person-access';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { cardClass } from '@renkei/ui';
 
@@ -71,6 +72,7 @@ export default async function AccessPage(): Promise<React.ReactNode> {
     // Who holds an encryption key (docs/delegate-key-design.md): the one
     // thing an operator may remove for a person who is gone for good.
     store.orgAccess.listKeyHolders(),
+    store.personAccess.list(),
   ]).catch(() => null);
   if (!loaded) {
     return (
@@ -82,7 +84,8 @@ export default async function AccessPage(): Promise<React.ReactNode> {
       </div>
     );
   }
-  const [identities, grants, activity, keyRows] = loaded;
+  const [identities, grants, activity, keyRows, accessRows] = loaded;
+  const accessBySubject = new Map(accessRows.map((row) => [row.subject, row]));
   const keyModeBySubject = new Map(keyRows.map((row) => [row.subject, row.mode]));
 
   const people = new Map<string, Person>();
@@ -180,6 +183,16 @@ export default async function AccessPage(): Promise<React.ReactNode> {
                           {person.email}
                         </span>
                       )}
+                      <PersonAccess
+                        subject={person.subject}
+                        displayName={person.name}
+                        access={{
+                          roles: accessBySubject.get(person.subject)?.roles ?? [],
+                          idpRoles: accessBySubject.get(person.subject)?.idpRoles ?? [],
+                          areas: accessBySubject.get(person.subject)?.areas ?? null,
+                        }}
+                        editable={person.subject !== session.subject}
+                      />
                       {person.subject !== session.subject ? (
                         <span className="mt-1 flex flex-wrap gap-1">
                           <RevokeSessionsButton

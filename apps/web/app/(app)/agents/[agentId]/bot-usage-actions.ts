@@ -13,7 +13,7 @@
 
 import { getDataStore } from '@renkei/db';
 import type { ModelTokenRow, OrgToolRow, UtilizationTotals } from '@renkei/db';
-import { getSessionFromCookies } from '@/lib/session';
+import { getSessionForArea } from '@/lib/session';
 import { resolveAgentAccess } from '@/lib/agents/access-grants';
 import { listAgents } from '@/lib/agents/store';
 import { getIdentityDisplay } from '@/lib/identity';
@@ -74,7 +74,7 @@ export async function getBotUsageReport(
     othersLine: null,
   };
 
-  const session = await getSessionFromCookies();
+  const session = await getSessionForArea('bots');
   if (!session) return { ...empty, error: 'Sign in to see its usage', signedOut: true };
   const access = await resolveAgentAccess(session.subject, agentId);
   if (!access) return { ...empty, error: 'This bot is not yours to see' };

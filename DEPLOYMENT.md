@@ -20,6 +20,14 @@ Create a `.env.local` file with production values:
 # characters; remove it once the provider is configured.
 SETUP_SECRET=<openssl rand -base64 32>
 
+# Optional: the super admin's way in, for when nobody else can give a role
+# (the last administrator left, the identity provider is down). Whoever has
+# it signs in at /sign-in/super-admin as an administrator of the
+# Organization pages only, for one hour; every use is in the audit trail.
+# At least 32 characters. Unset, there is no such sign-in. Keep it with the
+# encryption keys, and rotate it after it has been used.
+SUPER_ADMIN_SECRET=<openssl rand -base64 48>
+
 # Encryption
 # Generate each with: openssl rand -base64 32
 TOKEN_ENCRYPTION_KEY=<32-byte-base64-key>

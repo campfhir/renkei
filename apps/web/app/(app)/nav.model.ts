@@ -11,6 +11,7 @@
  * and lit under its row.
  */
 
+import { mayUse } from '@/lib/areas';
 import type { CoachAnchor } from '@/lib/coach-marks/anchors';
 
 /** The glyph a place is drawn with, by its name in components/icons.tsx. */
@@ -67,6 +68,13 @@ export interface NavFacts {
   hasCodeHost: boolean;
   /** Batch jobs is shown to this person (lib/batch-jobs/access.ts): most people never see it. */
   seesBatchJobs: boolean;
+  /** The parts of the app the person was given (lib/areas.ts); absent or null is all of them. */
+  areas?: readonly string[] | null;
+}
+
+/** The places among these the person may go to: a row leading nowhere is not drawn. */
+function theirs(places: NavPlace[], facts: Pick<NavFacts, 'areas'>): NavPlace[] {
+  return places.filter((place) => mayUse(facts.areas ?? null, place.href));
 }
 
 /**
@@ -114,7 +122,7 @@ export function countText(count: number): string {
  * The column's rows, top to bottom. Code is there only for someone with a
  * code host connected: without one there is no repository to work in.
  */
-export function columnPlaces(facts: Pick<NavFacts, 'hasCodeHost'>): NavPlace[] {
+export function columnPlaces(facts: Pick<NavFacts, 'hasCodeHost' | 'areas'>): NavPlace[] {
   const places: NavPlace[] = [
     { href: '/', label: 'Home', icon: 'home', exact: true },
     NEW_CHAT,
@@ -132,7 +140,7 @@ export function columnPlaces(facts: Pick<NavFacts, 'hasCodeHost'>): NavPlace[] {
     // people who use it use it all day.
     ...(facts.hasCodeHost ? [{ href: '/code', label: 'Code', icon: 'code' } as const] : []),
   ];
-  return places;
+  return theirs(places, facts);
 }
 
 /**
@@ -183,7 +191,7 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
     groups.push([{ href: '/admin', label: 'Organization', icon: 'building' }]);
   }
   groups.push([{ href: '/about', label: 'About', icon: 'info' }]);
-  return groups;
+  return groups.map((group) => theirs(group, facts)).filter((group) => group.length > 0);
 }
 
 /**
@@ -195,7 +203,7 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
 export function searchPlaces(facts: NavFacts): NavPlace[] {
   const all = [
     ...columnPlaces(facts),
-    ...LIBRARY_LINKS,
+    ...theirs([...LIBRARY_LINKS], facts),
     ...accountPlaces(facts).flat(),
     ...PREFERENCES_LINKS,
   ];

@@ -9,8 +9,8 @@
  * server action is reachable on its own.
  */
 
-import { getSessionFromCookies } from '@/lib/session';
-import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
+import { getSessionForArea } from '@/lib/session';
+import { ROLE_OPERATOR } from '@/lib/access';
 import { safeTimeZone } from '../../usage/window';
 import {
   getMostEfficientAgents,
@@ -173,9 +173,9 @@ export async function getOrgUsageReport(
     selectedImageUser: null,
   };
 
-  const session = await getSessionFromCookies();
+  const session = await getSessionForArea('admin');
   if (!session) return { ...empty, error: 'Sign in to see organization usage', signedOut: true };
-  if (!(await checkAccess([ROLE_OPERATOR]))) {
+  if (!session.roles.includes(ROLE_OPERATOR)) {
     return { ...empty, error: 'Operator access required', forbidden: true };
   }
 
