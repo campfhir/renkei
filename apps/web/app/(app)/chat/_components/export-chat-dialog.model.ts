@@ -33,6 +33,6 @@ export function exportChatReducer(
 }
 
 /** Where Download gets the file. */
-export function exportHref(chatId: string, state: ExportChatState): string {
+export function exportHref(chatId: string, state: Pick<ExportChatState, 'toolCalls'>): string {
   return `/api/chat/chats/${chatId}/export${state.toolCalls ? '?tools=1' : ''}`;
 }

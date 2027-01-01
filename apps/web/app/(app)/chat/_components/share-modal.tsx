@@ -14,6 +14,7 @@ import { useCallback, useEffect, useReducer } from 'react';
 import { useRouter } from 'next/navigation';
 import Modal from '@/components/modal';
 import TeamSharing from '@/components/team-sharing';
+import ShareChatCopy from './share-chat-copy';
 import LocalTime from '@/components/local-time';
 import { PersonCombobox } from '@/components/person-combobox';
 import { chatClient } from '@/lib/chat/client';
@@ -35,11 +36,14 @@ export default function ShareModal({
   kind,
   resourceId,
   title,
+  chatTitle,
   onClose,
 }: {
   kind: ResourceKind;
   resourceId: string;
   title: string;
+  /** A chat's own name, for the file "Send a copy" shares; only a chat has one. */
+  chatTitle?: string | null;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -182,6 +186,7 @@ export default function ShareModal({
           )}
         </div>
         {error ? <p className="text-red-600">{error}</p> : null}
+        {kind === 'chat' ? <ShareChatCopy chatId={resourceId} title={chatTitle ?? null} /> : null}
       </div>
     </Modal>
   );
