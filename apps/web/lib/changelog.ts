@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-01',
     entries: [
       {
+        kind: 'added',
+        title: 'Verification codes and invites by email',
+        detail:
+          "Where your organization has set up its message service, Renkei mails the code that verifies your email (Preferences › Profile) and mails an invite's link to the person invited.",
+      },
+      {
         kind: 'changed',
         title: 'Usernames for passwords, and verified email',
         detail:

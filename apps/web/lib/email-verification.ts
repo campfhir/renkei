@@ -11,13 +11,16 @@
  * directory vouches for it. An address one person has proven is nobody
  * else's to prove.
  *
- * What carries the code is whatever implements `EmailCodeDelivery`.
- * Until one is registered (`useEmailCodeDelivery`, once at boot) no code
- * can be sent, and an administrator's word is the way.
+ * What carries the code is whatever implements `EmailCodeDelivery`: the
+ * deployment's message service (lib/message-service) where it has one,
+ * or another given to `useEmailCodeDelivery`. With neither, no code can
+ * be sent, and an administrator's word is the way.
  */
 
 import { createHash, randomInt, timingSafeEqual } from 'crypto';
 import { getDataStore } from '@renkei/db';
+import { configuredMessageService } from '@/lib/message-service/client';
+import { emailCodesBy } from '@/lib/message-service/mail';
 import { refreshSessions } from '@/lib/roles';
 
 export interface EmailCodeToDeliver {
@@ -36,12 +39,17 @@ export interface EmailCodeDelivery {
   deliver(code: EmailCodeToDeliver): Promise<boolean>;
 }
 
-let current: EmailCodeDelivery | null = null;
+/** undefined: the deployment's own. null: none, whatever the deployment has. */
+let chosen: EmailCodeDelivery | null | undefined;
 
-export const emailCodeDelivery = (): EmailCodeDelivery | null => current;
+export function emailCodeDelivery(): EmailCodeDelivery | null {
+  if (chosen !== undefined) return chosen;
+  const service = configuredMessageService();
+  return service ? emailCodesBy(service) : null;
+}
 
-export function useEmailCodeDelivery(delivery: EmailCodeDelivery | null): void {
-  current = delivery;
+export function useEmailCodeDelivery(delivery: EmailCodeDelivery | null | undefined): void {
+  chosen = delivery;
 }
 
 export const CODE_MINUTES = 15;
@@ -73,7 +81,11 @@ export async function emailStatus(subject: string): Promise<EmailStatus> {
     identities.get(subject),
     identities.emailVerifiedAt(subject),
   ]);
-  return { email: identity?.email ?? '', verified: verifiedAt !== null, canSend: current !== null };
+  return {
+    email: identity?.email ?? '',
+    verified: verifiedAt !== null,
+    canSend: emailCodeDelivery() !== null,
+  };
 }
 
 /** Whether somebody else has proven this address is theirs. */
@@ -94,7 +106,8 @@ export async function sendEmailCode(
   const email = address.trim();
   if (!looksLikeEmail(email)) return 'invalid';
   if (await someoneElses(subject, email)) return 'taken';
-  if (!current) return 'unavailable';
+  const delivery = emailCodeDelivery();
+  if (!delivery) return 'unavailable';
   const waiting = await store.passwordLogins.emailCheck(subject);
   if (waiting && now.getTime() - waiting.createdAt.getTime() < RESEND_SECONDS * 1000) return 'wait';
 
@@ -108,7 +121,7 @@ export async function sendEmailCode(
     expiresAt,
   });
   const identity = await store.identities.get(subject);
-  const delivered = await current.deliver({
+  const delivered = await delivery.deliver({
     email,
     code,
     name: identity?.displayName ?? email,

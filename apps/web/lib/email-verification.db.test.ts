@@ -39,7 +39,7 @@ beforeEach(async () => {
   });
   await person('ann', 'ann@gmail.test');
 });
-afterAll(() => useEmailCodeDelivery(null));
+afterAll(() => useEmailCodeDelivery(undefined));
 
 describe('a code mailed to an address', () => {
   it('typed back, proves the address and gives the person what their roles hold', async () => {

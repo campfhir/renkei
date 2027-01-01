@@ -68,7 +68,7 @@ test('a manager invites someone by link, they join with one press, and an admini
     const answer = await made;
     expect(answer.status()).toBe(201);
     expect(answer.request().postDataJSON()).toEqual({ email, role: role.toLowerCase() });
-    const shown = page.getByRole('dialog', { name: 'Invite link' });
+    const shown = page.getByRole('dialog', { name: 'Invite sent' });
     const link = await shown.getByLabel('Invite link').inputValue();
     expect(link).toBe((await answer.json()).link);
     await shown.getByRole('button', { name: 'Done' }).click();

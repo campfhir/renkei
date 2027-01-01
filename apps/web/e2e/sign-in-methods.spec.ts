@@ -18,6 +18,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { SANDBOX_STUB_URL } from './constants';
 import { test, expect } from './fixtures';
 import { reviewShot } from './support/screens';
 import { hydrated, signInReady } from './support/settle';
@@ -89,6 +90,38 @@ test('someone with a password manages how they sign in, and an administrator res
     await expect(key).toBeVisible({ timeout: 30_000 });
     await guest.getByTestId('key-reveal-confirm').click();
     await expect(key).toHaveCount(0);
+
+    // ── Their email is not verified: a code is mailed to it, and typed back ──
+    await expect(guest.getByTestId('email-unverified').filter({ visible: true })).toBeVisible();
+    await guest.goto('/preferences/profile');
+    await hydrated(guest);
+    const card = guest.getByRole('main').getByRole('region', { name: 'Email' });
+    await expect(card).toContainText(email);
+    await expect(card).toContainText('Not verified');
+    await card.getByRole('button', { name: 'Verify' }).click();
+    const verify = guest.getByRole('dialog', { name: 'Verify your email' });
+    await expect(verify.getByLabel('Email')).toHaveValue(email);
+    const mailed = guest.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/preferences/email') && response.request().method() === 'POST'
+    );
+    await verify.getByRole('button', { name: 'Send code' }).click();
+    expect((await mailed).status()).toBe(200);
+    const mail = await (
+      await fetch(`${SANDBOX_STUB_URL}/messages/sent?to=${encodeURIComponent(email)}`)
+    ).json();
+    expect(mail.subject, 'the code is not in the subject').not.toContain(mail.data.code);
+    await verify.getByLabel('Code').fill('000000' === mail.data.code ? '111111' : '000000');
+    await verify.getByRole('button', { name: 'Verify' }).click();
+    await expect(verify.getByRole('alert')).toHaveText('That code is not right.');
+    await verify.getByLabel('Code').fill(mail.data.code);
+    await verify.getByRole('button', { name: 'Verify' }).click();
+    await expect(verify).toHaveCount(0);
+    await expect(card).toContainText('Verified');
+    await expect(card.getByRole('button', { name: 'Verify' })).toHaveCount(0);
+    await expect(guest.getByTestId('email-unverified')).toHaveCount(0);
+    await guest.goto('/preferences/security');
+    await hydrated(guest);
     const main = guest.getByRole('main');
     const login = main.getByTestId('login-password');
     await expect(login).toContainText(`noor-${tag}`);

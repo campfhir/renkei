@@ -448,6 +448,44 @@ function scopeOf(body) {
   return scopes.get(key);
 }
 
+/**
+ * The message service the app mails through (lib/message-service), for
+ * what the suite asks of it: a token for any assertion, and a send that
+ * is accepted and kept, so a spec can read the mail its person was sent
+ * (`GET /messages/sent?to=<address>`: the last one, its values filled in
+ * nowhere — `data` is as the app sent it).
+ */
+const mailSent = new Map();
+async function handleMessages(request, url, response) {
+  if (request.method === 'POST' && url.pathname === '/messages/api/auth/token') {
+    const body = await readBody(request);
+    if (typeof body.assertion !== 'string')
+      return json(response, 400, { error: 'invalid_request' });
+    return json(response, 200, {
+      access_token: 'e2e-mail',
+      token_type: 'Bearer',
+      expires_in: 3600,
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/messages/api/message') {
+    if (request.headers.authorization !== 'Bearer e2e-mail') {
+      return json(response, 401, { success: false, error: 'Unauthorized' });
+    }
+    const body = await readBody(request);
+    mailSent.set(String(body.to).toLowerCase(), body);
+    return json(response, 202, {
+      success: true,
+      messageId: `mail-${mailSent.size}`,
+      status: 'pending',
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/messages/sent') {
+    const mail = mailSent.get((url.searchParams.get('to') ?? '').toLowerCase());
+    return mail ? json(response, 200, mail) : json(response, 404, { error: 'nothing sent' });
+  }
+  return json(response, 404, { error: 'not found' });
+}
+
 function json(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, {
@@ -4696,6 +4734,8 @@ const server = createServer((request, response) => {
   if (url.pathname.startsWith('/fabric/v1/')) return handleFabric(request, url, response);
   // Power BI, stood in for: see handlePowerBi.
   if (url.pathname.startsWith('/powerbi/v1.0/myorg/')) return handlePowerBi(request, url, response);
+  // The organization's message service, stood in for: see handleMessages.
+  if (url.pathname.startsWith('/messages/')) return handleMessages(request, url, response);
   // Atlassian's gateway, Microsoft Graph and Azure AI Speech, stood in
   // for: see handleAtlassian, handleGraph and handleAzureSpeech.
   if (url.pathname.startsWith('/atlassian/')) return handleAtlassian(request, url, response);

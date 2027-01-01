@@ -1764,6 +1764,38 @@ The microphone tap is an audio worklet served as a static file (`apps/web/public
 
 **What leaves for Azure.** Reply text for synthesis, and the person's recorded utterance for transcription — both over TLS from the server, never from the browser. Azure's data handling for Speech is covered by its standard terms; nothing is stored by Renkei beyond the chat's own text.
 
+## Mail the app sends
+
+Two kinds of mail are sent by the app itself and not as any person: the
+six-digit code that proves someone's email is theirs, and an invite's link.
+Both go through the organization's message service, an HTTP API the app is
+a client of (`apps/web/lib/message-service`). With none configured the app
+sends no mail: an administrator marks an email verified on Organization ›
+Access, and whoever makes an invite copies its link.
+
+- `MESSAGE_SERVICE_URL` — the service's origin, e.g.
+  `https://messages.example.com`. The app posts to `/api/auth/token` and
+  `/api/message` under it.
+- `MESSAGE_SERVICE_CLIENT_ID` — the client the service registered for this
+  deployment.
+- `MESSAGE_SERVICE_PRIVATE_KEY` — the client's private key, PKCS#8 PEM. On
+  one line, write its line ends as `\n`. The service holds only the public
+  half. Generate a pair with
+  `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out mail.key`
+  and `openssl pkey -in mail.key -pubout`.
+- `MESSAGE_SERVICE_ALGORITHM` — what the key signs with, as registered.
+  Default `RS256`.
+- `MESSAGE_SERVICE_KEY_ID` — the key's `kid`, for a client registered by a
+  JWKS URL.
+- `MESSAGE_SERVICE_FROM` — the sender, where it is not the service's default.
+
+All three of the first must be set. The client needs leave to call the
+service's send endpoint, and the web app's host must be one the service's
+token endpoint answers. A send the service does not accept is logged
+(`component=message-service`) and falls back: the person is told a code
+cannot be sent, and the inviter is shown the link to pass on. The service
+answers that a message was accepted, not that it arrived.
+
 ## Chat attachments (object storage)
 
 Files people upload into the chat (`/chat`) are the one thing the

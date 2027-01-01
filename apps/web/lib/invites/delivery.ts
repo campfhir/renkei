@@ -4,10 +4,15 @@
  * is whatever implements `InviteDelivery`, and the rest of the app does
  * not know which.
  *
- * Until one is registered the link is handed to whoever made the invite,
- * to send themselves (`copyLink`). To swap another in, implement the
- * interface and call `useInviteDelivery` once at boot.
+ * Where the deployment has a message service (lib/message-service), it
+ * mails the link. Where it has none, or the mail is not accepted, the
+ * link is handed to whoever made the invite, to send themselves
+ * (`copyLink`). To swap another in, implement the interface and call
+ * `useInviteDelivery`.
  */
+
+import { configuredMessageService } from '@/lib/message-service/client';
+import { invitesBy } from '@/lib/message-service/mail';
 
 export interface InviteToDeliver {
   /** Who it is for, as the inviter typed it. */
@@ -41,10 +46,15 @@ export const copyLink: InviteDelivery = {
   deliver: () => Promise.resolve({ delivered: false, reason: 'no delivery is set up' }),
 };
 
-let current: InviteDelivery = copyLink;
+let current: InviteDelivery | null = null;
 
-export const inviteDelivery = (): InviteDelivery => current;
+export function inviteDelivery(): InviteDelivery {
+  if (current) return current;
+  const service = configuredMessageService();
+  return service ? invitesBy(service) : copyLink;
+}
 
-export function useInviteDelivery(delivery: InviteDelivery): void {
+/** Use this delivery in place of the deployment's own; null goes back to it. */
+export function useInviteDelivery(delivery: InviteDelivery | null): void {
   current = delivery;
 }
