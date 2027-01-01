@@ -463,6 +463,24 @@ export const chatTurnEngineScenarios: Scenario<DataStore>[] = [
     },
   },
   {
+    method: 'chatThreads.truncateFrom',
+    name: 'suggestions written after a removed message go, others stay',
+    fixture: {
+      ...fixture,
+      chat_suggestions: [
+        { chat_id: CHAT.annA, after_seq: 3, content: 'sealed-a' },
+        { chat_id: CHAT.catPrivate, after_seq: 3, content: 'sealed-c' },
+      ],
+    },
+    run: async (store) => {
+      await store.chatThreads.truncateFrom(CHAT.annA, 3);
+      return [
+        await store.chatThreads.getSuggestions(CHAT.annA),
+        await store.chatThreads.getSuggestions(CHAT.catPrivate),
+      ];
+    },
+  },
+  {
     method: 'chatThreads.heartbeatTurn',
     name: 'stage time moves only on a new stage; a cancel shows; a settled turn says no',
     fixture,

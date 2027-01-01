@@ -2641,6 +2641,16 @@ exports[`scenarios: chats chatThreads.truncateFrom: messages from the seq on, th
 ]
 `;
 
+exports[`scenarios: chats chatThreads.truncateFrom: suggestions written after a removed message go, others stay 1`] = `
+[
+  null,
+  {
+    "afterSeq": 3,
+    "sealed": "sealed-c",
+  },
+]
+`;
+
 exports[`scenarios: chats chatThreads.turnForSend: a send’s id names the turn it opened, once per chat 1`] = `
 [
   null,
