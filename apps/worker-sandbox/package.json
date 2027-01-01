@@ -17,7 +17,7 @@
     "@renkei/db": "workspace:*",
     "@renkei/guards": "workspace:*",
     "@renkei/settings": "workspace:*",
-    "mermaid": "12.4.1",
+    "mermaid": "13.0.0",
     "playwright-core": "1.66.1",
     "tsx": "^4.23.16"
   },
