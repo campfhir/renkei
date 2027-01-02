@@ -310,6 +310,7 @@ export const EXPECTED_MIGRATIONS = [
   '284-message-signing-keys',
   '285-sign-in-logos',
   '286-bot-audience-roles',
+  '287-role-token-limits-and-account-roles',
 ];
 
 export interface MigrationStatus {

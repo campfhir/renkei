@@ -5,6 +5,7 @@
  * a shared bot, that colleague too.
  */
 
+import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { ATLASSIAN } from '@renkei/provider-grants';
@@ -45,7 +46,7 @@ describe('the connection a person’s work goes through', () => {
   /** An organization account of Jira, signed in as the service account `robot`. */
   const account = async (
     name: string,
-    open: { subjects?: string[]; groups?: string[] },
+    open: { subjects?: string[]; roleIds?: string[] },
     ceiling: 'read' | 'write' = 'read',
     serviceAccount = 'robot'
   ) => {
@@ -56,7 +57,7 @@ describe('the connection a person’s work goes through', () => {
       name,
       ceiling,
       subjects: open.subjects ?? [],
-      groups: open.groups ?? [],
+      roleIds: open.roleIds ?? [],
       createdBy: 'admin',
     });
     await grant(serviceAccount, ORGANIZATION_GRANT_SUBJECT);
@@ -85,10 +86,24 @@ describe('the connection a person’s work goes through', () => {
     expect(readsOnly(connection)).toBe(true);
   });
 
-  it('a group the admin named opens it to its members', async () => {
-    await person('ada', ['service-desk']);
-    await person('bo', ['finance']);
-    await account('Robot', { groups: ['service-desk'] }, 'write');
+  it('a role the admin named opens it to whoever holds it', async () => {
+    await person('ada');
+    await person('bo');
+    const store = getDataStore().roles;
+    const at = new Date();
+    const desk = randomUUID();
+    const finance = randomUUID();
+    await store.create({ id: desk, name: `Desk ${desk}`, permissions: [], by: 'admin', at });
+    await store.create({
+      id: finance,
+      name: `Finance ${finance}`,
+      permissions: [],
+      by: 'admin',
+      at,
+    });
+    await store.give({ subject: 'ada', roleIds: [desk], by: 'admin', at });
+    await store.give({ subject: 'bo', roleIds: [finance], by: 'admin', at });
+    await account('Robot', { roleIds: [desk] }, 'write');
 
     const ada = await connectionFor('jira', { subject: 'ada' });
     expect(ada?.organization?.name).toBe('Robot');
@@ -105,7 +120,7 @@ describe('the connection a person’s work goes through', () => {
       name: 'Not signed in',
       ceiling: 'write',
       subjects: ['ada'],
-      groups: [],
+      roleIds: [],
       createdBy: 'admin',
     });
 

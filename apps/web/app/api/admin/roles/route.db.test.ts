@@ -20,6 +20,7 @@ import { useTestDataStore } from '@renkei/db/testing';
 import { PUT as putPerson } from '../access/[subject]/route';
 import { PUT as putConnector } from './[roleId]/connectors/route';
 import { PUT as putMember } from './[roleId]/people/route';
+import { PUT as putLimits } from './[roleId]/token-limits/route';
 import { DELETE, PUT } from './[roleId]/route';
 import { GET, POST } from './route';
 
@@ -276,5 +277,44 @@ describe('a role’s people', () => {
     requirePermissions.mockResolvedValue(administrator(20));
     expect((await member(support, 'ada', true)).status).toBe(403);
     expect(await rolesOf('ada')).toEqual([]);
+  });
+});
+
+describe('a role’s token limits', () => {
+  const limit = (roleId: string, body: unknown) =>
+    putLimits(json('PUT', `/api/admin/roles/${roleId}/token-limits`, body), {
+      params: Promise.resolve({ roleId }),
+    });
+  const made = async (name: string): Promise<string> => {
+    const body: { role: { id: string } } = await (await post({ name, permissions: [] })).json();
+    return body.role.id;
+  };
+
+  beforeEach(() => requirePermissions.mockResolvedValue(administrator()));
+
+  it('are saved for the week and the month, either as none, and audited', async () => {
+    const guest = await made('Guests');
+    const saved = await limit(guest, { weekly: 2_000_000, monthly: null });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ limits: { weekly: 2_000_000, monthly: null } });
+    expect(await getDataStore().roles.get(guest)).toMatchObject({
+      tokenLimitWeekly: 2_000_000,
+      tokenLimitMonthly: null,
+    });
+    expect(recordAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'token_limits.updated', targetKind: 'role' })
+    );
+  });
+
+  it('refuse an amount that is not one, a month below the week, no such role, a stale sign-in', async () => {
+    const guest = await made('Guests');
+    expect((await limit(guest, { weekly: 0, monthly: null })).status).toBe(400);
+    expect((await limit(guest, { weekly: '2M', monthly: null })).status).toBe(400);
+    expect((await limit(guest, { weekly: 5 })).status).toBe(400);
+    expect((await limit(guest, { weekly: 500, monthly: 100 })).status).toBe(400);
+    expect((await limit('not-a-role', { weekly: 5, monthly: null })).status).toBe(404);
+    requirePermissions.mockResolvedValue(administrator(20));
+    expect((await limit(guest, { weekly: 5, monthly: null })).status).toBe(403);
+    expect(await getDataStore().roles.get(guest)).toMatchObject({ tokenLimitWeekly: null });
   });
 });

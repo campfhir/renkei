@@ -32,7 +32,7 @@ function fromRow(row: Selectable<OrganizationAccounts>): OrganizationAccountReco
     name: row.name,
     ceiling: ceilingOf(row.ceiling),
     subjects: sorted(row.subjects),
-    groups: sorted(row.idp_groups),
+    roleIds: sorted(row.role_ids),
     provider: row.provider,
     providerAccountId: row.provider_account_id,
     createdBy: row.created_by,
@@ -80,7 +80,7 @@ export function postgresOrganizationAccounts(db: () => Kysely<DB>): Organization
           name: account.name,
           ceiling: account.ceiling,
           subjects: sorted(account.subjects),
-          idp_groups: sorted(account.groups),
+          role_ids: sorted(account.roleIds),
           created_by: account.createdBy,
         })
         .returning('id')
@@ -94,7 +94,7 @@ export function postgresOrganizationAccounts(db: () => Kysely<DB>): Organization
           ...(patch.name === undefined ? {} : { name: patch.name }),
           ...(patch.ceiling === undefined ? {} : { ceiling: patch.ceiling }),
           ...(patch.subjects === undefined ? {} : { subjects: sorted(patch.subjects) }),
-          ...(patch.groups === undefined ? {} : { idp_groups: sorted(patch.groups) }),
+          ...(patch.roleIds === undefined ? {} : { role_ids: sorted(patch.roleIds) }),
           updated_at: sql`NOW()`,
         })
         .where('id', '=', id)

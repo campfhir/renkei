@@ -1262,10 +1262,10 @@ It is gated by a **setup secret in the app's environment** instead:
    provider exists). Without a usable `SETUP_SECRET` the page says so and
    offers no form. Enter the OpenID Connect discovery URL, client id and
    secret, the claim mapping that decides who is an operator (role claim and
-   the values that mean operator and user), the groups claim if an
-   organization's connector accounts are opened by group (connectors and
-   the organization's bots are restricted by role, in Renkei), and
-   the setup secret. The form posts to `POST /api/oidc` with the
+   the values that mean operator and user), and the setup secret.
+   (Connectors, the organization's bots and its connector accounts are
+   opened by role, in Renkei; nothing reads the provider's groups for
+   them.) The form posts to `POST /api/oidc` with the
    `X-Renkei-Setup-Secret` header.
 3. Sign in with an account that carries the operator value. Every later
    change to the provider is operator-only (Settings → Identity), `/setup`

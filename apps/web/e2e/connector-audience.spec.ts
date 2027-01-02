@@ -113,6 +113,18 @@ test('an administrator restricts a connector to a role, from the connector and f
 
     await reviewShot(page, { path: testInfo.outputPath('role-page.png'), fullPage: true });
 
+    // ── The role's own token limit, saved from its page ──
+    const limits = main.getByRole('region', { name: 'Token limits' });
+    await limits.getByLabel('Weekly').fill('2M');
+    const limited = page.waitForResponse((response) =>
+      response.url().endsWith(`/api/admin/roles/${roleId}/token-limits`)
+    );
+    await limits.getByRole('button', { name: 'Save' }).click();
+    const limit = await limited;
+    expect(limit.request().postDataJSON()).toEqual({ weekly: 2_000_000, monthly: null });
+    expect(limit.status()).toBe(200);
+    await expect(limits.getByRole('button', { name: 'Save' })).toBeDisabled();
+
     // ── A phone: the people are cards, and nothing runs off the side ──
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(people.getByRole('table')).toBeHidden();

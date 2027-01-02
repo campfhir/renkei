@@ -5,13 +5,14 @@ import { roleConnectors } from '@/lib/connectors/audience-admin';
 import { isUuid } from '@/lib/uuid';
 import RoleConnectors from './role-connectors';
 import RoleHeader from './role-header';
+import RoleLimits from './role-limits';
 import RoleMembers, { type Member } from './role-members';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * Organization › Roles › one role: what it may do, which connectors it
- * is offered, and who holds it. Its address is its id, so a rename moves
+ * is offered, how many tokens its holders may spend, and who holds it. Its address is its id, so a rename moves
  * nothing.
  */
 export default async function RolePage({ params }: { params: Promise<{ roleId: string }> }) {
@@ -53,6 +54,10 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
     <div className="max-w-3xl space-y-4">
       <RoleHeader role={{ id, name, permissions, builtin, holders: listed.length }} />
       {connectors && <RoleConnectors roleId={id} connectors={connectors} />}
+      <RoleLimits
+        roleId={id}
+        limits={{ weekly: role.tokenLimitWeekly, monthly: role.tokenLimitMonthly }}
+      />
       <RoleMembers
         roleId={id}
         members={listed}

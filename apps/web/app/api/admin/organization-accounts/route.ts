@@ -30,7 +30,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!created.ok) return NextResponse.json({ error: created.error }, { status: created.status });
   const account = created.value;
   logger.info(
-    '{actor} added the organization’s {product} account "{account}" ({ceiling}), open to {people} people and {groups} groups; its service account is not signed in yet',
+    '{actor} added the organization’s {product} account "{account}" ({ceiling}), open to {people} people and {roles} roles; its service account is not signed in yet',
     {
       component: 'api/admin/organization-accounts',
       ...who(access),
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       product: PRODUCT_LABELS[account.product],
       ceiling: account.ceiling,
       people: account.subjects.length,
-      groups: account.groups.length,
+      roles: account.roleIds.length,
     }
   );
   recordAuditEvent({

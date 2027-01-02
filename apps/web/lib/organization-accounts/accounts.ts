@@ -131,8 +131,9 @@ export async function createOrganizationAccount(
   if (!name) return refused(400, `Give the account a name of up to ${MAX_NAME_LENGTH} characters.`);
   const ceiling: OrganizationAccountCeiling = ceilingOf(body.ceiling) ?? 'read';
   const subjects = stringsOf(body.subjects);
-  const groups = stringsOf(body.groups);
-  if (!subjects || !groups) return refused(400, 'People and groups are lists of names.');
+  const roleIds = stringsOf(body.roleIds);
+  if (!subjects || !roleIds) return refused(400, 'People and roles are lists.');
+  if (!(await rolesExist(roleIds))) return refused(400, 'One of these roles is gone.');
   const connectorKey = isString(body.connectorKey) && body.connectorKey ? body.connectorKey : null;
   if (product === 'salesforce') {
     const orgs = await listSalesforceConnectors();
@@ -150,7 +151,7 @@ export async function createOrganizationAccount(
       name,
       ceiling,
       subjects,
-      groups,
+      roleIds,
       createdBy,
     });
     const created = await store.get(id);
@@ -164,7 +165,14 @@ export async function createOrganizationAccount(
   }
 }
 
-/** Change an account's name, ceiling, people or groups; what the body leaves out stays. */
+/** Whether every id names a role there is. */
+async function rolesExist(roleIds: readonly string[]): Promise<boolean> {
+  if (roleIds.length === 0) return true;
+  const known = new Set((await getDataStore().roles.list()).map((role) => role.id));
+  return roleIds.every((id) => known.has(id));
+}
+
+/** Change an account's name, ceiling, people or roles; what the body leaves out stays. */
 export async function updateOrganizationAccount(
   id: string,
   body: unknown
@@ -190,10 +198,11 @@ export async function updateOrganizationAccount(
       return refused(400, `Nobody here is known as ${strangers.join(', ')}.`);
     patch.subjects = subjects;
   }
-  if (body.groups !== undefined) {
-    const groups = stringsOf(body.groups);
-    if (!groups) return refused(400, 'Groups are a list of names.');
-    patch.groups = groups;
+  if (body.roleIds !== undefined) {
+    const roleIds = stringsOf(body.roleIds);
+    if (!roleIds) return refused(400, 'Roles are a list.');
+    if (!(await rolesExist(roleIds))) return refused(400, 'One of these roles is gone.');
+    patch.roleIds = roleIds;
   }
   const store = getDataStore().organizationAccounts;
   const before = patch.ceiling ? await store.get(id) : null;

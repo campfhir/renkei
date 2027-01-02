@@ -4,7 +4,9 @@
  *
  * Three things meet here. The limits are organization settings
  * (`tokenLimitWeekly`, `tokenLimitMonthly`, the weekly reset's day, time and zone,
- * `modelTokenLimits`). What a person has spent is the token ledger
+ * `modelTokenLimits`), and a role can set a weekly and a monthly limit of
+ * its own: a person's limit for a period is then the highest any of
+ * their roles sets, and the organization's when none does (`policyFor`). What a person has spent is the token ledger
  * (llm_calls), which already attributes an agent's calls to its owner — so
  * a person's limit covers their chats and their agents alike. And an
  * operator's decisions about one person are the data store's `tokenLimits`
@@ -65,6 +67,26 @@ export function tokenLimitPolicy(settings: OrgSettings): TokenLimitPolicy {
 /** Whether the policy limits anything at all; with none, nothing needs reading. */
 export function policyLimitsAnything(policy: TokenLimitPolicy): boolean {
   return policy.weekly > 0 || policy.monthly > 0 || Object.keys(policy.models).length > 0;
+}
+
+/** The weekly and monthly limit a person's roles give them; null where none of them sets one. */
+export interface RoleLimits {
+  weekly: number | null;
+  monthly: number | null;
+}
+
+/**
+ * The policy as it applies to one person: for each period, the limit
+ * their roles give (the highest any of them sets) in place of the
+ * organization's, which stands where no role of theirs sets one. The
+ * resets and the models' own limits are the organization's for everyone.
+ */
+export function policyFor(policy: TokenLimitPolicy, roles: RoleLimits): TokenLimitPolicy {
+  return {
+    ...policy,
+    weekly: roles.weekly ?? policy.weekly,
+    monthly: roles.monthly ?? policy.monthly,
+  };
 }
 
 /**
@@ -325,12 +347,34 @@ async function readPolicy(): Promise<Result<TokenLimitPolicy, 'DB_ERROR'>> {
   return ok(tokenLimitPolicy(settings.val));
 }
 
+/** The organization's policy as one person's roles leave it. */
+async function readPolicyFor(subject: string): Promise<Result<TokenLimitPolicy, 'DB_ERROR'>> {
+  const policy = await readPolicy();
+  if (!policy.ok) return policy;
+  const roles = await wrapAsync(
+    () => getDataStore().roles.tokenLimitsOf(subject),
+    'DB_ERROR' as const
+  );
+  if (!roles.ok) return roles;
+  return ok(policyFor(policy.val, roles.val));
+}
+
+/**
+ * Whether anything limits this person: the organization's policy, or a
+ * role of theirs. False too when it could not be read, as a check that
+ * cannot read lets work start.
+ */
+export async function limitsApplyTo(subject: string): Promise<boolean> {
+  const policy = await readPolicyFor(subject);
+  return policy.ok && policyLimitsAnything(policy.val);
+}
+
 /** Where `subject` stands right now: the page's read, and the check's. */
 export async function getTokenLimitStatus(
   subject: string,
   now: Date = new Date()
 ): Promise<Result<TokenLimitStatus, 'DB_ERROR'>> {
-  const policy = await readPolicy();
+  const policy = await readPolicyFor(subject);
   if (!policy.ok) return policy;
   const periods = tokenLimitPeriods(policy.val, now);
   const store = getDataStore().tokenLimits;
@@ -362,8 +406,7 @@ export async function checkTokenLimit(
   llmModelId: string | null,
   now: Date = new Date()
 ): Promise<TokenLimitBlock | null> {
-  const policy = await readPolicy();
-  if (!policy.ok || !policyLimitsAnything(policy.val)) return null;
+  if (!(await limitsApplyTo(subject))) return null;
   const status = await getTokenLimitStatus(subject, now);
   if (!status.ok) return null;
   let modelId = llmModelId;

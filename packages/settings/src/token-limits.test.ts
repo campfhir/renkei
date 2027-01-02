@@ -13,6 +13,7 @@ import {
   formatTokenCount,
   getTokenLimitStatus,
   monthStart,
+  policyFor,
   nextMonthStart,
   tokenLimitPolicy,
   weekBounds,
@@ -172,6 +173,16 @@ describe('resets told in the organization’s time zone', () => {
         timeZone: NEW_YORK,
       })
     ).toContain('It resets Monday 16 November at 00:00 EST.');
+  });
+});
+
+describe('the limits a person’s roles give', () => {
+  it('stand in place of the organization’s, period by period', () => {
+    expect(policyFor(policy, { weekly: 50, monthly: null })).toMatchObject({
+      weekly: 50,
+      monthly: 3000,
+    });
+    expect(policyFor(policy, { weekly: null, monthly: null })).toEqual(policy);
   });
 });
 
@@ -446,6 +457,68 @@ describe('read from the store', () => {
     await spend('ann', 600);
     await store.tokenLimits.setExempt('ann', true, 'olive');
     expect(await checkTokenLimit('ann', MODEL)).toBeNull();
+  });
+
+  /** A role with these limits, held by these people. */
+  async function role(
+    n: number,
+    limits: { weekly: number | null; monthly: number | null },
+    ...holders: string[]
+  ) {
+    const id = `00000000-0000-4000-8000-0000000000a${n}`;
+    const at = new Date();
+    await store.roles.create({ id, name: `Role ${n}`, permissions: [], by: 'olive', at });
+    await store.roles.setTokenLimits({ id, limits, by: 'olive', at });
+    for (const subject of holders) {
+      const held = (await store.roles.ofPerson(subject)).map((row) => row.roleId);
+      await store.roles.give({ subject, roleIds: [...held, id], by: 'olive', at });
+    }
+  }
+
+  it('a role’s limit stands in place of the organization’s for its holders, and nobody else', async () => {
+    await setOrgSettings({ tokenLimitWeekly: 500 });
+    await role(1, { weekly: 100, monthly: null }, 'guest');
+    await spend('guest', 150);
+    await spend('bob', 150);
+    expect(await checkTokenLimit('guest', MODEL)).toMatchObject({ period: 'week', limit: 100 });
+    expect(await checkTokenLimit('bob', MODEL)).toBeNull();
+  });
+
+  it('with several roles, the highest limit is the person’s', async () => {
+    await role(1, { weekly: 100, monthly: null }, 'ann');
+    await role(2, { weekly: 1000, monthly: null }, 'ann');
+    await spend('ann', 600);
+    expect(await checkTokenLimit('ann', MODEL)).toBeNull();
+    const status = await getTokenLimitStatus('ann');
+    expect(status.ok && status.val.week.limit).toBe(1000);
+  });
+
+  it('a role limits its holders where the organization limits nobody', async () => {
+    await role(1, { weekly: null, monthly: 200 }, 'guest');
+    await spend('guest', 250);
+    await spend('bob', 250);
+    expect(await checkTokenLimit('guest', MODEL)).toMatchObject({ period: 'month', limit: 200 });
+    expect(await checkTokenLimit('bob', MODEL)).toBeNull();
+  });
+
+  it('a boost and an exemption still apply on top of a role’s limit', async () => {
+    await role(1, { weekly: 100, monthly: null }, 'ann', 'cy');
+    await spend('ann', 150);
+    await spend('cy', 150);
+    const status = await getTokenLimitStatus('ann');
+    if (!status.ok) throw new Error('status');
+    await store.tokenLimits.grantBoost({
+      id: '00000000-0000-4000-8000-000000000002',
+      subject: 'ann',
+      period: 'week',
+      tokens: 100,
+      expiresAt: status.val.week.resetsAt,
+      grantedBy: 'olive',
+      note: null,
+    });
+    await store.tokenLimits.setExempt('cy', true, 'olive');
+    expect(await checkTokenLimit('ann', MODEL)).toBeNull();
+    expect(await checkTokenLimit('cy', MODEL)).toBeNull();
   });
 
   it('a model limit stops that model only', async () => {

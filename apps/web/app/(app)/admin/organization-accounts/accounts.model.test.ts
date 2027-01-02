@@ -23,7 +23,7 @@ const desk: Account = {
   name: 'Service desk',
   ceiling: 'write',
   subjects: ['ada'],
-  groups: ['Support'],
+  roleIds: ['Support'],
   connectedAs: 'svc-desk',
 };
 const wiki: Account = {
@@ -33,7 +33,7 @@ const wiki: Account = {
   name: 'Wiki reader',
   ceiling: 'read',
   subjects: [],
-  groups: [],
+  roleIds: [],
   connectedAs: null,
 };
 const people = [{ subject: 'ada', email: 'ada@example.com', displayName: 'Ada Lovelace' }];
@@ -45,7 +45,7 @@ function after(actions: Action[], start: State = init([desk, wiki])): State {
 describe('adding an account', () => {
   it('starts as the careful one: read only, open to nobody, and cannot be saved without a name', () => {
     const { dialog } = after([{ type: 'addOpened' }]);
-    expect(dialog).toMatchObject({ ceiling: 'read', subjects: [], groups: [], product: 'jira' });
+    expect(dialog).toMatchObject({ ceiling: 'read', subjects: [], roleIds: [], product: 'jira' });
     expect(dialog && canSave(dialog)).toBe(false);
     expect(dialog && dialogWords(dialog)).toEqual({
       title: 'Add an organization account',
@@ -60,7 +60,7 @@ describe('adding an account', () => {
       { type: 'nameTyped', name: '  Docs robot ' },
       { type: 'ceilingPicked', ceiling: 'write' },
       { type: 'peoplePicked', subjects: ['ada'] },
-      { type: 'groupsPicked', groups: ['Writers'] },
+      { type: 'rolesPicked', roleIds: ['Writers'] },
     ]);
     expect(dialog && requestOf(dialog)).toEqual({
       url: '/api/admin/organization-accounts',
@@ -70,7 +70,7 @@ describe('adding an account', () => {
         name: 'Docs robot',
         ceiling: 'write',
         subjects: ['ada'],
-        groups: ['Writers'],
+        roleIds: ['Writers'],
       },
     });
   });
@@ -134,7 +134,7 @@ describe('changing an account', () => {
     expect(dialog && requestOf(dialog)).toEqual({
       url: '/api/admin/organization-accounts/a1',
       method: 'PATCH',
-      body: { name: 'Service desk', ceiling: 'read', subjects: ['ada'], groups: ['Support'] },
+      body: { name: 'Service desk', ceiling: 'read', subjects: ['ada'], roleIds: ['Support'] },
     });
   });
 
@@ -178,8 +178,8 @@ describe('removing an account', () => {
 
 describe('what a row says', () => {
   it('names the product, the ceiling and who it is open to', () => {
-    expect(accountLine(desk, people)).toBe(
-      'Jira · May make changes · Ada Lovelace, everyone in Support'
+    expect(accountLine(desk, people, [], [{ id: 'Support', name: 'Support desk' }])).toBe(
+      'Jira · May make changes · Ada Lovelace, everyone with Support desk'
     );
     expect(accountLine(wiki, people)).toBe('Confluence · Read only · Nobody yet');
   });
@@ -251,7 +251,7 @@ describe('an account of SharePoint', () => {
     name: 'Intranet uploader',
     ceiling: 'write',
     subjects: [],
-    groups: ['Communications'],
+    roleIds: ['Communications'],
     connectedAs: 'svc-intranet@example.com',
   };
 
@@ -269,7 +269,7 @@ describe('an account of SharePoint', () => {
       name: 'Intranet uploader',
       ceiling: 'write',
       subjects: [],
-      groups: [],
+      roleIds: [],
     });
   });
 

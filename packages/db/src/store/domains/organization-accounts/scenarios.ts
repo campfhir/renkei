@@ -14,7 +14,7 @@ const fixture = {
       name: 'service desk',
       ceiling: 'write',
       subjects: ['grace', 'ada'],
-      idp_groups: ['Support'],
+      role_ids: ['Support'],
       provider: 'atlassian',
       provider_account_id: 'svc-1',
       created_by: 'ada',
@@ -33,7 +33,7 @@ const fixture = {
       id: C,
       product: 'confluence',
       name: 'Wiki reader',
-      idp_groups: ['Everyone'],
+      role_ids: ['Everyone'],
       created_by: 'ada',
       created_at: AT,
       updated_at: AT,
@@ -84,7 +84,7 @@ export const organizationAccountScenarios: Scenario<DataStore>[] = [
         name: 'Sales robot',
         ceiling: 'read',
         subjects: ['linus', 'ada', 'linus'],
-        groups: ['Sales'],
+        roleIds: ['Sales'],
         createdBy: 'ada',
       });
       const taken = await store.organizationAccounts
@@ -94,7 +94,7 @@ export const organizationAccountScenarios: Scenario<DataStore>[] = [
           name: 'SERVICE DESK',
           ceiling: 'read',
           subjects: [],
-          groups: [],
+          roleIds: [],
           createdBy: 'ada',
         })
         .then(
@@ -116,7 +116,7 @@ export const organizationAccountScenarios: Scenario<DataStore>[] = [
         name: 'Intranet uploader',
         ceiling: 'write',
         subjects: [],
-        groups: ['Communications'],
+        roleIds: ['Communications'],
         createdBy: 'ada',
       });
       return {

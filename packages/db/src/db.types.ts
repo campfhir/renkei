@@ -1609,6 +1609,8 @@ export interface Roles {
   id: string;
   name: string;
   permissions: Generated<string[]>;
+  token_limit_monthly: Int8 | null;
+  token_limit_weekly: Int8 | null;
   updated_at: Generated<Timestamp>;
   updated_by: string | null;
 }
@@ -1669,6 +1671,7 @@ export interface OrganizationAccounts {
   created_by: string;
   id: Generated<string>;
   idp_groups: Generated<string[]>;
+  role_ids: Generated<string[]>;
   name: string;
   product: string;
   provider: string | null;

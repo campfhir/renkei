@@ -44,6 +44,9 @@ export interface Person {
   name: string;
   email: string;
   exempt: boolean;
+  /** The limit that applies to them, their roles' or the organization's; 0 is none. */
+  weekLimit: number;
+  monthLimit: number;
   weekUsed: number;
   monthUsed: number;
   boosts: Boost[];
@@ -384,9 +387,13 @@ export function canGrant(state: TokenLimitsState): boolean {
 }
 
 /**
- * Whether a boost would do anything: it adds to the organization's limit
- * for its period, so with no such limit there is nothing to add to.
+ * Whether a boost would do anything: it adds to the person's limit for
+ * its period (their roles', else the organization's), so with no such
+ * limit there is nothing to add to.
  */
-export function boostHasEffect(policy: Policy, period: 'week' | 'month'): boolean {
-  return (period === 'week' ? policy.weekly : policy.monthly) > 0;
+export function boostHasEffect(
+  person: Pick<Person, 'weekLimit' | 'monthLimit'>,
+  period: 'week' | 'month'
+): boolean {
+  return (period === 'week' ? person.weekLimit : person.monthLimit) > 0;
 }

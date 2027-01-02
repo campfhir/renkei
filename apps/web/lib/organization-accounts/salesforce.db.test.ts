@@ -63,7 +63,7 @@ describe('Salesforce through the organization’s accounts', () => {
       name,
       ceiling,
       subjects,
-      groups: [],
+      roleIds: [],
       createdBy: 'admin',
     });
     await grant(`robot-${connectorKey}`, ORGANIZATION_GRANT_SUBJECT, connectorKey);

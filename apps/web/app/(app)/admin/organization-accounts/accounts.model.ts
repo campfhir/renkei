@@ -48,7 +48,8 @@ export interface Account {
   name: string;
   ceiling: OrganizationAccountCeiling;
   subjects: string[];
-  groups: string[];
+  /** The roles whose holders may use it, by id. */
+  roleIds: string[];
   /** The service account's own name at the product; null until it is signed in. */
   connectedAs: string | null;
 }
@@ -56,6 +57,12 @@ export interface Account {
 /** A Salesforce org the organization registered, for the dialog's choice and a row's line. */
 export interface SalesforceOrgChoice {
   key: string;
+  name: string;
+}
+
+/** A role, for the picker and for naming who an account is open to. */
+export interface RoleChoice {
+  id: string;
   name: string;
 }
 
@@ -75,7 +82,8 @@ export interface DialogState {
   name: string;
   ceiling: OrganizationAccountCeiling;
   subjects: string[];
-  groups: string[];
+  /** The roles whose holders may use it, by id. */
+  roleIds: string[];
   saving: boolean;
   error: string | null;
 }
@@ -99,7 +107,7 @@ export type Action =
   | { type: 'nameTyped'; name: string }
   | { type: 'ceilingPicked'; ceiling: OrganizationAccountCeiling }
   | { type: 'peoplePicked'; subjects: string[] }
-  | { type: 'groupsPicked'; groups: string[] }
+  | { type: 'rolesPicked'; roleIds: string[] }
   | { type: 'saveSent' }
   | { type: 'saveAnswered'; account: Account | null; error: string | null }
   | { type: 'removeAsked'; accountId: string }
@@ -135,7 +143,7 @@ export function reducer(state: State, action: Action): State {
           name: '',
           ceiling: 'read',
           subjects: [],
-          groups: [],
+          roleIds: [],
           saving: false,
           error: null,
         },
@@ -153,7 +161,7 @@ export function reducer(state: State, action: Action): State {
           name: account.name,
           ceiling: account.ceiling,
           subjects: account.subjects,
-          groups: account.groups,
+          roleIds: account.roleIds,
           saving: false,
           error: null,
         },
@@ -171,8 +179,8 @@ export function reducer(state: State, action: Action): State {
       return inDialog(state, { ceiling: action.ceiling });
     case 'peoplePicked':
       return inDialog(state, { subjects: action.subjects });
-    case 'groupsPicked':
-      return inDialog(state, { groups: action.groups });
+    case 'rolesPicked':
+      return inDialog(state, { roleIds: action.roleIds });
     case 'saveSent':
       return inDialog(state, { saving: true, error: null });
     case 'saveAnswered': {
@@ -255,7 +263,7 @@ export function requestOf(dialog: DialogState): {
     name: dialog.name.trim(),
     ceiling: dialog.ceiling,
     subjects: dialog.subjects,
-    groups: dialog.groups,
+    roleIds: dialog.roleIds,
   };
   return dialog.editing
     ? { url: `/api/admin/organization-accounts/${dialog.editing}`, method: 'PATCH', body: fields }
@@ -283,11 +291,16 @@ export function personLabel(person: Person): string {
 export function accountLine(
   account: Account,
   people: readonly Person[],
-  orgs: readonly SalesforceOrgChoice[] = []
+  orgs: readonly SalesforceOrgChoice[] = [],
+  roles: readonly RoleChoice[] = []
 ): string {
   const names = new Map(people.map((person) => [person.subject, personLabel(person)]));
   const ceiling = account.ceiling === 'write' ? 'May make changes' : 'Read only';
-  const audience = audienceLine(account, (subject) => names.get(subject) ?? subject);
+  const audience = audienceLine(
+    account,
+    (subject) => names.get(subject) ?? subject,
+    (roleId) => roles.find((role) => role.id === roleId)?.name
+  );
   const org = orgs.find((one) => one.key === account.connectorKey)?.name ?? account.connectorKey;
   const product = `${PRODUCT_LABELS[account.product]}${org ? ` ${org}` : ''}`;
   return `${product} · ${ceiling} · ${audience}`;

@@ -50,6 +50,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: 'Organization accounts are opened by role',
+        detail:
+          "An organization's connector account is opened to people and to roles, chosen on the account, in place of identity provider groups. An account that was opened by group is opened to nobody through it until a role is chosen.",
+      },
+      {
+        kind: 'added',
+        title: 'Token limits by role',
+        detail:
+          "A role's page sets a weekly and a monthly token limit for whoever holds it. A person's limit is the highest any of their roles sets, and the organization's where none does. Exemptions and boosts for one person work as before, and Token limits shows each person against their own limit.",
+      },
+      {
+        kind: 'changed',
         title: 'Access lists people by role, and each person has a page',
         detail:
           "Organization › Access groups everyone under the roles they hold, with one search over all of it. A name opens that person's page: their roles, connectors, account actions and a link to their usage. A role's page can now add and remove people, and a connector's page lists the roles with access to it.",

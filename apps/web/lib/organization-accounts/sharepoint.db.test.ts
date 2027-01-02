@@ -62,7 +62,7 @@ describe('SharePoint through the organization’s accounts', () => {
       name,
       ceiling,
       subjects,
-      groups: [],
+      roleIds: [],
       createdBy: 'admin',
     });
     await grant(

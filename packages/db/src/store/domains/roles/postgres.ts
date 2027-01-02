@@ -2,12 +2,17 @@ import { sql, type Kysely, type Selectable } from 'kysely';
 import type { DB, Roles } from '../../../db.types';
 import type { RoleRecord, RoleStore } from './types';
 
+/** A bigint column, which the driver hands over as text. */
+const tokens = (value: string | null): number | null => (value === null ? null : Number(value));
+
 function roleOf(row: Selectable<Roles>): RoleRecord {
   return {
     id: row.id,
     name: row.name,
     permissions: row.permissions,
     builtin: row.builtin,
+    tokenLimitWeekly: tokens(row.token_limit_weekly),
+    tokenLimitMonthly: tokens(row.token_limit_monthly),
     updatedBy: row.updated_by,
     updatedAt: row.updated_at,
   };
@@ -114,7 +119,39 @@ export function postgresRoles(db: () => Kysely<DB>): RoleStore {
         .set({ role_ids: sql<string[]>`array_remove(role_ids, ${id})` })
         .where(sql<boolean>`${id} = ANY(role_ids)`)
         .execute();
+      // So is an organization account.
+      await db()
+        .updateTable('organization_accounts')
+        .set({ role_ids: sql<string[]>`array_remove(role_ids, ${id})` })
+        .where(sql<boolean>`${id} = ANY(role_ids)`)
+        .execute();
       return true;
+    },
+
+    async setTokenLimits({ id, limits, by, at }) {
+      const result = await db()
+        .updateTable('roles')
+        .set({
+          token_limit_weekly: limits.weekly,
+          token_limit_monthly: limits.monthly,
+          updated_by: by,
+          updated_at: at,
+        })
+        .where('id', '=', id)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async tokenLimitsOf(subject) {
+      const row = await db()
+        .selectFrom('person_roles')
+        .innerJoin('roles', 'roles.id', 'person_roles.role_id')
+        .select((eb) => [
+          eb.fn.max('roles.token_limit_weekly').as('weekly'),
+          eb.fn.max('roles.token_limit_monthly').as('monthly'),
+        ])
+        .where('person_roles.subject', '=', subject)
+        .executeTakeFirst();
+      return { weekly: tokens(row?.weekly ?? null), monthly: tokens(row?.monthly ?? null) };
     },
 
     async listPeople() {
