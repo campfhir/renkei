@@ -60,8 +60,26 @@ export function logoFileProblem(file: { type: string; size: number }): string | 
 const startsWith = (bytes: Uint8Array, start: number[], at = 0): boolean =>
   start.every((byte, index) => bytes[at + index] === byte);
 
-const SVG_START =
-  /^\uFEFF?\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i;
+/**
+ * Whether text begins as an SVG does: the `<svg` tag, after at most a
+ * byte-order mark, an XML declaration, comments and a doctype. Read
+ * left to right with no pattern that can try a comment's end twice.
+ */
+export function startsAsSvg(text: string): boolean {
+  let rest = text.replace(/^\uFEFF/, '').trimStart();
+  /** Drop one leading piece that opens with `open` and runs to `close`; false when there is none. */
+  const skip = (open: string, close: string): boolean => {
+    if (!rest.slice(0, open.length).toLowerCase().startsWith(open)) return false;
+    const end = rest.indexOf(close, open.length);
+    if (end === -1) return false;
+    rest = rest.slice(end + close.length).trimStart();
+    return true;
+  };
+  skip('<?xml', '?>');
+  while (skip('<!--', '-->'));
+  if (skip('<!doctype', '>')) while (skip('<!--', '-->'));
+  return /^<svg[\s>]/i.test(rest);
+}
 
 /**
  * What kind of picture the bytes are, by their own beginning and not by
@@ -73,7 +91,7 @@ export function logoTypeOf(bytes: Uint8Array): (typeof LOGO_TYPES)[number] | nul
   if (startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8))
     return 'image/webp';
   const head = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 2048));
-  return SVG_START.test(head) ? 'image/svg+xml' : null;
+  return startsAsSvg(head) ? 'image/svg+xml' : null;
 }
 
 const logoAddress = (value: unknown): string | null => (isString(value) ? value : null);

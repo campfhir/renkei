@@ -34,6 +34,13 @@ describe('the organization’s sign-in, as shown', () => {
 
   it('anything else is no logo: a page, a script, a GIF', () => {
     expect(logoTypeOf(text('<html><svg></svg></html>'))).toBeNull();
+    expect(logoTypeOf(text('\uFEFF<!-- a --><!-- b -->\n<!DOCTYPE svg PUBLIC "x">\n<svg>'))).toBe(
+      'image/svg+xml'
+    );
+    expect(logoTypeOf(text('<!-- never closed <svg>'))).toBeNull();
+    expect(logoTypeOf(text('<svgx>'))).toBeNull();
+    // Comment openings by the hundred, none an SVG: answered at once.
+    expect(logoTypeOf(text(`<!--${'--><!--'.repeat(300)}`))).toBeNull();
     expect(logoTypeOf(text('alert(1)'))).toBeNull();
     expect(logoTypeOf(text('GIF89a'))).toBeNull();
     expect(logoTypeOf(bytes())).toBeNull();
