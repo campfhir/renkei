@@ -5,6 +5,8 @@ import {
   chatOfPath,
   chatReadRequest,
   initialCenter,
+  localNotice,
+  storedIds,
   type AppNotification,
   type CenterAction,
   type CenterState,
@@ -57,6 +59,15 @@ it('what arrives afterwards is a toast, once, until dismissed', () => {
   const state = run([polled([row('a')]), polled([row('b'), row('a')])]);
   expect(toasts(state)).toEqual(['b', 'a']);
   expect(toasts(run([{ type: 'dismissed', id: 'a' }], state))).toEqual(['b']);
+});
+
+it('what the page says itself is a toast of this tab: on top, dismissed like any, never marked read', () => {
+  const said = localNotice(1, 'Skipped 1 person', '2027-01-02T00:00:00.000Z');
+  const state = run([polled([row('a')]), { type: 'said', notice: said }]);
+  expect(toasts(state)).toEqual(['local:1', 'a']);
+  expect(state.unread).toBe(run([polled([row('a')])]).unread);
+  expect(storedIds(['local:1', 'a'])).toEqual(['a']);
+  expect(toasts(run([{ type: 'dismissed', id: 'local:1' }], state))).toEqual(['a']);
 });
 
 it('opening a chat takes away every toast it raised, and no other chat’s', () => {

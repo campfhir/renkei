@@ -272,7 +272,7 @@ describe('a role’s people', () => {
     expect(await rolesOf('ada')).toEqual([sales]);
   });
 
-  it('gives several people the role at once; a stranger among them changes nobody', async () => {
+  it('gives several people the role at once; someone no longer here is skipped and named', async () => {
     const support = await made('Support');
     await getDataStore().identities.upsert({
       subject: 'bo',
@@ -280,18 +280,17 @@ describe('a role’s people', () => {
       displayName: 'Bo',
       idpGroups: [],
     });
-    expect((await member(support, ['ada', 'nobody'], true)).status).toBe(404);
-    expect(await rolesOf('ada')).toEqual([]);
-    expect((await member(support, ['ada', 'bo'], true)).status).toBe(200);
+    const answer = await member(support, ['ada', 'nobody', 'bo'], true);
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ success: true, changed: 2, skipped: ['nobody'] });
     expect(await rolesOf('ada')).toEqual([support]);
     expect(await rolesOf('bo')).toEqual([support]);
     expect((await member(support, [], true)).status).toBe(400);
   });
 
-  it('refuses one’s own, a person or a role there is not, and a stale sign-in', async () => {
+  it('refuses one’s own, a role there is not, and a stale sign-in', async () => {
     const support = await made('Support');
     expect((await member(support, 'root', true)).status).toBe(400);
-    expect((await member(support, 'nobody', true)).status).toBe(404);
     expect((await member('not-a-role', 'ada', true)).status).toBe(404);
     requirePermissions.mockResolvedValue(administrator(20));
     expect((await member(support, 'ada', true)).status).toBe(403);

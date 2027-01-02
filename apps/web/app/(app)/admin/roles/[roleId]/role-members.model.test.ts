@@ -4,6 +4,7 @@ import {
   canRemove,
   membersRequest,
   notAddable,
+  skippedNotice,
   type Member,
 } from './role-members.model';
 
@@ -37,6 +38,15 @@ describe('who holds a role', () => {
     expect(addLabel([])).toBe('Add');
     expect(addLabel(['ada'])).toBe('Add 1 person');
     expect(addLabel(['ada', 'bo'])).toBe('Add 2 people');
+  });
+
+  it('says who was skipped for being gone, by name for one and by count for more', () => {
+    const name = (subject: string) => subject.toUpperCase();
+    expect(skippedNotice([], name)).toBeNull();
+    expect(skippedNotice(['ada'], name)).toBe('ADA is no longer here and was skipped.');
+    expect(skippedNotice(['ada', 'bo'], name)).toBe(
+      '2 people are no longer here and were skipped.'
+    );
   });
 
   it('sends everyone chosen at once, and whether they hold it', () => {

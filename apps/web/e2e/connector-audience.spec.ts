@@ -42,6 +42,7 @@ test('an administrator restricts a connector to a role, from the connector and f
   expect(made.status(), await made.text()).toBe(200);
   const roleId: string = (await made.json()).role.id;
   const holder = await createPerson(request, { displayName: `Holder ${tag}`, roles: [] });
+  const late = await createPerson(request, { displayName: `Late ${tag}`, roles: [] });
   const main = page.getByRole('main');
 
   try {
@@ -113,6 +114,20 @@ test('an administrator restricts a connector to a role, from the connector and f
     await people.getByRole('searchbox', { name: 'Search people' }).fill(`holder ${tag}`);
     await expect(listed).toBeVisible();
     await expect(people).toContainText('1–1 of 1');
+
+    // ── Someone gone since the page was drawn is skipped, and a toast says so ──
+    await page.route(`**/api/admin/roles/${roleId}/people`, (route) =>
+      route.fulfill({ json: { success: true, changed: 0, skipped: [late.subject] } })
+    );
+    await people.getByRole('button', { name: 'Add people' }).click();
+    await adding.getByRole('combobox', { name: 'People' }).fill(`Late ${tag}`);
+    await adding.getByRole('option', { name: new RegExp(`Late ${tag}`) }).click();
+    await adding.getByRole('button', { name: 'Add 1 person' }).click();
+    await expect(page.getByText(`Late ${tag} is no longer here and was skipped.`)).toBeVisible();
+    await reviewShot(page, {
+      path: '/tmp/claude-0/s/906392478602/scratchpad/shots/16-skipped-toast.png',
+    });
+    await page.unroute(`**/api/admin/roles/${roleId}/people`);
 
     await reviewShot(page, { path: testInfo.outputPath('role-page.png'), fullPage: true });
 

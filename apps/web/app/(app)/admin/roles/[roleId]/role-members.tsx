@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Badge, Button, Notice } from '@renkei/ui';
 import Modal from '@/components/modal';
+import { useNotifications } from '@/components/notification-center';
 import { PeopleCombobox } from '@/components/person-combobox';
 import RecordList, { type RecordColumn } from '@/components/record-list';
 import { sendJsonFull } from '@/lib/fetch-json';
@@ -15,6 +16,7 @@ import {
   canRemove,
   membersRequest,
   notAddable,
+  skippedNotice,
   type Member,
 } from './role-members.model';
 
@@ -60,6 +62,7 @@ export default function RoleMembers({
   me: string;
 }) {
   const router = useRouter();
+  const { say } = useNotifications();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,12 +73,17 @@ export default function RoleMembers({
     const request = membersRequest(roleId, subjects, held);
     setBusy(true);
     setError(null);
-    const answer = await sendJsonFull(request.url, 'PUT', request.body);
+    const answer = await sendJsonFull<{ skipped?: string[] }>(request.url, 'PUT', request.body);
     setBusy(false);
     if (answer.error !== null) {
       setError(answer.error);
       return;
     }
+    const skipped = skippedNotice(answer.data?.skipped ?? [], (subject) => {
+      const person = people.find((one) => one.subject === subject);
+      return person?.displayName || person?.email || subject;
+    });
+    if (skipped) say(skipped);
     setAdding(null);
     router.refresh();
   }

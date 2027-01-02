@@ -1,6 +1,7 @@
 /**
  * People given a role, several at once, or one an administrator gave
- * taken back, from the role's page. The person's other roles stay as they are
+ * taken back, from the role's page. Someone named who is no longer here
+ * is skipped, and the answer says who. The person's other roles stay as they are
  * (lib/roles.ts); their whole list is set on their own page
  * (app/api/admin/access/[subject]).
  */
@@ -42,13 +43,14 @@ export async function PUT(request: NextRequest, { params }: Params): Promise<Nex
   const store = getDataStore();
   const role = isUuid(roleId) ? await store.roles.get(roleId) : null;
   if (!role) return refuse(404, 'There is no such role.');
-  // Everyone is checked before anyone is changed: a list with a stranger in it changes nobody.
-  for (const subject of subjects) {
-    if (!(await store.identities.get(subject))) return refuse(404, 'There is no such person.');
-  }
-
+  // Someone who is gone since the page was drawn is skipped, and said so.
+  const skipped: string[] = [];
   const at = new Date();
   for (const subject of subjects) {
+    if (!(await store.identities.get(subject))) {
+      skipped.push(subject);
+      continue;
+    }
     await setPersonRole({ subject, roleId, held, by: session.subject, at });
     recordAuditEvent({
       actorSubject: session.subject,
@@ -74,5 +76,11 @@ export async function PUT(request: NextRequest, { params }: Params): Promise<Nex
       }
     );
   }
-  return NextResponse.json({ success: true });
+  if (skipped.length > 0) {
+    logger.warn(
+      '{actor} named {count} people for the role "{role}" who are no longer here; they were skipped',
+      { component: 'admin/roles', ...who(session), count: skipped.length, role: role.name, roleId }
+    );
+  }
+  return NextResponse.json({ success: true, changed: subjects.length - skipped.length, skipped });
 }
