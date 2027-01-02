@@ -4,11 +4,19 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Badge, Button, Notice } from '@renkei/ui';
-import { PersonCombobox } from '@/components/person-combobox';
+import Modal from '@/components/modal';
+import { PeopleCombobox } from '@/components/person-combobox';
 import RecordList, { type RecordColumn } from '@/components/record-list';
 import { sendJsonFull } from '@/lib/fetch-json';
 import type { PickablePerson } from '@/lib/person-combobox.model';
-import { canRemove, memberRequest, notAddable, type Member } from './role-members.model';
+import {
+  addLabel,
+  canAdd,
+  canRemove,
+  membersRequest,
+  notAddable,
+  type Member,
+} from './role-members.model';
 
 export type { Member };
 
@@ -33,8 +41,8 @@ function Name({ member }: { member: Member }) {
 }
 
 /**
- * Who holds a role: a person is added with the picker and taken off with
- * their row's button, each saved as it is made. Searched and paged, a
+ * Who holds a role: Add people opens a dialog where several are chosen
+ * and added at once, and a person is taken off with their row's button. Searched and paged, a
  * table on a wide screen and cards on a narrow one. The rules are
  * role-members.model.ts's.
  */
@@ -55,8 +63,11 @@ export default function RoleMembers({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function set(subject: string, held: boolean) {
-    const request = memberRequest(roleId, subject, held);
+  /** The people chosen in the Add people dialog; null while it is closed. */
+  const [adding, setAdding] = useState<string[] | null>(null);
+
+  async function set(subjects: readonly string[], held: boolean) {
+    const request = membersRequest(roleId, subjects, held);
     setBusy(true);
     setError(null);
     const answer = await sendJsonFull(request.url, 'PUT', request.body);
@@ -65,8 +76,12 @@ export default function RoleMembers({
       setError(answer.error);
       return;
     }
+    setAdding(null);
     router.refresh();
   }
+
+  const left = new Set(notAddable(members, me));
+  const addable = people.filter((person) => !left.has(person.subject));
 
   const remove = (member: Member) =>
     canRemove(member, me) ? (
@@ -75,7 +90,7 @@ export default function RoleMembers({
         size="sm"
         disabled={busy}
         aria-label={`Remove ${member.name}`}
-        onClick={() => void set(member.subject, false)}
+        onClick={() => void set([member.subject], false)}
       >
         Remove
       </Button>
@@ -90,25 +105,53 @@ export default function RoleMembers({
 
   return (
     <section aria-labelledby="role-people">
-      <h2 id="role-people" className="mb-2 font-semibold">
-        People
-      </h2>
-      <div className="mb-3 max-w-xs">
-        <PersonCombobox
-          label="Add a person"
-          placeholder="Add a person"
-          people={people}
-          exclude={notAddable(members, me)}
-          value=""
-          onChange={(subject) => {
-            if (subject) void set(subject, true);
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 id="role-people" className="font-semibold">
+          People
+        </h2>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            setError(null);
+            setAdding([]);
           }}
-        />
+        >
+          Add people
+        </Button>
       </div>
-      {error && (
+      {error && adding === null && (
         <Notice tone="error" className="mb-2">
           {error}
         </Notice>
+      )}
+      {adding !== null && (
+        <Modal title="Add people" onClose={() => (busy ? undefined : setAdding(null))}>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (canAdd(adding, busy)) void set(adding, true);
+            }}
+          >
+            <PeopleCombobox
+              label="People"
+              people={addable}
+              chosen={adding}
+              onChange={setAdding}
+              disabled={busy}
+            />
+            {error && <Notice tone="error">{error}</Notice>}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" disabled={busy} onClick={() => setAdding(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!canAdd(adding, busy)}>
+                {busy ? 'Adding…' : addLabel(adding)}
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
       <RecordList
         label="People"

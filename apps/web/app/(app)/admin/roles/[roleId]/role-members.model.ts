@@ -17,7 +17,7 @@ export interface Member {
 }
 
 /**
- * Who the picker leaves out: the people an administrator already gave
+ * Who the Add people dialog leaves out: the people an administrator already gave
  * the role, and the administrator looking, whose roles another gives.
  * Someone the provider gives it to can be given it as well, so it stays
  * theirs when the provider stops.
@@ -31,11 +31,22 @@ export function canRemove(member: Member, me: string): boolean {
   return member.given && member.subject !== me;
 }
 
-/** What adding or removing one person sends. */
-export function memberRequest(
+/** Add is for somebody chosen, while nothing is out. */
+export function canAdd(chosen: readonly string[], busy: boolean): boolean {
+  return chosen.length > 0 && !busy;
+}
+
+/** What Add says: how many it adds, once somebody is chosen. */
+export function addLabel(chosen: readonly string[]): string {
+  if (chosen.length === 0) return 'Add';
+  return chosen.length === 1 ? 'Add 1 person' : `Add ${chosen.length} people`;
+}
+
+/** What adding several people, or removing one, sends. */
+export function membersRequest(
   roleId: string,
-  subject: string,
+  subjects: readonly string[],
   held: boolean
-): { url: string; body: { subject: string; held: boolean } } {
-  return { url: `/api/admin/roles/${roleId}/people`, body: { subject, held } };
+): { url: string; body: { subjects: string[]; held: boolean } } {
+  return { url: `/api/admin/roles/${roleId}/people`, body: { subjects: [...subjects], held } };
 }

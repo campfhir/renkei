@@ -238,10 +238,13 @@ describe('a role’s connectors', () => {
 });
 
 describe('a role’s people', () => {
-  const member = (roleId: string, subject: string, held: boolean) =>
-    putMember(json('PUT', `/api/admin/roles/${roleId}/people`, { subject, held }), {
-      params: Promise.resolve({ roleId }),
-    });
+  const member = (roleId: string, subject: string | string[], held: boolean) =>
+    putMember(
+      json('PUT', `/api/admin/roles/${roleId}/people`, { subjects: [subject].flat(), held }),
+      {
+        params: Promise.resolve({ roleId }),
+      }
+    );
   const made = async (name: string): Promise<string> => {
     const body: { role: { id: string } } = await (await post({ name, permissions: [] })).json();
     return body.role.id;
@@ -267,6 +270,22 @@ describe('a role’s people', () => {
     expect(await rolesOf('ada')).toEqual([sales, support].sort());
     expect((await member(support, 'ada', false)).status).toBe(200);
     expect(await rolesOf('ada')).toEqual([sales]);
+  });
+
+  it('gives several people the role at once; a stranger among them changes nobody', async () => {
+    const support = await made('Support');
+    await getDataStore().identities.upsert({
+      subject: 'bo',
+      email: 'bo@example.com',
+      displayName: 'Bo',
+      idpGroups: [],
+    });
+    expect((await member(support, ['ada', 'nobody'], true)).status).toBe(404);
+    expect(await rolesOf('ada')).toEqual([]);
+    expect((await member(support, ['ada', 'bo'], true)).status).toBe(200);
+    expect(await rolesOf('ada')).toEqual([support]);
+    expect(await rolesOf('bo')).toEqual([support]);
+    expect((await member(support, [], true)).status).toBe(400);
   });
 
   it('refuses one’s own, a person or a role there is not, and a stale sign-in', async () => {

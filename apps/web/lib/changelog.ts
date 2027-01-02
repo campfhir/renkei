@@ -68,9 +68,9 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: 'changed',
-        title: 'Access lists people by role, and each person has a page',
+        title: "Access shows each person's roles, and each person has a page",
         detail:
-          "Organization › Access groups everyone under the roles they hold, with one search over all of it. A name opens that person's page: their roles, connectors, account actions and a link to their usage. A role's page can now add and remove people, and a connector's page lists the roles with access to it.",
+          "Organization › Access lists everyone with the roles they hold, under a search and a filter by role. A name opens that person's page: their roles, connectors, account actions and a link to their usage. A role's page has an Add people button that adds several people at once, and a Remove on each; a connector's page lists the roles with access to it.",
       },
       {
         kind: 'added',

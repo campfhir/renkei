@@ -98,10 +98,13 @@ test('an administrator restricts a connector to a role, from the connector and f
         response.url().endsWith(`/api/admin/roles/${roleId}/people`) &&
         response.request().method() === 'PUT'
     );
-    await people.getByRole('combobox', { name: 'Add a person' }).fill(`Holder ${tag}`);
-    await page.getByRole('option', { name: new RegExp(`Holder ${tag}`) }).click();
+    await people.getByRole('button', { name: 'Add people' }).click();
+    const adding = page.getByRole('dialog', { name: 'Add people' });
+    await adding.getByRole('combobox', { name: 'People' }).fill(`Holder ${tag}`);
+    await adding.getByRole('option', { name: new RegExp(`Holder ${tag}`) }).click();
+    await adding.getByRole('button', { name: 'Add 1 person' }).click();
     const add = await added;
-    expect(add.request().postDataJSON()).toEqual({ subject: holder.subject, held: true });
+    expect(add.request().postDataJSON()).toEqual({ subjects: [holder.subject], held: true });
     expect(add.status()).toBe(200);
     const listed = people.getByText(`Holder ${tag}`).filter({ visible: true });
     await expect(listed).toBeVisible();

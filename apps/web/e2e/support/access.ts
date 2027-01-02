@@ -12,8 +12,7 @@ export async function openPerson(page: Page, name: string): Promise<void> {
   await hydrated(page);
   const main = page.getByRole('main');
   await main.getByRole('searchbox', { name: 'Search people' }).fill(name);
-  // Someone with two roles is listed under both, and each list is drawn
-  // as a table and as cards: the first one shown.
+  // The list is drawn as a table and as cards: the one shown.
   await main.getByRole('link', { name, exact: true }).filter({ visible: true }).first().click();
   await expect(main.getByRole('heading', { name, level: 1 })).toBeVisible();
   await hydrated(page);

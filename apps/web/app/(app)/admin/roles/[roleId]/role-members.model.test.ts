@@ -1,4 +1,11 @@
-import { canRemove, memberRequest, notAddable, type Member } from './role-members.model';
+import {
+  addLabel,
+  canAdd,
+  canRemove,
+  membersRequest,
+  notAddable,
+  type Member,
+} from './role-members.model';
 
 const member = (subject: string, given: boolean, fromProvider: boolean): Member => ({
   subject,
@@ -23,11 +30,20 @@ describe('who holds a role', () => {
     expect(canRemove(ada, 'ada')).toBe(false);
   });
 
-  it('sends the person and whether they hold it', () => {
-    expect(memberRequest('r1', 'ada', true)).toEqual({
+  it('Add is off until somebody is chosen, and says how many it adds', () => {
+    expect(canAdd([], false)).toBe(false);
+    expect(canAdd(['ada'], false)).toBe(true);
+    expect(canAdd(['ada'], true)).toBe(false);
+    expect(addLabel([])).toBe('Add');
+    expect(addLabel(['ada'])).toBe('Add 1 person');
+    expect(addLabel(['ada', 'bo'])).toBe('Add 2 people');
+  });
+
+  it('sends everyone chosen at once, and whether they hold it', () => {
+    expect(membersRequest('r1', ['ada', 'bo'], true)).toEqual({
       url: '/api/admin/roles/r1/people',
-      body: { subject: 'ada', held: true },
+      body: { subjects: ['ada', 'bo'], held: true },
     });
-    expect(memberRequest('r1', 'ada', false).body).toEqual({ subject: 'ada', held: false });
+    expect(membersRequest('r1', ['ada'], false).body).toEqual({ subjects: ['ada'], held: false });
   });
 });

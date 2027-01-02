@@ -76,14 +76,15 @@ test('an administrator makes a role, gives it to a person, and the app is then t
 
   try {
     // ── The person: the role ticked on Access, and marked external ──
-    // Access lists them under no role; their name opens their own page.
+    // Access lists them with no role; their name opens their own page.
     await page.goto('/admin/access');
     await hydrated(page);
-    await main
-      .getByRole('region', { name: 'No role' })
-      .getByRole('link', { name: `Guest ${tag}`, exact: true })
-      .filter({ visible: true })
-      .click();
+    await main.getByRole('searchbox', { name: 'Search people' }).fill(`Guest ${tag}`);
+    const listed = main
+      .getByRole('row')
+      .filter({ has: page.getByRole('link', { name: `Guest ${tag}`, exact: true }) });
+    await expect(listed).toContainText('None');
+    await listed.getByRole('link', { name: `Guest ${tag}`, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/access/${encodeURIComponent(guest.subject)}$`));
     await hydrated(page);
     // Their page says what they have used against their limits.
@@ -104,14 +105,13 @@ test('an administrator makes a role, gives it to a person, and the app is then t
     const theirRoles = main.getByRole('region', { name: 'Roles' });
     await expect(theirRoles.getByText(roleName)).toBeVisible();
     await expect(theirRoles.getByText('External', { exact: true })).toBeVisible();
-    // And Access now lists them under the role.
+    // And Access now shows the role beside them, and the filter by that role keeps them.
     await page.goto('/admin/access');
-    await expect(
-      main
-        .getByRole('region', { name: roleName })
-        .getByRole('link', { name: `Guest ${tag}`, exact: true })
-        .filter({ visible: true })
-    ).toBeVisible();
+    await hydrated(page);
+    await main.getByRole('combobox', { name: 'Roles' }).fill(roleName);
+    await main.getByRole('checkbox', { name: roleName }).click();
+    await main.getByRole('combobox', { name: 'Roles' }).press('Escape');
+    await expect(main.getByRole('row').filter({ hasText: `Guest ${tag}` })).toContainText(roleName);
 
     // ── The session they already hold is the role's now, at phone width ──
     const theirs = await browser.newContext({

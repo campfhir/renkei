@@ -4,7 +4,7 @@ import { cardClass } from '@renkei/ui';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { loadAccessPeople } from './people';
-import PeopleByRole from './people-by-role';
+import PeopleList from './people-list';
 
 /**
  * Access: everyone who has signed in or linked an account, under each
@@ -40,7 +40,7 @@ export default async function AccessPage(): Promise<React.ReactNode> {
             Nobody yet — people appear when they first sign in.
           </div>
         ) : (
-          <PeopleByRole
+          <PeopleList
             roles={roles}
             people={people.map((person) => ({
               subject: person.subject,
