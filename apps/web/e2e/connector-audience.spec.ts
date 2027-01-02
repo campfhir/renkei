@@ -2,8 +2,8 @@
  * Who a connector is for, by role, in a browser: an administrator names a
  * role on the connector's page (admin → Connectors → <connector>, "Who …
  * is for"), and on the role's own page (Organization › Roles › the role)
- * ticks a connector, sees who holds the role, and finds one of them with
- * the search, on a wide screen and a phone.
+ * ticks a connector, gives the role to a person, and finds them with the
+ * search, on a wide screen and a phone.
  *
  * Which connectors a person is offered is organization-wide and every
  * other spec reads it, so the two saves are answered at the browser's
@@ -15,7 +15,7 @@
  * what a tick on a role's page does is
  * app/(app)/admin/roles/[roleId]/role-connectors.model.test.ts; what the
  * search keeps and how the list pages is
- * components/record-list.model.test.ts; what the routes store and refuse
+ * lib/record-list.model.test.ts; what the routes store and refuse
  * is app/api/admin/connector-audience/[capabilityKey]/route.test.ts and
  * app/api/admin/roles/route.db.test.ts; who is then offered the
  * connector is lib/connectors/audience.test.ts.
@@ -42,10 +42,6 @@ test('an administrator restricts a connector to a role, from the connector and f
   expect(made.status(), await made.text()).toBe(200);
   const roleId: string = (await made.json()).role.id;
   const holder = await createPerson(request, { displayName: `Holder ${tag}`, roles: [] });
-  const given = await page.request.put(`/api/admin/access/${holder.subject}`, {
-    data: { roleIds: [roleId], external: false },
-  });
-  expect(given.status(), await given.text()).toBe(200);
   const main = page.getByRole('main');
 
   try {
@@ -60,12 +56,18 @@ test('an administrator restricts a connector to a role, from the connector and f
     await hydrated(page);
     const control = main.getByRole('region', { name: /^Who .* is for$/ }).first();
     await expect(control.getByRole('radio', { name: 'Everyone' })).toBeChecked();
+    // Open to everyone, the roles with access are all that may use connectors: this one too.
+    const withAccess = control.getByRole('list', { name: /^Roles with access/ });
+    await expect(withAccess.getByRole('link', { name: roleName })).toBeVisible();
+    await expect(withAccess.getByRole('link', { name: 'Administrator' })).toBeVisible();
     await control.getByRole('radio', { name: 'Only these roles' }).check();
     await control.getByRole('combobox', { name: 'Roles' }).fill(roleName);
     // A press, not check(): the tick is drawn once the page has taken the choice.
     await control.getByRole('checkbox', { name: roleName }).click();
     await expect(control).toContainText('Only people with 1 role are offered');
     expect(sent).toEqual({ roleIds: [roleId] });
+    // Restricted, it is the roles named and no other.
+    await expect(withAccess.getByRole('link')).toHaveText([roleName]);
 
     // ── The role's page: its connectors, and who holds it ──
     let ticked: unknown = null;
@@ -88,7 +90,19 @@ test('an administrator restricts a connector to a role, from the connector and f
     await expect(bitbucket.getByRole('checkbox')).toBeChecked();
     expect(ticked).toEqual({ capabilityKey: 'atlassian-bitbucket', offered: true });
 
+    // ── Nobody holds it yet: a person is added from the role's own page ──
     const people = main.getByRole('region', { name: 'People' });
+    await expect(people).toContainText('Nobody holds this role.');
+    const added = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/admin/roles/${roleId}/people`) &&
+        response.request().method() === 'PUT'
+    );
+    await people.getByRole('combobox', { name: 'Add a person' }).fill(`Holder ${tag}`);
+    await page.getByRole('option', { name: new RegExp(`Holder ${tag}`) }).click();
+    const add = await added;
+    expect(add.request().postDataJSON()).toEqual({ subject: holder.subject, held: true });
+    expect(add.status()).toBe(200);
     const listed = people.getByText(`Holder ${tag}`).filter({ visible: true });
     await expect(listed).toBeVisible();
     await people.getByRole('searchbox', { name: 'Search people' }).fill('nobody of that name');

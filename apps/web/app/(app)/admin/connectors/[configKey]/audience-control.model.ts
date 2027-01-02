@@ -65,6 +65,28 @@ export function savesOnChoose(state: AudienceState, mode: AudienceMode): string[
   return null;
 }
 
+/** A role as the control knows it. */
+export interface AudienceRole {
+  id: string;
+  name: string;
+  /** It holds the permission to use connectors at all. */
+  connectors: boolean;
+}
+
+/**
+ * The roles whose holders are offered the connector as things stand: the
+ * roles named, or every role when none is, and of those only the ones
+ * that may use connectors at all.
+ */
+export function rolesWithAccess(
+  values: readonly string[],
+  roles: readonly AudienceRole[]
+): AudienceRole[] {
+  return roles.filter(
+    (role) => role.connectors && (values.length === 0 || values.includes(role.id))
+  );
+}
+
 /** What Save sends. */
 export function saveBody(values: readonly string[]): { roleIds: string[] } {
   return { roleIds: [...values] };

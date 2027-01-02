@@ -1,3 +1,4 @@
+import { has } from '@/lib/permissions';
 import React from 'react';
 import { getOrgSettings } from '@renkei/settings';
 import { getDataStore } from '@renkei/db';
@@ -27,7 +28,11 @@ export default async function InstanceAudience({
       capabilityKey={capabilityKey}
       label={label}
       initialValues={audiences[capabilityKey] ?? []}
-      roles={roles.map(({ id, name }) => ({ id, name }))}
+      roles={roles.map(({ id, name, permissions }) => ({
+        id,
+        name,
+        connectors: has(permissions, 'connectors.use'),
+      }))}
     />
   );
 }

@@ -10,6 +10,7 @@ import {
   audienceReducer,
   failedSave,
   initialAudience,
+  rolesWithAccess,
   saveBody,
   savedNotice,
   savesOnChoose,
@@ -50,6 +51,23 @@ describe('choosing', () => {
   it('keeps the roles named when switching to roles', () => {
     const state = { ...initialAudience(['eng']), mode: 'everyone' as const };
     expect(run([{ type: 'choose', mode: 'roles' }], state).values).toEqual(['eng']);
+  });
+});
+
+describe('the roles with access', () => {
+  const roles = [
+    { id: 'admin', name: 'Administrator', connectors: true },
+    { id: 'user', name: 'User', connectors: true },
+    { id: 'guest', name: 'Guest', connectors: false },
+  ];
+  const names = (values: string[]) => rolesWithAccess(values, roles).map((role) => role.name);
+
+  it('for everyone, is every role that may use connectors at all', () => {
+    expect(names([])).toEqual(['Administrator', 'User']);
+  });
+
+  it('restricted, is the roles named, still only those that may use connectors', () => {
+    expect(names(['user', 'guest'])).toEqual(['User']);
   });
 });
 

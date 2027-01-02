@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-02',
     entries: [
       {
+        kind: 'changed',
+        title: 'Access lists people by role, and each person has a page',
+        detail:
+          "Organization › Access groups everyone under the roles they hold, with one search over all of it. A name opens that person's page: their roles, connectors, account actions and a link to their usage. A role's page can now add and remove people, and a connector's page lists the roles with access to it.",
+      },
+      {
         kind: 'added',
         title: 'Each role has its own page',
         detail:

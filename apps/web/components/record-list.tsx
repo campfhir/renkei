@@ -5,7 +5,7 @@
  * wide screen and cards on a narrow one, in the frame every such list
  * draws in (data-table.tsx), with a search box over it and the pager
  * under it. The rows are all here already; what the search keeps and
- * which page shows is record-list.model.ts.
+ * which page shows is lib/record-list.model.ts.
  *
  * The caller says what a record is: its columns, its card, and the one
  * line of text it is searched by.
@@ -14,7 +14,7 @@
 import { useReducer } from 'react';
 import { Button, Input } from '@renkei/ui';
 import { DataFrame, DataTable, Th } from './data-table';
-import { initialRecordList, recordListReducer, recordPage } from './record-list.model';
+import { initialRecordList, recordListReducer, recordPage } from '@/lib/record-list.model';
 
 export interface RecordColumn<Row> {
   head: string;
@@ -32,6 +32,7 @@ export default function RecordList<Row>({
   textOf,
   pageSize = 25,
   empty,
+  query,
 }: {
   /** What is listed, for a screen reader and the search box: "People". */
   label: string;
@@ -45,9 +46,18 @@ export default function RecordList<Row>({
   pageSize?: number;
   /** What to say when there is nothing to list at all. */
   empty: string;
+  /**
+   * A search the page around the list owns, for several lists under one
+   * box: the list then draws no box of its own.
+   */
+  query?: string;
 }) {
   const [state, dispatch] = useReducer(recordListReducer, initialRecordList);
-  const page = recordPage(rows.map(textOf), state, pageSize);
+  const page = recordPage(
+    rows.map(textOf),
+    query === undefined ? state : { ...state, query },
+    pageSize
+  );
   const shown = page.indexes.flatMap((index) => {
     const row = rows[index];
     return row === undefined ? [] : [row];
@@ -58,14 +68,16 @@ export default function RecordList<Row>({
   }
   return (
     <div>
-      <Input
-        type="search"
-        aria-label={`Search ${label.toLowerCase()}`}
-        placeholder="Search"
-        className="mb-2 max-w-xs"
-        value={state.query}
-        onChange={(event) => dispatch({ type: 'searched', query: event.target.value })}
-      />
+      {query === undefined && (
+        <Input
+          type="search"
+          aria-label={`Search ${label.toLowerCase()}`}
+          placeholder="Search"
+          className="mb-2 max-w-xs"
+          value={state.query}
+          onChange={(event) => dispatch({ type: 'searched', query: event.target.value })}
+        />
+      )}
       <DataFrame
         label={label}
         stickyFooter={false}

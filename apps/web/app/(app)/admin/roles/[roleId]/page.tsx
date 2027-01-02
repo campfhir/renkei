@@ -53,7 +53,16 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
     <div className="max-w-3xl space-y-4">
       <RoleHeader role={{ id, name, permissions, builtin, holders: listed.length }} />
       {connectors && <RoleConnectors roleId={id} connectors={connectors} />}
-      <RoleMembers members={listed} />
+      <RoleMembers
+        roleId={id}
+        members={listed}
+        me={session.subject}
+        people={identities.map(({ subject, email, displayName }) => ({
+          subject,
+          email,
+          displayName,
+        }))}
+      />
     </div>
   );
 }

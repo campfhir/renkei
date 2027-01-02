@@ -76,7 +76,15 @@ test('an administrator makes a role, gives it to a person, and the app is then t
 
   try {
     // ── The person: the role ticked on Access, and marked external ──
+    // Access lists them under no role; their name opens their own page.
     await page.goto('/admin/access');
+    await hydrated(page);
+    await main
+      .getByRole('region', { name: 'No role' })
+      .getByRole('link', { name: `Guest ${tag}`, exact: true })
+      .filter({ visible: true })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/admin/access/${encodeURIComponent(guest.subject)}$`));
     await hydrated(page);
     await main.getByTestId(`person-roles-${guest.subject}`).click();
     const dialog = page.getByRole('dialog', { name: 'Roles' });
@@ -91,9 +99,17 @@ test('an administrator makes a role, gives it to a person, and the app is then t
     expect(gave.status()).toBe(200);
     expect(gave.request().postDataJSON()).toEqual({ roleIds: [roleId], external: true });
     await expect(dialog).toBeHidden();
-    const personRow = main.getByRole('row').filter({ hasText: `Guest ${tag}` });
-    await expect(personRow.getByText(roleName)).toBeVisible();
-    await expect(personRow.getByText('External', { exact: true })).toBeVisible();
+    const theirRoles = main.getByRole('region', { name: 'Roles' });
+    await expect(theirRoles.getByText(roleName)).toBeVisible();
+    await expect(theirRoles.getByText('External', { exact: true })).toBeVisible();
+    // And Access now lists them under the role.
+    await page.goto('/admin/access');
+    await expect(
+      main
+        .getByRole('region', { name: roleName })
+        .getByRole('link', { name: `Guest ${tag}`, exact: true })
+        .filter({ visible: true })
+    ).toBeVisible();
 
     // ── The session they already hold is the role's now, at phone width ──
     const theirs = await browser.newContext({

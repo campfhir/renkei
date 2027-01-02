@@ -30,6 +30,16 @@ export function recordListReducer(
   }
 }
 
+/** Whether a record's text holds every word typed, in any order and any letter case. */
+export function matchesSearch(text: string, query: string): boolean {
+  const lower = text.toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => lower.includes(word));
+}
+
 export interface RecordPage {
   /** Where the records shown sit in the whole list, in its order. */
   indexes: number[];
@@ -51,11 +61,7 @@ export function recordPage(
   state: RecordListState,
   pageSize: number
 ): RecordPage {
-  const words = state.query.toLowerCase().split(/\s+/).filter(Boolean);
-  const kept = texts.flatMap((text, index) => {
-    const lower = text.toLowerCase();
-    return words.every((word) => lower.includes(word)) ? [index] : [];
-  });
+  const kept = texts.flatMap((text, index) => (matchesSearch(text, state.query) ? [index] : []));
   const pages = Math.max(1, Math.ceil(kept.length / pageSize));
   const page = Math.min(state.page, pages - 1);
   const start = page * pageSize;

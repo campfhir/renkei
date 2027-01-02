@@ -19,6 +19,7 @@ import { getOrgSettings } from '@renkei/settings';
 import { useTestDataStore } from '@renkei/db/testing';
 import { PUT as putPerson } from '../access/[subject]/route';
 import { PUT as putConnector } from './[roleId]/connectors/route';
+import { PUT as putMember } from './[roleId]/people/route';
 import { DELETE, PUT } from './[roleId]/route';
 import { GET, POST } from './route';
 
@@ -232,5 +233,48 @@ describe('a role’s connectors', () => {
     expect(await audienceOf('jira')).toEqual([support]);
     await offer(support, 'jira', false);
     expect((await remove(support)).status).toBe(200);
+  });
+});
+
+describe('a role’s people', () => {
+  const member = (roleId: string, subject: string, held: boolean) =>
+    putMember(json('PUT', `/api/admin/roles/${roleId}/people`, { subject, held }), {
+      params: Promise.resolve({ roleId }),
+    });
+  const made = async (name: string): Promise<string> => {
+    const body: { role: { id: string } } = await (await post({ name, permissions: [] })).json();
+    return body.role.id;
+  };
+  const rolesOf = async (subject: string) =>
+    (await getDataStore().roles.ofPerson(subject)).map((row) => row.roleId).sort();
+
+  beforeEach(async () => {
+    requirePermissions.mockResolvedValue(administrator());
+    await getDataStore().identities.upsert({
+      subject: 'ada',
+      email: 'ada@example.com',
+      displayName: 'Ada',
+      idpGroups: [],
+    });
+  });
+
+  it('gives one role and leaves the person’s others; taking it back leaves them too', async () => {
+    const support = await made('Support');
+    const sales = await made('Sales');
+    expect((await member(support, 'ada', true)).status).toBe(200);
+    expect((await member(sales, 'ada', true)).status).toBe(200);
+    expect(await rolesOf('ada')).toEqual([sales, support].sort());
+    expect((await member(support, 'ada', false)).status).toBe(200);
+    expect(await rolesOf('ada')).toEqual([sales]);
+  });
+
+  it('refuses one’s own, a person or a role there is not, and a stale sign-in', async () => {
+    const support = await made('Support');
+    expect((await member(support, 'root', true)).status).toBe(400);
+    expect((await member(support, 'nobody', true)).status).toBe(404);
+    expect((await member('not-a-role', 'ada', true)).status).toBe(404);
+    requirePermissions.mockResolvedValue(administrator(20));
+    expect((await member(support, 'ada', true)).status).toBe(403);
+    expect(await rolesOf('ada')).toEqual([]);
   });
 });

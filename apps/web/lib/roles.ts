@@ -95,6 +95,30 @@ export async function givePersonRoles(given: {
   await refreshSessions([given.subject]);
 }
 
+/**
+ * An administrator gives a person one role, or takes back one they gave,
+ * leaving the person's other roles as they are. A role the identity
+ * provider gives is not an administrator's to take.
+ */
+export async function setPersonRole(change: {
+  subject: string;
+  roleId: string;
+  held: boolean;
+  by: string;
+  at: Date;
+}): Promise<void> {
+  const current = await getDataStore().roles.ofPerson(change.subject);
+  const others = current
+    .filter((row) => !row.fromIdp && row.roleId !== change.roleId)
+    .map((row) => row.roleId);
+  await givePersonRoles({
+    subject: change.subject,
+    roleIds: change.held ? [...others, change.roleId] : others,
+    by: change.by,
+    at: change.at,
+  });
+}
+
 export type RoleProblem = 'name' | 'permissions' | 'taken' | 'fixed' | 'missing' | 'used';
 
 const MAX_NAME = 60;

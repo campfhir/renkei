@@ -1,3 +1,4 @@
+import { has } from '@/lib/permissions';
 import { getDataStore } from '@renkei/db';
 import React from 'react';
 import { redirect, notFound } from 'next/navigation';
@@ -43,7 +44,11 @@ export default async function AdminConnectorPage({
   const settings = await getOrgSettings();
   const disabledConnectors = settings.ok ? settings.val.disabledConnectors : [];
   const audiences = settings.ok ? settings.val.connectorAudiences : {};
-  const roles = (await getDataStore().roles.list()).map(({ id, name }) => ({ id, name }));
+  const roles = (await getDataStore().roles.list()).map(({ id, name, permissions }) => ({
+    id,
+    name,
+    connectors: has(permissions, 'connectors.use'),
+  }));
   // Each Salesforce org is a connector of its own, with its own audience
   // beside the one for the connector type as a whole.
   const salesforceKind = [SALESFORCE_CRM_KIND, SALESFORCE_ADMIN_KIND].find(

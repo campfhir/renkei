@@ -10,18 +10,21 @@
  * request, connected or not, and the card leaves their connectors page.
  */
 
+import Link from 'next/link';
 import { useReducer } from 'react';
-import { cardClass, MultiSelect } from '@renkei/ui';
+import { badgeClass, cardClass, MultiSelect } from '@renkei/ui';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import {
   audienceReducer,
   failedSave,
   initialAudience,
+  rolesWithAccess,
   saveBody,
   savedNotice,
   savesOnChoose,
   type AudienceMode,
+  type AudienceRole,
 } from './audience-control.model';
 
 export default function AudienceControl({
@@ -35,7 +38,7 @@ export default function AudienceControl({
   /** The ids of the roles it is for now; none is everyone. */
   initialValues: string[];
   /** Every role there is. */
-  roles: { id: string; name: string }[];
+  roles: AudienceRole[];
 }) {
   const [state, dispatch] = useReducer(audienceReducer, initialValues, initialAudience);
   const { mode, values, busy, notice, error } = state;
@@ -111,6 +114,20 @@ export default function AudienceControl({
           addHint="Add a role"
         />
       )}
+      <div className="mt-4">
+        <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+          Roles with access
+        </h3>
+        <ul className="flex flex-wrap gap-1.5" aria-label={`Roles with access to ${label}`}>
+          {rolesWithAccess(values, roles).map((role) => (
+            <li key={role.id}>
+              <Link href={`/admin/roles/${role.id}`} className={badgeClass('blue')}>
+                {role.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
       {notice && <p className="mt-3 text-sm text-green-700 dark:text-green-400">{notice}</p>}
       {error && <p className="mt-3 text-sm text-red-700 dark:text-red-400">{error}</p>}
     </section>
