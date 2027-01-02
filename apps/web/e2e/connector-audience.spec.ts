@@ -124,9 +124,7 @@ test('an administrator restricts a connector to a role, from the connector and f
     await adding.getByRole('option', { name: new RegExp(`Late ${tag}`) }).click();
     await adding.getByRole('button', { name: 'Add 1 person' }).click();
     await expect(page.getByText(`Late ${tag} is no longer here and was skipped.`)).toBeVisible();
-    await reviewShot(page, {
-      path: '/tmp/claude-0/s/906392478602/scratchpad/shots/16-skipped-toast.png',
-    });
+    await reviewShot(page, { path: testInfo.outputPath('skipped-toast.png') });
     await page.unroute(`**/api/admin/roles/${roleId}/people`);
 
     await reviewShot(page, { path: testInfo.outputPath('role-page.png'), fullPage: true });
