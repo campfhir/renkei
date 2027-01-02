@@ -58,7 +58,7 @@ test('a manager invites someone by link, they join with one press, and an admini
       permissions: ['projects.use', 'project.read', 'project.ask', 'project.vote'],
     },
   });
-  expect(role.status(), await role.text()).toBe(201);
+  expect(role.status(), await role.text()).toBe(200);
   const roleId: string = (await role.json()).role.id;
   try {
     await walk();
