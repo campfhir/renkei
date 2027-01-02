@@ -16,7 +16,6 @@ import {
   canRemove,
   membersRequest,
   notAddable,
-  skippedNotice,
   type Member,
 } from './role-members.model';
 
@@ -62,7 +61,7 @@ export default function RoleMembers({
   me: string;
 }) {
   const router = useRouter();
-  const { say } = useNotifications();
+  const { refresh } = useNotifications();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,11 +78,8 @@ export default function RoleMembers({
       setError(answer.error);
       return;
     }
-    const skipped = skippedNotice(answer.data?.skipped ?? [], (subject) => {
-      const person = people.find((one) => one.subject === subject);
-      return person?.displayName || person?.email || subject;
-    });
-    if (skipped) say(skipped);
+    // Someone skipped for being gone is a notification the server wrote: show it now.
+    if (answer.data?.skipped?.length) refresh();
     setAdding(null);
     router.refresh();
   }

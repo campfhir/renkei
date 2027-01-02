@@ -119,6 +119,13 @@ export async function setPersonRole(change: {
   });
 }
 
+/** What the administrator is told when people named for a role were no longer here. */
+export function skippedHeadline(count: number, role: string): string {
+  return count === 1
+    ? `1 person is no longer here and was not given the role "${role}"`
+    : `${count} people are no longer here and were not given the role "${role}"`;
+}
+
 export type RoleProblem = 'name' | 'permissions' | 'taken' | 'fixed' | 'missing' | 'used';
 
 const MAX_NAME = 60;

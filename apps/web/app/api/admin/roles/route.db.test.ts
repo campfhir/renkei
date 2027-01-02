@@ -285,6 +285,10 @@ describe('a role’s people', () => {
     expect(await answer.json()).toEqual({ success: true, changed: 2, skipped: ['nobody'] });
     expect(await rolesOf('ada')).toEqual([support]);
     expect(await rolesOf('bo')).toEqual([support]);
+    const told = await getDataStore().notifications.list('root', { limit: 5 });
+    expect(told.map((row) => row.headline)).toEqual([
+      '1 person is no longer here and was not given the role "Support"',
+    ]);
     expect((await member(support, [], true)).status).toBe(400);
   });
 

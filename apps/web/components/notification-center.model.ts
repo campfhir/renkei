@@ -53,8 +53,6 @@ export type CenterAction =
       /** The page on screen as the answer landed. */
       pathname: string;
     }
-  /** The page itself has something to say (a save that skipped someone): a toast of this tab alone. */
-  | { type: 'said'; notice: AppNotification }
   | { type: 'dismissed'; id: string }
   /** The person is looking at this page. */
   | { type: 'pageShown'; pathname: string };
@@ -64,36 +62,6 @@ export const initialCenter: CenterState = {
   needsYou: 0,
   arrivals: [],
 };
-
-const LOCAL = 'local:';
-
-/**
- * A toast the page raises itself: it is stored nowhere, so it counts in
- * no badge and there is nothing to mark read. The caller gives the id's
- * number and the time.
- */
-export function localNotice(serial: number, headline: string, at: string): AppNotification {
-  return {
-    id: `${LOCAL}${serial}`,
-    kind: 'notice',
-    category: null,
-    connector: null,
-    tool: null,
-    entity: null,
-    headline,
-    refUrl: null,
-    agentId: null,
-    agentName: null,
-    runId: null,
-    meta: null,
-    readAt: null,
-    createdAt: at,
-  };
-}
-
-/** The ids among these the server knows: a page's own toast is not one. */
-export const storedIds = (ids: readonly string[]): string[] =>
-  ids.filter((id) => !id.startsWith(LOCAL));
 
 /** The chat a path is the page of; null for every other page. */
 export function chatOfPath(pathname: string): string | null {
@@ -139,8 +107,6 @@ export function centerReducer(state: CenterState, action: CenterAction): CenterS
         arrivals: added.length > 0 ? [...added, ...state.arrivals] : state.arrivals,
       };
     }
-    case 'said':
-      return { ...state, arrivals: [action.notice, ...state.arrivals] };
     case 'dismissed':
       return { ...state, arrivals: state.arrivals.filter((entry) => entry.id !== action.id) };
     case 'pageShown': {

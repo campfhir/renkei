@@ -42,16 +42,6 @@ export function addLabel(chosen: readonly string[]): string {
   return chosen.length === 1 ? 'Add 1 person' : `Add ${chosen.length} people`;
 }
 
-/** What the toast says when some of the people named were no longer here; null when all were. */
-export function skippedNotice(
-  skipped: readonly string[],
-  names: (subject: string) => string
-): string | null {
-  if (skipped.length === 0) return null;
-  if (skipped.length === 1) return `${names(skipped[0])} is no longer here and was skipped.`;
-  return `${skipped.length} people are no longer here and were skipped.`;
-}
-
 /** What adding several people, or removing one, sends. */
 export function membersRequest(
   roleId: string,

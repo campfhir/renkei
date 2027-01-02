@@ -1,11 +1,13 @@
 /**
  * People given a role, several at once, or one an administrator gave
  * taken back, from the role's page. Someone named who is no longer here
- * is skipped, and the answer says who. The person's other roles stay as they are
+ * is skipped: the answer says who, and the administrator gets a
+ * notification. The person's other roles stay as they are
  * (lib/roles.ts); their whole list is set on their own page
  * (app/api/admin/access/[subject]).
  */
 
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { isString, recordOrNull } from '@renkei/guards';
@@ -13,7 +15,7 @@ import { administratorChanging, refuse } from '@/lib/admin-roles-route';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { who, whoIs } from '@/lib/log-actor';
 import { logger } from '@/lib/logger';
-import { setPersonRole } from '@/lib/roles';
+import { setPersonRole, skippedHeadline } from '@/lib/roles';
 import { isUuid } from '@/lib/uuid';
 
 /** The most people one press adds. */
@@ -77,6 +79,22 @@ export async function PUT(request: NextRequest, { params }: Params): Promise<Nex
     );
   }
   if (skipped.length > 0) {
+    // Said to the administrator as a notification: the page shows it as a toast.
+    await store.notifications.insert({
+      id: randomUUID(),
+      subject: session.subject,
+      kind: 'notice',
+      category: null,
+      connector: null,
+      tool: null,
+      entity: null,
+      headline: skippedHeadline(skipped.length, role.name),
+      refUrl: `/admin/roles/${roleId}`,
+      agentId: null,
+      agentName: null,
+      runId: null,
+      meta: null,
+    });
     logger.warn(
       '{actor} named {count} people for the role "{role}" who are no longer here; they were skipped',
       { component: 'admin/roles', ...who(session), count: skipped.length, role: role.name, roleId }

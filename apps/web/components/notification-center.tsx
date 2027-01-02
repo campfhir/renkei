@@ -18,8 +18,6 @@ import {
   chatOfPath,
   chatReadRequest,
   initialCenter,
-  localNotice,
-  storedIds,
   type AppNotification,
 } from './notification-center.model';
 
@@ -70,8 +68,6 @@ interface NotificationState {
   /** Arrivals since this tab started watching — what the toasts show. */
   arrivals: AppNotification[];
   dismiss: (id: string) => void;
-  /** Puts a toast of the page's own on the pile: said in this tab, stored nowhere. */
-  say: (headline: string) => void;
   /** Marks rows read on the server (toast dismissed or opened), then resyncs the badge. */
   markRead: (ids: string[]) => void;
   /** Called after the page marks things read, to resync the badge. */
@@ -83,7 +79,6 @@ const Context = createContext<NotificationState>({
   needsYou: 0,
   arrivals: [],
   dismiss: () => undefined,
-  say: () => undefined,
   markRead: () => undefined,
   refresh: () => undefined,
 });
@@ -213,18 +208,8 @@ export function NotificationCenter({ children }: { children: ReactNode }) {
     void load();
   }, [load]);
 
-  const serial = useRef(0);
-  const say = useCallback((headline: string) => {
-    serial.current += 1;
-    dispatch({
-      type: 'said',
-      notice: localNotice(serial.current, headline, new Date().toISOString()),
-    });
-  }, []);
-
   const markRead = useCallback(
-    (all: string[]) => {
-      const ids = storedIds(all);
+    (ids: string[]) => {
       if (ids.length === 0) return;
       void postRead({ ids }).then(() => load());
     },
@@ -233,8 +218,8 @@ export function NotificationCenter({ children }: { children: ReactNode }) {
 
   const { unread, needsYou, arrivals } = state;
   const value = useMemo(
-    () => ({ unread, needsYou, arrivals, dismiss, say, markRead, refresh }),
-    [unread, needsYou, arrivals, dismiss, say, markRead, refresh]
+    () => ({ unread, needsYou, arrivals, dismiss, markRead, refresh }),
+    [unread, needsYou, arrivals, dismiss, markRead, refresh]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
