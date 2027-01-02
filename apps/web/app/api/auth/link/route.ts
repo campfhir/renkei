@@ -19,6 +19,7 @@ import { getSessionFromRequest } from '@/lib/session';
 import { linkedUrl, LINK_RETURN_PATH, setLinkIntent } from '@/lib/sign-in/linking';
 import { isExternalProvider, PROVIDER_LABELS } from '@/lib/sign-in/providers';
 import { offeredSignInProviders } from '@/lib/sign-in/registrations';
+import { reauthenticateHref } from '@/lib/reauthenticate';
 import { providerSignInUrl, signInPageUrl } from '@/lib/sign-in-url';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -38,7 +39,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       '{actor} tried to link a {provider} account on a sign-in older than 15 minutes; refused, nothing was linked',
       { component: 'auth/link', ...who(session), provider: PROVIDER_LABELS[provider] }
     );
-    return to(linkedUrl('stale'));
+    // Straight to the sign-in, and back to where Link is pressed.
+    return to(reauthenticateHref(LINK_RETURN_PATH));
   }
   const response = to(providerSignInUrl(provider, LINK_RETURN_PATH));
   setLinkIntent(response, provider);

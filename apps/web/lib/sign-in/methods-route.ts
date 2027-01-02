@@ -14,7 +14,7 @@ export const refuse = (status: number, error: string, code?: string) =>
   NextResponse.json(code ? { error, code } : { error }, { status });
 
 export const STALE_SIGN_IN =
-  'Changing how you sign in needs a recent sign-in. Sign out, sign in again and retry.';
+  'Changing how you sign in needs a recent sign-in. Sign in again and retry.';
 
 /** The person changing their own sign-in, or the refusal to send instead. */
 export async function personChangingSignIn(what: string): Promise<Session | NextResponse> {

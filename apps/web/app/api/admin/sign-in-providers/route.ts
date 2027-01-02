@@ -46,7 +46,7 @@ function staleSignIn(session: Session): NextResponse | null {
   return NextResponse.json(
     {
       error:
-        'Changing a sign-in provider needs a recent sign-in. Sign out, sign in again and retry.',
+        'Changing a sign-in provider needs a recent sign-in. Sign in again and retry.',
       code: 'reauthentication_required',
     },
     { status: 403 }

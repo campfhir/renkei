@@ -235,7 +235,7 @@ export function linkNotice(
     case 'stale':
       return {
         tone: 'error',
-        text: 'Linking needs a recent sign-in. Sign out, sign in again and retry.',
+        text: 'Linking needs a recent sign-in. Sign in again and retry.',
       };
     case 'cancelled':
       return { tone: 'error', text: 'Nothing was linked.' };

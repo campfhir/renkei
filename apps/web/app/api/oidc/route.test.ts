@@ -319,7 +319,7 @@ describe('OIDC configuration', () => {
       expect(response.status).toBe(403);
       await expect(response.json()).resolves.toMatchObject({
         code: 'reauthentication_required',
-        error: expect.stringContaining('sign in again'),
+        error: expect.stringContaining('Sign in again'),
       });
       expect(mockSetTenantOidc).not.toHaveBeenCalled();
       expect(global.fetch).not.toHaveBeenCalled();

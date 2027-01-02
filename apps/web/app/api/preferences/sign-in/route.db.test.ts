@@ -265,7 +265,8 @@ describe('starting a link to another provider', () => {
     expect(landed(await linkForm('github'))).toBe('/preferences/security?link=unavailable');
     signIn('ann', 20);
     const stale = await linkForm('google');
-    expect(landed(stale)).toBe('/preferences/security?link=stale');
+    // Sent to sign in again, and back to where Link is pressed.
+    expect(landed(stale)).toBe('/api/auth/oidc/login?redirect=%2Fpreferences%2Fsecurity&fresh=1');
     expect(stale.cookies.get('renkei_link')).toBeUndefined();
     current.session = null;
     expect(landed(await linkForm('google'))).toContain('/sign-in');

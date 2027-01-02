@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-02',
     entries: [
       {
+        kind: 'changed',
+        title: 'Sign in again, in place',
+        detail:
+          'A change that needs a recent sign-in (roles, how people sign in, linking an account) now offers the sign-in right there and comes back to the page, instead of asking you to sign out first.',
+      },
+      {
         kind: 'added',
         title: 'Webhooks stop for people who have stopped coming',
         detail:

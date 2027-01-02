@@ -84,7 +84,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         const denied = NextResponse.json(
           {
             error:
-              'Changing the identity provider needs a recent sign-in. Sign out, sign in again and retry.',
+              'Changing the identity provider needs a recent sign-in. Sign in again and retry.',
             code: 'reauthentication_required',
           },
           { status: 403 }

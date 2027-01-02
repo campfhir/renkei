@@ -15,6 +15,18 @@
  */
 
 import { clientLogger } from './client-logger';
+import { needsReauthentication, REAUTHENTICATE_EVENT } from './reauthenticate';
+
+/**
+ * A change refused for want of a recent sign-in: the page offers the
+ * sign-in (components/reauthenticate-prompt.tsx) beside the form's own
+ * message.
+ */
+function offerSignIn(status: number, body: unknown): void {
+  if (typeof window !== 'undefined' && needsReauthentication(status, body)) {
+    window.dispatchEvent(new Event(REAUTHENTICATE_EVENT));
+  }
+}
 
 /** For a caller that fetches by hand (a file upload): reports a failure the way the helpers do. */
 export function reportFetchFailure(
@@ -42,6 +54,7 @@ export async function getJson<T>(url: string): Promise<{ data: T | null; error: 
       const message =
         typeof body?.error === 'string' ? body.error : `Request failed (${response.status})`;
       reportFetchFailure('GET', url, response.status, message);
+      offerSignIn(response.status, body);
       return { data: null, error: message };
     }
     return { data: body, error: null };
@@ -79,6 +92,7 @@ export async function sendJsonFull<T = unknown>(
       const message =
         typeof parsed?.error === 'string' ? parsed.error : `Request failed (${response.status})`;
       reportFetchFailure(method, url, response.status, message);
+      offerSignIn(response.status, parsed);
       return { data: parsed, status: response.status, error: message };
     }
     return { data: parsed, status: response.status, error: null };

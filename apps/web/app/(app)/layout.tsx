@@ -41,6 +41,7 @@ import { canSeeBatchJobs } from '@/lib/batch-jobs/access';
 import { PhotosProvider } from '@/components/photos';
 import { photoIndex } from '@/lib/photos/store';
 import PreferencesSync from './preferences-sync';
+import ReauthenticatePrompt from '@/components/reauthenticate-prompt';
 
 /**
  * Overrides the root layout's `<link rel="manifest">` (app/manifest.ts,
@@ -204,6 +205,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
                   </AssistantDockProvider>
                 </CoachMarkProvider>
                 <ConnectedNotice />
+                <ReauthenticatePrompt />
                 <NotificationCorner
                   corner={prefs?.toastCorner ?? 'bottom-right'}
                   toastsEnabled={prefs?.toastsEnabled ?? false}

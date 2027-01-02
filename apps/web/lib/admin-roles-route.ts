@@ -25,7 +25,7 @@ export async function administratorChanging(what: string): Promise<Session | Nex
   );
   return refuse(
     403,
-    'Changing roles needs a recent sign-in. Sign out, sign in again and retry.',
+    'Changing roles needs a recent sign-in. Sign in again and retry.',
     'reauthentication_required'
   );
 }

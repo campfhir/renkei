@@ -94,7 +94,7 @@ export async function searchMyKnowledge(
       elided: 0,
       error:
         'Renkei has no email on record for your identity, so access to results cannot be ' +
-        'verified. Sign out and sign in again to refresh it.',
+        'verified. Sign in again to refresh it.',
     };
   }
 
