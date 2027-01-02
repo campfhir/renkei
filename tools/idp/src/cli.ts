@@ -28,9 +28,6 @@ const FIELD_NAMES = {
   issuer: 'issuer',
   clientId: 'client id',
   clientSecret: 'client secret',
-  roleClaim: 'role claim',
-  operatorIdpValue: 'operator value',
-  userIdpValue: 'user value',
   groupsClaim: 'groups claim',
 } as const;
 

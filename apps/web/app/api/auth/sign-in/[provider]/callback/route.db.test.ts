@@ -29,6 +29,7 @@ const external = jest.requireMock<{ accountFromOidc: jest.Mock; accountFromGithu
 );
 
 const GOOGLE = { provider: 'google', issuer: 'https://accounts.google.com', externalId: '1001' };
+const GUEST_ROLE = '00000000-0000-4000-8000-00000000c0de';
 
 useTestDataStore();
 
@@ -222,9 +223,16 @@ describe('a sign-in that left from an invite’s page', () => {
       members: [{ subject: 'dana', role: 'manager', note: null }],
       milestones: [],
     });
+    await getDataStore().roles.create({
+      id: GUEST_ROLE,
+      name: 'Partner',
+      permissions: ['projects.use', 'project.read', 'project.ask', 'project.vote'],
+      by: 'dana',
+      at: now,
+    });
     const made = await createInvite(
-      { subject: 'dana', role: 'manager', project: { id, name: 'Website relaunch' } },
-      { email: 'someone@partner.test', role: 'stakeholder' },
+      { subject: 'dana', project: { id, name: 'Website relaunch' } },
+      { email: 'someone@partner.test', role: 'stakeholder', roleIds: [GUEST_ROLE] },
       'https://renkei.example.test',
       now
     );
@@ -232,7 +240,7 @@ describe('a sign-in that left from an invite’s page', () => {
     return { projectId: id, path: new URL(made.link).pathname };
   }
 
-  it('makes an account nobody has a new external person, on the project, with the Guest role', async () => {
+  it('makes an account nobody has a new external person, on the project, with the invite’s roles', async () => {
     const store = getDataStore();
     const { projectId, path } = await invitePage();
     const response = await answer(await pendingState(), { returnTo: path });
@@ -244,12 +252,17 @@ describe('a sign-in that left from an invite’s page', () => {
     expect(await store.identities.get(subject)).toMatchObject({ displayName: 'Ann' });
     expect(await store.identities.externalSubjects()).toEqual([subject]);
     expect(await store.projects.member(projectId, subject)).toMatchObject({ role: 'stakeholder' });
-    // They hold the Guest role, and nothing of it until their email is proven.
+    // They hold the invite's role, and nothing of it until their email is proven.
     const permissions = async () =>
       (await store.sessions.find(response.cookies.get('renkei_session')!.value))?.permissions;
     expect(await permissions()).toEqual([]);
     expect(await vouchForEmail(subject, new Date())).toBe('verified');
-    expect(await permissions()).toEqual(['projects.use']);
+    expect(await permissions()).toEqual([
+      'project.ask',
+      'project.read',
+      'project.vote',
+      'projects.use',
+    ]);
   });
 
   it('puts a person who already has the account on the project as themselves', async () => {

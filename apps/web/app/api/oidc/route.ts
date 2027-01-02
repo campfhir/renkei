@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { setTenantOidc, createTenantOidcIfAbsent } from '@/lib/tenant-operations';
 import { recordAuditEvent } from '@/lib/audit-events';
-import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
+import { requirePermissions } from '@/lib/access';
 import type { Session } from '@/lib/session';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
@@ -24,7 +24,7 @@ const RECENT_SIGN_IN_MS = 15 * 60 * 1000;
 
 /** The caller's session when they are an operator, else null. */
 async function requireOperator(): Promise<Session | null> {
-  return checkAccess([ROLE_OPERATOR]);
+  return requirePermissions(['organization.sign_in']);
 }
 
 const UNAUTHORIZED = () => NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -33,9 +33,6 @@ interface OidcConfigRequest {
   discoveryEndpoint: string;
   clientId: string;
   clientSecret: string;
-  roleClaim?: string;
-  operatorIdpValue?: string;
-  userIdpValue?: string;
   groupsClaim?: string;
 }
 
@@ -212,9 +209,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       issuer,
       clientId: body.clientId,
       clientSecret: body.clientSecret,
-      roleClaim: body.roleClaim,
-      operatorIdpValue: body.operatorIdpValue || null,
-      userIdpValue: body.userIdpValue || null,
       groupsClaim: body.groupsClaim || null,
     };
 
@@ -292,15 +286,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // environment.
     //
     // Worth a record of its own: this is the one write to this table that
-    // no session authenticated — only the setup secret — and it decides
-    // who can become an operator.
+    // no session authenticated — only the setup secret — and the first
+    // person to sign in through it becomes the administrator (lib/roles.ts).
     logger.warn(
       'the identity provider of this previously unconfigured deployment was set to {issuer} with the setup secret, not by a signed-in person; from now on only an operator may change it',
       {
         component: 'auth/oidc',
         issuer,
         clientId: body.clientId,
-        operatorIdpValue: body.operatorIdpValue || null,
       }
     );
 
@@ -319,10 +312,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 }
 
 export async function GET(): Promise<NextResponse> {
-  // Operator-only, and checked before anything is read. This returns the
-  // issuer, client id and the claim mapping that decides who becomes an
-  // operator — which is the reconnaissance for an attack on POST, so it is
-  // gated even though no secret is in the response.
+  // For whoever looks after sign-in, and checked before anything is read.
+  // This returns the issuer and client id — which is the reconnaissance
+  // for an attack on POST, so it is gated even though no secret is in the
+  // response.
   const operator = await requireOperator();
   if (!operator) return UNAUTHORIZED();
 
@@ -338,9 +331,6 @@ export async function GET(): Promise<NextResponse> {
       configured: true,
       issuer: oidc.issuer,
       clientId: oidc.clientId,
-      roleClaim: oidc.roleClaim,
-      operatorIdpValue: oidc.operatorIdpValue,
-      userIdpValue: oidc.userIdpValue,
       groupsClaim: oidc.groupsClaim,
     });
   } catch (error) {

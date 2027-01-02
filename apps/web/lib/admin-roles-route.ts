@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server';
 import { requirePermissions, signedInRecently } from '@/lib/access';
 import { who } from '@/lib/log-actor';
+import { EVERYTHING } from '@/lib/permissions';
 import { logger } from '@/lib/logger';
 import type { RoleProblem } from '@/lib/roles';
 import type { Session } from '@/lib/session';
@@ -16,7 +17,7 @@ export const refuse = (status: number, error: string, code?: string) =>
 
 /** The administrator making a change, or the refusal to send instead. */
 export async function administratorChanging(what: string): Promise<Session | NextResponse> {
-  const session = await requirePermissions(['organization.manage']);
+  const session = await requirePermissions(['organization.people']);
   if (!session) return refuse(401, 'Unauthorized');
   if (signedInRecently(session)) return session;
   logger.warn(
@@ -29,6 +30,20 @@ export async function administratorChanging(what: string): Promise<Session | Nex
     'reauthentication_required'
   );
 }
+
+/**
+ * Nobody gives, changes or takes back what they do not hold themselves:
+ * someone who looks after people and roles cannot make an administrator,
+ * or unmake one. The refusal to send, or null when all of it is theirs.
+ */
+export function beyondOwn(session: Session, permissions: readonly string[]): NextResponse | null {
+  const held = session.permissions;
+  if (held.includes(EVERYTHING) || permissions.every((one) => held.includes(one))) return null;
+  return refuse(403, 'You can only give or take what you hold yourself.');
+}
+
+/** The refusal for taking Administrator from the last person who can use it. */
+export const LAST_ADMINISTRATOR = 'This is the last administrator. Make another first.';
 
 /** How each reason a role could not be saved or removed is answered. */
 export const ROLE_PROBLEMS: Record<RoleProblem, [number, string]> = {

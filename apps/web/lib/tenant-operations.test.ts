@@ -31,9 +31,6 @@ const OIDC: TenantOidc = {
   issuer: 'https://idp.example.com',
   clientId: 'client-1',
   clientSecret: 'secret-1',
-  roleClaim: 'roles',
-  operatorIdpValue: 'renkei-operator',
-  userIdpValue: 'renkei-user',
   groupsClaim: 'memberOf',
 };
 

@@ -94,7 +94,11 @@ export default async function PersonPage({
           subject={person.subject}
           displayName={person.name}
           roles={roles}
-          held={{ given: person.given, fromIdp: person.fromIdp, external: person.external }}
+          held={{
+            given: person.given,
+            permissions: person.permissions,
+            external: person.external,
+          }}
           editable={!own}
         />
       </section>

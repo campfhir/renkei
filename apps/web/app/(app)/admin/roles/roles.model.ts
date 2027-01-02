@@ -12,7 +12,7 @@ export interface ListedRole {
   name: string;
   /** Permission ids; `*` is every one. */
   permissions: string[];
-  /** `administrator` or `user` for the two built-in roles, else null. */
+  /** `administrator` on the role that holds everything, else null. */
   builtin: string | null;
   /** How many people hold it. */
   holders: number;
@@ -37,7 +37,7 @@ export type RolesAction =
   | { type: 'opened'; id: string }
   | { type: 'closed' }
   | { type: 'nameChanged'; name: string }
-  | { type: 'ticked'; permission: string; on: boolean }
+  | { type: 'permissionsPicked'; permissions: string[] }
   | { type: 'sent' }
   | { type: 'saved'; role: Omit<ListedRole, 'holders'> }
   | { type: 'removed'; id: string }
@@ -50,15 +50,10 @@ export function init(roles: ListedRole[]): RolesState {
 const drafted = (state: RolesState, change: Partial<RoleDraft>): RolesState =>
   state.draft ? { ...state, draft: { ...state.draft, ...change } } : state;
 
-/** The built-in roles first, as the server lists them, then by name. */
+/** Administrator first, as the server lists them, then by name. */
 function inOrder(roles: ListedRole[]): ListedRole[] {
   const rank = (role: ListedRole) => (role.builtin ? 0 : 1);
-  return [...roles].sort(
-    (a, b) =>
-      rank(a) - rank(b) ||
-      (a.builtin ?? '').localeCompare(b.builtin ?? '') ||
-      a.name.localeCompare(b.name)
-  );
+  return [...roles].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 }
 
 export function reducer(state: RolesState, action: RolesAction): RolesState {
@@ -79,14 +74,8 @@ export function reducer(state: RolesState, action: RolesAction): RolesState {
       return { ...state, draft: null };
     case 'nameChanged':
       return drafted(state, { name: action.name, error: null });
-    case 'ticked': {
-      if (!state.draft) return state;
-      const others = state.draft.permissions.filter((held) => held !== action.permission);
-      return drafted(state, {
-        permissions: action.on ? [...others, action.permission] : others,
-        error: null,
-      });
-    }
+    case 'permissionsPicked':
+      return drafted(state, { permissions: action.permissions, error: null });
     case 'sent':
       return drafted(state, { busy: true, error: null });
     case 'saved': {
@@ -124,7 +113,7 @@ export function canSave(state: RolesState): boolean {
   return draft.name.trim() !== stored.name || !same(draft.permissions, stored.permissions);
 }
 
-/** A role someone made can be removed; the two built-in ones stay. */
+/** Any role but Administrator can be removed. */
 export function canRemove(state: RolesState): boolean {
   const { draft } = state;
   if (!draft || draft.busy || draft.id === null) return false;

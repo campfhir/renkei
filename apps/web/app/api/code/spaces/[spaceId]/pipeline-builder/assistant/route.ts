@@ -27,7 +27,7 @@ import { randomUUID } from 'node:crypto';
 import { resolveAgentLlm } from '@renkei/agent-llm';
 import { readPipelineSpec } from '@renkei/ci-blocks';
 import { isRecord } from '@renkei/guards';
-import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
+import { requirePermissions } from '@/lib/access';
 import { jsonError, readJsonBody } from '@/lib/chat/route-support';
 import { preferredChatModelId } from '@/lib/chat/preferred-model';
 import {
@@ -89,7 +89,7 @@ export async function POST(
     );
   }
   const llm = resolved.val;
-  const operator = (await checkAccess([ROLE_OPERATOR])) !== null;
+  const operator = (await requirePermissions(['organization.settings'])) !== null;
   const caller = { subject, origin };
   const space = found.context.space;
   const jobId = randomUUID();

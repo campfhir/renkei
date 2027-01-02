@@ -62,6 +62,7 @@ import { teams } from './teams';
 import { logins } from './logins';
 import { passwordLogins } from './password-logins';
 import { projectInvites } from './project-invites';
+import { accessRequests } from './access-requests';
 import { roles } from './roles';
 import { signInProviders } from './sign-in-providers';
 import { oauthConsents } from './oauth-consents';
@@ -179,6 +180,7 @@ export const DOMAINS = {
   logins,
   passwordLogins,
   projectInvites,
+  accessRequests,
   roles,
   signInProviders,
   oauthConsents,

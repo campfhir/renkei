@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logger } from '@/lib/logger';
-import { PATHNAME_HEADER } from '@/lib/return-path';
+import { METHOD_HEADER, PATHNAME_HEADER } from '@/lib/return-path';
 import { hasMalformedUuidSegment } from '@/lib/uuid';
 import { loggableQuery } from '@/lib/request-log-redaction';
 import { withoutTrailingSlash } from '@/lib/trailing-slash';
@@ -66,6 +66,7 @@ export async function proxy(request: NextRequest) {
     // sent under this name is overwritten, not honoured.
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set(PATHNAME_HEADER, `${pathname}${request.nextUrl.search}`);
+    requestHeaders.set(METHOD_HEADER, request.method);
     return NextResponse.next({ request: { headers: requestHeaders } });
   } catch (error) {
     logger.error(
@@ -83,6 +84,7 @@ export async function proxy(request: NextRequest) {
     // (lib/session.ts) rather than placed by a header of their own.
     const requestHeaders = new Headers(request.headers);
     requestHeaders.delete(PATHNAME_HEADER);
+    requestHeaders.delete(METHOD_HEADER);
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
 }

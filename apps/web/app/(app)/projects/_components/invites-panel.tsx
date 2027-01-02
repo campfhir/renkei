@@ -1,15 +1,26 @@
 'use client';
 
 /**
- * "Invited", on a project's People tab, for its project manager: the
- * people from outside the organization who were asked onto the project
- * and have not yet come. Invite makes a link that works once within a
+ * "Invited", on a project's People tab and on Organization › Invites,
+ * for whoever may invite people: the people from outside the
+ * organization who were asked onto a project and have not yet come.
+ * Someone who may not invite sees nothing here. Invite makes a link that works once within a
  * week; the link is shown when it is made and never again, so a lost one
  * is replaced by a new one. The rules are invites-panel.model.ts's.
  */
 
 import { useEffect, useReducer } from 'react';
-import { Badge, Button, Card, Input, Notice, Select, insetClass } from '@renkei/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Combobox,
+  Input,
+  MultiSelect,
+  Notice,
+  Select,
+  insetClass,
+} from '@renkei/ui';
 import Modal from '@/components/modal';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import {
@@ -18,8 +29,10 @@ import {
   INVITE_ROLE_OPTIONS,
   inviteBody,
   invitesReducer,
+  roleNames,
   rowOffers,
   type Invite,
+  type InvitesLoaded,
 } from './invites-panel.model';
 
 const ROLE_LABEL = new Map(INVITE_ROLE_OPTIONS.map(({ role, label }) => [role, label]));
@@ -34,14 +47,19 @@ interface Made {
 
 const FAILED = 'That did not work. Try again.';
 
-export default function InvitesPanel({ projectId }: { projectId: string }) {
+export default function InvitesPanel({
+  projectId,
+}: {
+  /** The project whose invites these are; absent for every project's, on Organization › Invites. */
+  projectId?: string;
+}) {
   const [state, dispatch] = useReducer(invitesReducer, undefined, initInvites);
-  const base = `/api/projects/${projectId}/invites`;
+  const base = projectId ? `/api/projects/${projectId}/invites` : '/api/admin/invites';
 
   useEffect(() => {
     let current = true;
-    void getJson<{ invites: Invite[] }>(base).then(({ data }) => {
-      if (current && data) dispatch({ type: 'loaded', invites: data.invites });
+    void getJson<InvitesLoaded>(base).then(({ data }) => {
+      if (current && data) dispatch({ type: 'loaded', ...data });
     });
     return () => {
       current = false;
@@ -74,6 +92,7 @@ export default function InvitesPanel({ projectId }: { projectId: string }) {
   }
 
   const { form, link } = state;
+  if (!state.allowed) return null;
   return (
     <Card
       padding="lg"
@@ -105,7 +124,13 @@ export default function InvitesPanel({ projectId }: { projectId: string }) {
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{listed.email}</span>
                   <span className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                    {listed.projectName ? <span>{listed.projectName}</span> : null}
                     {ROLE_LABEL.get(listed.role)}
+                    {roleNames(listed, state.roles).map((name) => (
+                      <Badge key={name} tone="blue" size="sm">
+                        {name}
+                      </Badge>
+                    ))}
                     {listed.expired ? (
                       <Badge tone="amber">Expired</Badge>
                     ) : (
@@ -150,8 +175,20 @@ export default function InvitesPanel({ projectId }: { projectId: string }) {
               onChange={(event) => dispatch({ type: 'emailChanged', email: event.target.value })}
             />
           </label>
+          {state.projects && (
+            <div className="mt-3 flex flex-col gap-1 text-sm font-medium">
+              Project
+              <Combobox
+                label="Project"
+                options={state.projects.map(({ id, name }) => ({ id, label: name }))}
+                value={form.projectId}
+                onChange={(id) => dispatch({ type: 'projectChosen', projectId: id })}
+                placeholder="Choose a project"
+              />
+            </div>
+          )}
           <label className="mt-3 flex flex-col gap-1 text-sm font-medium">
-            Role
+            On the project
             <Select
               value={form.role}
               onChange={(event) => {
@@ -166,6 +203,17 @@ export default function InvitesPanel({ projectId }: { projectId: string }) {
               ))}
             </Select>
           </label>
+          <div className="mt-3 flex flex-col gap-1 text-sm font-medium">
+            Roles
+            <MultiSelect
+              label="Roles"
+              options={state.roles.map(({ id, name }) => ({ id, label: name }))}
+              chosen={form.roleIds}
+              onChange={(roleIds) => dispatch({ type: 'rolesChosen', roleIds })}
+              placeholder="The default for how they sign in"
+              addHint="Add a role"
+            />
+          </div>
           {form.error && (
             <Notice tone="error" className="mt-3">
               {form.error}

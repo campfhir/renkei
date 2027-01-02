@@ -1,3 +1,4 @@
+import { COACH_MARK_TOURS } from './tours';
 import type { CoachAnchor } from './anchors';
 import { isEligible, isSettled, pickAutoStartTour, stateLabel, toursFor } from './select';
 import type { CoachMarkProgressView, CoachMarkTour } from './types';
@@ -68,6 +69,46 @@ describe('toursFor', () => {
       'security',
     ]);
     expect(toursFor(tours, EVERYTHING)).toHaveLength(5);
+  });
+
+  it('leaves out a step about something the person does not have, or rewords it', () => {
+    const tours = [
+      tour({
+        id: 'account',
+        startPath: '/preferences/security',
+        steps: [
+          { id: 'plain', title: 'Plain', body: 'For everyone.' },
+          { id: 'bots', title: 'Your bots', body: 'What bots did.', needs: ['bots.use'] },
+          {
+            id: 'reworded',
+            title: 'Events',
+            body: 'With overrides per bot.',
+            needs: ['bots.use'],
+            otherwise: { body: 'Event by event.' },
+          },
+          { id: 'walks', title: 'Bots', body: 'Their page.', path: '/agents' },
+        ],
+      }),
+    ];
+    const [theirs] = toursFor(tours, ['projects.use']);
+    expect(theirs!.steps.map((step) => [step.id, step.title, step.body])).toEqual([
+      ['plain', 'Plain', 'For everyone.'],
+      ['reworded', 'Events', 'Event by event.'],
+    ]);
+    // Someone who has it all takes the tour as it is written.
+    expect(toursFor(tours, EVERYTHING)[0]).toBe(tours[0]);
+  });
+
+  it('no tour speaks of bots or connectors to someone who has neither', () => {
+    const held = ['projects.use', 'project.read', 'chat.use'];
+    const said = toursFor(COACH_MARK_TOURS, held)
+      .flatMap((entry) => [
+        entry.title,
+        entry.description,
+        ...entry.steps.flatMap((step) => [step.title, step.body]),
+      ])
+      .filter((text) => /\bbots?\b|connector/i.test(text));
+    expect(said).toEqual([]);
   });
 });
 

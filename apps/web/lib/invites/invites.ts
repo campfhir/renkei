@@ -1,11 +1,16 @@
 /**
  * Inviting someone from outside the organization onto a project.
  *
- * A project manager makes an invite: an address it is meant for, one of
- * the three roles an outside person may hold, and a link that works once
- * within seven days. Whoever opens the link and signs in joins the
- * project as the person they signed in as; an account nobody has yet
- * becomes a new person, marked external, with the Guest role. Nothing
+ * Whoever may invite people (`organization.invite`) makes an invite: an
+ * address it is meant for, one of the three roles an outside person may
+ * hold on the project, the organization's roles they will hold, and a
+ * link that works once within seven days. A project manager does not
+ * invite: they add people who can already sign in, and ask an
+ * administrator for anyone else. Whoever opens the link and signs in
+ * joins the project as the person they signed in as; an account nobody
+ * has yet becomes a new person, marked external. They are given the
+ * invite's roles; with none, a new person starts with what the
+ * organization gives a first sign-in the way they came in. Nothing
  * compares the address with the account: the link is the invitation.
  *
  * Only a hash of the link's token is stored, so the link is shown when it
@@ -15,10 +20,9 @@
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { getDataStore, type LoginAccount, type ProjectInviteRecord } from '@renkei/db';
 import { isRecord, isString } from '@renkei/guards';
-import { has } from '@/lib/permissions';
 import { shareProjectKey } from '@/lib/projects/project-keys';
-import { canManagePeople, ROLE_LABEL, type ProjectRole } from '@/lib/projects/roles';
-import { givePersonRoles } from '@/lib/roles';
+import { ROLE_LABEL } from '@/lib/projects/roles';
+import { refreshSessions } from '@/lib/roles';
 import { inviteDelivery } from './delivery';
 
 /** What someone from outside may be on a project: never its manager or product owner. */
@@ -29,8 +33,6 @@ export const isInviteRole = (value: unknown): value is InviteRole =>
 
 export const INVITE_DAYS = 7;
 const INVITE_MS = INVITE_DAYS * 24 * 60 * 60 * 1000;
-/** The `builtin` name of the role a person who arrives by invite starts with. */
-export const GUEST = 'guest';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -49,6 +51,8 @@ export interface InviteView {
   id: string;
   email: string;
   role: InviteRole;
+  /** The organization's roles whoever takes it up is given, by id. */
+  roleIds: string[];
   expiresAt: string;
   expired: boolean;
 }
@@ -58,6 +62,7 @@ export function inviteView(invite: ProjectInviteRecord, now: Date): InviteView {
     id: invite.id,
     email: invite.email,
     role: isInviteRole(invite.role) ? invite.role : 'follower',
+    roleIds: invite.roleIds,
     expiresAt: invite.expiresAt.toISOString(),
     expired: invite.expiresAt <= now,
   };
@@ -66,16 +71,13 @@ export function inviteView(invite: ProjectInviteRecord, now: Date): InviteView {
 type Refusal = { ok: false; status: number; error: string };
 const refuse = (status: number, error: string): Refusal => ({ ok: false, status, error });
 
-/** Who is asking: a person, and their role on the project. */
+/** Who is asking, and the project it is for. That they may is the caller's to have checked. */
 export interface Inviter {
   subject: string;
-  role: ProjectRole;
   project: { id: string; name: string };
 }
 
 export type LinkMade = { ok: true; invite: InviteView; link: string; delivered: boolean } | Refusal;
-
-const ONLY_MANAGERS = refuse(403, 'Only the project manager invites people.');
 
 async function handOver(
   by: Inviter,
@@ -100,25 +102,35 @@ async function handOver(
   return { ok: true, invite: inviteView(invite, now), link, delivered: result.delivered };
 }
 
-/** Make an invite (`{ email, role }`), and hand its link to whatever delivers it. */
+/** The roles an invite names (`roleIds`, absent for none), or null when one is not a role. */
+export async function inviteRoles(body: unknown): Promise<string[] | null> {
+  const asked = isRecord(body) && body.roleIds !== undefined ? body.roleIds : [];
+  if (!Array.isArray(asked) || !asked.every(isString)) return null;
+  const known = new Set((await getDataStore().roles.list()).map((role) => role.id));
+  return asked.every((id) => known.has(id)) ? [...new Set(asked)] : null;
+}
+
+/** Make an invite (`{ email, role, roleIds? }`), and hand its link to whatever delivers it. */
 export async function createInvite(
   by: Inviter,
   body: unknown,
   origin: string,
   now: Date
 ): Promise<LinkMade> {
-  if (!canManagePeople(by.role)) return ONLY_MANAGERS;
   const email = isRecord(body) && isString(body.email) ? body.email.trim() : '';
   if (!EMAIL.test(email) || email.length > 254) return refuse(400, 'Enter an email address.');
   if (!isRecord(body) || !isInviteRole(body.role)) {
     return refuse(400, 'Someone invited is a contributor, a stakeholder or a follower.');
   }
+  const roleIds = await inviteRoles(body);
+  if (!roleIds) return refuse(400, 'There is no such role.');
   const token = newToken();
   const invite = await getDataStore().projectInvites.create({
     id: randomUUID(),
     projectId: by.project.id,
     email,
     role: body.role,
+    roleIds,
     tokenHash: hashToken(token),
     invitedBy: by.subject,
     expiresAt: new Date(now.getTime() + INVITE_MS),
@@ -133,7 +145,6 @@ export async function renewInvite(
   origin: string,
   now: Date
 ): Promise<LinkMade> {
-  if (!canManagePeople(by.role)) return ONLY_MANAGERS;
   const invites = getDataStore().projectInvites;
   const invite = await invites.get(inviteId);
   const token = newToken();
@@ -149,8 +160,8 @@ export async function renewInvite(
 }
 
 /**
- * End an open invite. A project manager ends their project's
- * (`projectId`); an administrator ends any (`projectId` null). Answers
+ * End an open invite: one project's (`projectId`), or any (`projectId`
+ * null). Answers
  * the invite that was ended, or null when there was none open.
  */
 export async function revokeInvite(
@@ -196,8 +207,8 @@ export type Joined =
 /**
  * Put a signed-in person on the project a link invites to, and use the
  * link up. Someone already on the project keeps the role they have, and
- * the link stays good for whoever it was meant for. A person who could
- * not open Projects at all is given the Guest role, so that they can.
+ * the link stays good for whoever it was meant for. They are given the
+ * roles the invite names, beside any they hold.
  */
 export async function joinThroughInvite(
   token: string,
@@ -225,19 +236,12 @@ export async function joinThroughInvite(
   // Not yet, for someone whose encryption key is not set up: their first read shares it.
   if (project) await shareProjectKey(project, invite.invitedBy, subject).catch(() => false);
 
-  if (!has(await store.roles.permissionsOf(subject), 'projects.use')) {
-    const guest = await store.roles.builtin(GUEST);
-    const given = (await store.roles.ofPerson(subject))
-      .filter((held) => !held.fromIdp)
-      .map((held) => held.roleId);
-    if (guest) {
-      await givePersonRoles({
-        subject,
-        roleIds: [...given, guest.id],
-        by: invite.invitedBy,
-        at: now,
-      });
-    }
+  // A role removed since the invite was made is not given.
+  const known = new Set((await store.roles.list()).map((role) => role.id));
+  const roleIds = invite.roleIds.filter((id) => known.has(id));
+  if (roleIds.length > 0) {
+    await store.roles.add({ subject, roleIds, by: invite.invitedBy, at: now });
+    await refreshSessions([subject]);
   }
   return { ...joined, role: invite.role, already: false };
 }

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, cardClass } from '@renkei/ui';
-import { PERMISSIONS } from '@/lib/permissions';
+import { PERMISSION_CHECKLIST } from '@/lib/permissions';
 import { RoleDialog, useRoles } from '../roles';
 import { canRemove, canSave, holdsEverything, type ListedRole } from '../roles.model';
 
@@ -20,7 +20,10 @@ export default function RoleHeader({ role: initial }: { role: ListedRole }) {
   });
   const role = state.roles[0] ?? initial;
   const everything = holdsEverything(role);
-  const held = PERMISSIONS.filter(({ id }) => role.permissions.includes(id));
+  const held = PERMISSION_CHECKLIST.map((group) => ({
+    group: group.group,
+    permissions: group.permissions.filter(({ id }) => role.permissions.includes(id)),
+  })).filter((group) => group.permissions.length > 0);
 
   return (
     <>
@@ -50,13 +53,20 @@ export default function RoleHeader({ role: initial }: { role: ListedRole }) {
         ) : held.length === 0 ? (
           <p className="text-sm text-gray-600 dark:text-gray-400">Nothing</p>
         ) : (
-          <ul className="flex flex-wrap gap-1.5">
-            {held.map(({ id, label }) => (
-              <li key={id}>
-                <Badge tone="blue">{label}</Badge>
-              </li>
+          <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+            {held.map(({ group, permissions }) => (
+              <div key={group}>
+                <dt className="font-medium">{group}</dt>
+                <dd className="mt-1 flex flex-wrap gap-1.5">
+                  {permissions.map(({ id, label }) => (
+                    <Badge key={id} tone="blue">
+                      {label}
+                    </Badge>
+                  ))}
+                </dd>
+              </div>
             ))}
-          </ul>
+          </dl>
         )}
       </section>
       {state.draft && (

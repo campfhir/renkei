@@ -2987,11 +2987,8 @@ exports[`scenarios: m-r oidcConfig.createIfAbsent: first write wins 1`] = `
   {
     "clientId": "renkei-2",
     "clientSecret": "sealed-2",
-    "groupsClaim": null,
+    "groupsClaim": "groups",
     "issuer": "https://other.example.test",
-    "operatorIdpValue": null,
-    "roleClaim": "roles",
-    "userIdpValue": "users",
   },
 ]
 `;
@@ -3004,62 +3001,35 @@ exports[`scenarios: m-r oidcConfig.get: the configured row 1`] = `
   "clientSecret": "sealed-1",
   "groupsClaim": "groups",
   "issuer": "https://idp.example.test",
-  "operatorIdpValue": "ops",
-  "roleClaim": "roles",
-  "userIdpValue": null,
 }
 `;
 
-exports[`scenarios: m-r oidcConfig.getRoleMapping: exact, case-sensitive role names 1`] = `
-[
-  "renkei-operator",
-  "renkei-user",
-  null,
-]
-`;
-
-exports[`scenarios: m-r oidcConfig.save: inserts, then replaces fields; an undefined role claim keeps the stored one 1`] = `
+exports[`scenarios: m-r oidcConfig.save: inserts, then replaces fields 1`] = `
 [
   {
     "clientId": "renkei-2",
     "clientSecret": "sealed-2",
     "groupsClaim": null,
     "issuer": "https://other.example.test",
-    "operatorIdpValue": null,
-    "roleClaim": null,
-    "userIdpValue": "users",
   },
   {
     "clientId": "renkei-2",
     "clientSecret": "sealed-2",
-    "groupsClaim": null,
+    "groupsClaim": "groups",
     "issuer": "https://x.example.test",
-    "operatorIdpValue": null,
-    "roleClaim": "roles",
-    "userIdpValue": "users",
   },
   {
     "clientId": "renkei-2",
     "clientSecret": "sealed-3",
     "groupsClaim": null,
     "issuer": "https://other.example.test",
-    "operatorIdpValue": null,
-    "roleClaim": "roles",
-    "userIdpValue": "users",
   },
-]
-`;
-
-exports[`scenarios: m-r oidcConfig.setRoleMapping: adds a role, replaces an existing one 1`] = `
-[
-  "renkei-user",
-  "renkei-user",
 ]
 `;
 
 exports[`scenarios: m-r oidcConfig.updateClaims: nothing to update 1`] = `false`;
 
-exports[`scenarios: m-r oidcConfig.updateClaims: replaces the mapping only; false with no row 1`] = `
+exports[`scenarios: m-r oidcConfig.updateClaims: replaces the groups claim only 1`] = `
 [
   true,
   {
@@ -3067,9 +3037,6 @@ exports[`scenarios: m-r oidcConfig.updateClaims: replaces the mapping only; fals
     "clientSecret": "sealed-1",
     "groupsClaim": "grp",
     "issuer": "https://idp.example.test",
-    "operatorIdpValue": "operators",
-    "roleClaim": null,
-    "userIdpValue": "users",
   },
 ]
 `;
@@ -4443,6 +4410,7 @@ exports[`scenarios: m-r projectInvites.accept: an open invite is taken once; an 
     "revokedAt": null,
     "revokedBy": null,
     "role": "contributor",
+    "roleIds": [],
   },
 }
 `;
@@ -4462,6 +4430,9 @@ exports[`scenarios: m-r projectInvites.create: a new invite, open 1`] = `
   "revokedAt": null,
   "revokedBy": null,
   "role": "stakeholder",
+  "roleIds": [
+    "00000000-0000-4000-8000-0000000000a1",
+  ],
 }
 `;
 
@@ -4493,6 +4464,7 @@ exports[`scenarios: m-r projectInvites.get: an invite, and an id nothing has 1`]
     "revokedAt": null,
     "revokedBy": null,
     "role": "contributor",
+    "roleIds": [],
   },
   null,
 ]
@@ -4573,6 +4545,7 @@ exports[`scenarios: m-r projectInvites.revoke: an open invite is ended, an expir
     },
     "revokedBy": "root",
     "role": "contributor",
+    "roleIds": [],
   },
   "taken": false,
 }
@@ -5813,6 +5786,13 @@ exports[`scenarios: m-r projects.listRisks: by project, oldest first, each with 
   ],
   [],
   [],
+]
+`;
+
+exports[`scenarios: m-r projects.listRunningNames: every running project by name; a closed one is left out 1`] = `
+[
+  "Move",
+  "Portal",
 ]
 `;
 
@@ -9277,20 +9257,33 @@ exports[`scenarios: m-r resourceKeys.wrappings: every wrapping of the keys asked
 ]
 `;
 
-exports[`scenarios: m-r roles.builtin: a built-in role by what it is, and a name that is none 1`] = `
+exports[`scenarios: m-r roles.add: gives roles beside the ones held; one held already is left as it was 1`] = `
 [
-  "00000000-0000-4000-8000-000000000001",
-  null,
+  [
+    {
+      "roleId": "00000000-0000-4000-8000-000000000002",
+      "subject": "bob",
+    },
+    {
+      "roleId": "00000000-0000-4000-8000-000000000003",
+      "subject": "bob",
+    },
+  ],
+  [],
 ]
 `;
+
+exports[`scenarios: m-r roles.administrator: none where it was never made 1`] = `null`;
+
+exports[`scenarios: m-r roles.administrator: the role that holds everything 1`] = `"00000000-0000-4000-8000-000000000001"`;
 
 exports[`scenarios: m-r roles.create: makes a role; refuses a name another has 1`] = `
 {
   "all": [
     "Administrator",
-    "User",
     "Project guest",
     "Reader",
+    "User",
   ],
   "made": true,
   "reader": {
@@ -9331,31 +9324,19 @@ exports[`scenarios: m-r roles.get: a role, and an id nothing has 1`] = `
 ]
 `;
 
-exports[`scenarios: m-r roles.give: replaces what an administrator gave and leaves what the identity provider gave 1`] = `
+exports[`scenarios: m-r roles.give: replaces the roles a person holds, each once; none leaves them with none 1`] = `
 [
   [
     {
-      "fromIdp": true,
-      "roleId": "00000000-0000-4000-8000-000000000002",
-      "subject": "ann",
-    },
-    {
-      "fromIdp": false,
       "roleId": "00000000-0000-4000-8000-000000000003",
       "subject": "ann",
     },
   ],
-  [
-    {
-      "fromIdp": true,
-      "roleId": "00000000-0000-4000-8000-000000000002",
-      "subject": "cy",
-    },
-  ],
+  [],
 ]
 `;
 
-exports[`scenarios: m-r roles.holders: each holder once, whichever source gave it 1`] = `
+exports[`scenarios: m-r roles.holders: who holds a role, by subject; nobody for a role that is none 1`] = `
 [
   [
     "ann",
@@ -9365,7 +9346,7 @@ exports[`scenarios: m-r roles.holders: each holder once, whichever source gave i
 ]
 `;
 
-exports[`scenarios: m-r roles.list: the built-in roles first, then by name 1`] = `
+exports[`scenarios: m-r roles.list: Administrator first, then by name 1`] = `
 [
   {
     "builtin": "administrator",
@@ -9373,21 +9354,6 @@ exports[`scenarios: m-r roles.list: the built-in roles first, then by name 1`] =
     "name": "Administrator",
     "permissions": [
       "*",
-    ],
-    "tokenLimitMonthly": null,
-    "tokenLimitWeekly": null,
-    "updatedAt": {
-      "$date": "2029-12-01T00:00:00.000Z",
-    },
-    "updatedBy": null,
-  },
-  {
-    "builtin": "user",
-    "id": "00000000-0000-4000-8000-000000000002",
-    "name": "User",
-    "permissions": [
-      "chat.use",
-      "projects.use",
     ],
     "tokenLimitMonthly": null,
     "tokenLimitWeekly": null,
@@ -9410,58 +9376,79 @@ exports[`scenarios: m-r roles.list: the built-in roles first, then by name 1`] =
     },
     "updatedBy": null,
   },
+  {
+    "builtin": null,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "name": "User",
+    "permissions": [
+      "chat.use",
+      "projects.use",
+    ],
+    "tokenLimitMonthly": null,
+    "tokenLimitWeekly": null,
+    "updatedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "updatedBy": null,
+  },
 ]
 `;
 
-exports[`scenarios: m-r roles.listPeople: everyone’s roles, by subject then role, a given one before the identity provider’s 1`] = `
+exports[`scenarios: m-r roles.listPeople: everyone’s roles, by subject then role 1`] = `
 [
   {
-    "fromIdp": false,
     "roleId": "00000000-0000-4000-8000-000000000001",
     "subject": "ann",
   },
   {
-    "fromIdp": true,
     "roleId": "00000000-0000-4000-8000-000000000002",
     "subject": "ann",
   },
   {
-    "fromIdp": false,
     "roleId": "00000000-0000-4000-8000-000000000003",
     "subject": "bob",
   },
   {
-    "fromIdp": false,
-    "roleId": "00000000-0000-4000-8000-000000000002",
-    "subject": "cy",
-  },
-  {
-    "fromIdp": true,
     "roleId": "00000000-0000-4000-8000-000000000002",
     "subject": "cy",
   },
 ]
 `;
 
-exports[`scenarios: m-r roles.ofPerson: one person’s roles from both sources; none for someone unknown 1`] = `
+exports[`scenarios: m-r roles.listPersonPermissions: everyone’s own permissions, by subject then permission 1`] = `
+[
+  {
+    "permission": "chat.use",
+    "subject": "bob",
+  },
+  {
+    "permission": "project.risks",
+    "subject": "bob",
+  },
+  {
+    "permission": "chat.use",
+    "subject": "cy",
+  },
+]
+`;
+
+exports[`scenarios: m-r roles.ofPerson: one person’s roles; none for someone unknown 1`] = `
 [
   [
     {
-      "fromIdp": false,
-      "roleId": "00000000-0000-4000-8000-000000000002",
-      "subject": "cy",
+      "roleId": "00000000-0000-4000-8000-000000000001",
+      "subject": "ann",
     },
     {
-      "fromIdp": true,
       "roleId": "00000000-0000-4000-8000-000000000002",
-      "subject": "cy",
+      "subject": "ann",
     },
   ],
   [],
 ]
 `;
 
-exports[`scenarios: m-r roles.permissionsOf: what a person’s roles add up to, each permission once; nothing for someone with no role 1`] = `
+exports[`scenarios: m-r roles.permissionsOf: what a person’s roles and their own permissions add up to, each once; nothing for someone with neither 1`] = `
 {
   "ann": [
     "*",
@@ -9469,6 +9456,8 @@ exports[`scenarios: m-r roles.permissionsOf: what a person’s roles add up to, 
     "projects.use",
   ],
   "bob": [
+    "chat.use",
+    "project.risks",
     "projects.use",
   ],
   "cy": [
@@ -9477,6 +9466,16 @@ exports[`scenarios: m-r roles.permissionsOf: what a person’s roles add up to, 
   ],
   "dee": [],
 }
+`;
+
+exports[`scenarios: m-r roles.personPermissions: one person’s own permissions; none for someone given none 1`] = `
+[
+  [
+    "chat.use",
+    "project.risks",
+  ],
+  [],
+]
 `;
 
 exports[`scenarios: m-r roles.remove: a removed role is taken off the bots opened to it, and only off those 1`] = `
@@ -9499,7 +9498,7 @@ exports[`scenarios: m-r roles.remove: a removed role is taken off the bots opene
 }
 `;
 
-exports[`scenarios: m-r roles.remove: takes the role from whoever held it; a built-in role stays 1`] = `
+exports[`scenarios: m-r roles.remove: takes the role from whoever held it; Administrator stays 1`] = `
 {
   "bob": [],
   "builtin": false,
@@ -9512,28 +9511,23 @@ exports[`scenarios: m-r roles.remove: takes the role from whoever held it; a bui
 }
 `;
 
-exports[`scenarios: m-r roles.setFromIdp: replaces what the identity provider gave and leaves what an administrator gave 1`] = `
-[
-  [
-    {
-      "fromIdp": false,
-      "roleId": "00000000-0000-4000-8000-000000000001",
-      "subject": "ann",
-    },
+exports[`scenarios: m-r roles.setPersonPermissions: replaces a person’s own permissions and leaves their roles; none clears them 1`] = `
+{
+  "bob": [
+    "project.files",
+    "project.risks",
   ],
-  [
-    {
-      "fromIdp": true,
-      "roleId": "00000000-0000-4000-8000-000000000002",
-      "subject": "bob",
-    },
-    {
-      "fromIdp": false,
-      "roleId": "00000000-0000-4000-8000-000000000003",
-      "subject": "bob",
-    },
+  "bobMayDo": [
+    "project.files",
+    "project.risks",
+    "projects.use",
   ],
-]
+  "cy": [],
+  "cyMayDo": [
+    "chat.use",
+    "projects.use",
+  ],
+}
 `;
 
 exports[`scenarios: m-r roles.setTokenLimits: a role’s limits for the week and the month, either left unset; no such role is false 1`] = `
@@ -9555,7 +9549,7 @@ exports[`scenarios: m-r roles.setTokenLimits: a role’s limits for the week and
   "set": true,
   "unknown": false,
   "user": {
-    "builtin": "user",
+    "builtin": null,
     "id": "00000000-0000-4000-8000-000000000002",
     "name": "User",
     "permissions": [

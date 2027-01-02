@@ -82,10 +82,7 @@ else
     -d "{
       \"discoveryEndpoint\": \"$PLATFORM_OIDC_DISCOVERY_ENDPOINT\",
       \"clientId\": \"$PLATFORM_OIDC_CLIENT_ID\",
-      \"clientSecret\": \"$PLATFORM_OIDC_CLIENT_SECRET\",
-      \"roleClaim\": \"roles\",
-      \"operatorIdpValue\": \"renkei-operator\",
-      \"userIdpValue\": \"renkei-user\"
+      \"clientSecret\": \"$PLATFORM_OIDC_CLIENT_SECRET\"
     }")
 
   if echo "$OIDC_RESPONSE" | grep -q "success"; then

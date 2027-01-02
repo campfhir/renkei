@@ -95,6 +95,15 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         .execute();
       return rows.map(projectFromRow);
     },
+    async listRunningNames() {
+      return db()
+        .selectFrom('projects')
+        .select(['id', 'name'])
+        .where('closed_as', 'is', null)
+        .orderBy('name')
+        .orderBy('id')
+        .execute();
+    },
     async create(project) {
       return db()
         .transaction()

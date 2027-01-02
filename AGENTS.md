@@ -219,23 +219,51 @@ screenshot, a phone-width pass); its form's rules are
 
 What a person may do is theirs, whichever way they signed in: they hold
 roles, a role is a name and a list of permissions (data, edited on
-Organization › Roles), and a session carries what those add up to.
+Organization › Roles), they may hold permissions of their own beside
+them (Organization › Access, a person's page), and a session carries
+what those add up to. Permissions only add: nothing takes one away but
+removing it where it was given, or deactivating the person.
 
 - **The catalogue is `lib/permissions.ts`.** A permission means something
-  only where code asks for it, so it is code: an id, a label, a group. A
-  finer rule is a new entry there and a call below, nothing else.
+  only where code asks for it, so it is code: an id, a label, a group. The
+  groups are how they are ticked, one at a time or a group at once
+  (`components/permission-checklist.model.ts`). A finer rule is a new
+  entry there and a call below, nothing else.
 - **Ask with `requirePermissions([...])`** (`lib/access.ts`): the signed-in
   person, when they hold every permission named, else null. `can(session,
 ...)` for a session already in hand. A server action, which cannot be
   placed by its address, asks with `getSessionWith(permission)`.
-  `checkAccess([ROLE_OPERATOR])` is the older form and still answers: an
-  operator is whoever holds `organization.manage`.
+  `checkAccess([ROLE_OPERATOR])` is the older form and still answers for
+  whoever runs any part of the organization; a new handler names its
+  permission.
 - **Every address asks for one.** The session guards refuse a page or
   route whose permission the person lacks, by its first path segment
-  (`PERMISSION_OF_SEGMENT`); `lib/route-auth-coverage.test.ts` fails a new
-  top-level page or route until it is placed there.
+  (`PERMISSION_OF_SEGMENT`); under Organization each section asks for its
+  own (`ORGANIZATION_SECTIONS`), and a write that needs more than its
+  address is a rule in `PERMISSION_OF_WRITE`.
+  `lib/route-auth-coverage.test.ts` fails a new top-level page or route
+  until it is placed there.
+- **Nobody gives what they do not hold** (`beyondOwn`,
+  `lib/admin-roles-route.ts`), Administrator is the one role that is not
+  edited, and the last person holding it keeps it.
+- **Who someone is when they first sign in** is the roles the
+  organization set for that way of signing in (Organization › Sign-in,
+  `signInDefaultRoles`); an invite carries the roles its newcomer gets
+  (`lib/invites/`), and only someone who may invite makes one.
+- **Inside a project or a space the organization sets the ceiling.** A
+  project role needs a set of `project.*` permissions and a space grant a
+  set of `space.*` (`lib/projects/ceiling.ts`, `lib/chat/space-ceiling.ts`):
+  a project manager or a space's owner gives a role only within what the
+  person holds, someone narrowed later acts as the highest role they still
+  reach, and what is missing is asked of an administrator
+  (`lib/access-requests.ts`, Organization › Requests).
+- **A deactivated person holds nothing** and cannot be shared to; they
+  stay listed where they were, marked inactive, until reactivated.
 - **Nothing decides by how someone signed in**, or by `external`, which is
   a fact about a person and grants nothing.
+- **A tour speaks only of what the person has**: a step says what it
+  `needs` and is left out or reworded (`otherwise`) without it
+  (`lib/coach-marks/select.ts`).
 
 # Type guards: `@renkei/guards`
 

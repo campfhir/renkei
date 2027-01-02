@@ -49,9 +49,10 @@ export interface IdentityStore {
   /**
    * The person signed in or used a session at `at`: they are seen, and
    * webhooks stopped for their absence may start again. Someone
-   * deactivated stays stopped.
+   * deactivated stays stopped. True when this is the first time they
+   * were ever seen, false after that and for nobody known.
    */
-  markSeen(subject: string, at: Date): Promise<void>;
+  markSeen(subject: string, at: Date): Promise<boolean>;
   /**
    * When each person was last seen, by subject: the later of what
    * `markSeen` recorded and their newest session use. Null for someone

@@ -15,6 +15,8 @@
  */
 
 export const PATHNAME_HEADER = 'x-renkei-pathname';
+/** The request's method, beside its address: a write can ask for more than a read (lib/permissions.ts). */
+export const METHOD_HEADER = 'x-renkei-method';
 
 /**
  * The candidate when it is a path on this origin, null otherwise.

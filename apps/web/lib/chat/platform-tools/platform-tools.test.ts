@@ -5,6 +5,9 @@
  * else.
  */
 
+// The ceiling a person's roles put on projects and spaces is its own test (lib/ceilings.db.test.ts).
+jest.mock('@/lib/held', () => ({ heldBy: async () => ['*'] }));
+
 import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';

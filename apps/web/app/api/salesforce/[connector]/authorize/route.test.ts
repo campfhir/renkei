@@ -12,7 +12,7 @@
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/access', () => ({
-  checkAccess: jest.fn(async () => ({ subject: 'ops@example.com' })),
+  requirePermissions: jest.fn(async () => ({ subject: 'ops@example.com' })),
   ROLE_OPERATOR: 'renkei-operator',
 }));
 

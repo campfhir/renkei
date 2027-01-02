@@ -15,6 +15,11 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
     steps: [
       {
         id: 'what',
+        needs: ['bots.use'],
+        otherwise: {
+          title: 'What changed',
+          body: 'A decision that needs you, a deliverable handed in, something shared with you: the things that changed something, not every step along the way. Each card links to what it is about.',
+        },
         title: 'What your bots did',
         body: 'A bot’s task that finished or failed, a ticket filed, a message sent, a chat or bot shared with you: the things that changed something, not every step along the way. Each card links to what it is about.',
       },
@@ -23,6 +28,10 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
         title: 'Choose what appears',
         target: 'notifications-preferences-link',
         placement: 'bottom',
+        needs: ['bots.use'],
+        otherwise: {
+          body: 'Which events reach you, and where — here, by email, or in WebEx — is set under Preferences, event by event.',
+        },
         body: 'Which events reach you, and where — here, by email, or in WebEx — is set under Preferences, event by event, with overrides per bot.',
       },
       {
@@ -51,6 +60,10 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
         title: 'Find a setting',
         target: 'prefs-sections',
         placement: 'auto',
+        needs: ['chat.use', 'connectors.use'],
+        otherwise: {
+          body: 'Preferences is grouped into sections: how it looks, notifications, and your account. Each section saves on its own.',
+        },
         body: 'Preferences is grouped into sections: how it looks, your chats and prompt libraries, your connectors and what the tools may do, notifications, and your account, with what chats remember about you. Each section saves on its own.',
       },
       {
@@ -67,6 +80,7 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
         target: 'prefs-default-tools',
         path: '/preferences/chats',
         placement: 'auto',
+        needs: ['connectors.use'],
         body: 'The connectors a fresh chat may use. With Bitbucket or GitHub connected, code spaces have their own set under Code spaces. Any chat can still narrow its own.',
       },
       {
@@ -91,6 +105,10 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
         target: 'prefs-notifications',
         path: '/preferences/notifications',
         placement: 'auto',
+        needs: ['bots.use'],
+        otherwise: {
+          body: 'Event by event: in the app, by email, or in WebEx. Choose where pop-ups appear.',
+        },
         body: 'Event by event: in the app, by email, or in WebEx. Override any of it for a particular bot, and choose where pop-ups appear.',
       },
     ],
@@ -132,7 +150,7 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
     area: 'Your account',
     version: 1,
     title: 'Usage',
-    description: 'Your tokens, your bots’ tasks and tool calls over time.',
+    description: 'Your tokens, tasks and tool calls over time.',
     startPath: '/activity',
     autoStart: true,
     requires: ['utilization-period'],
@@ -143,6 +161,8 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
         title: 'Pick a window',
         target: 'utilization-period',
         placement: 'bottom',
+        needs: ['bots.use'],
+        otherwise: { body: 'The window to look at, for what your own chats have used.' },
         body: 'The same windows as the Tools page, for what your own chats and bots have used.',
       },
       {
@@ -150,6 +170,8 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
         title: 'What it adds up to',
         target: 'utilization-stats',
         placement: 'bottom',
+        needs: ['bots.use'],
+        otherwise: { body: 'Tokens spent and tool calls, over the window you picked.' },
         body: 'Tokens spent, bots’ tasks, tool calls, and tokens per task — the number to watch when a bot grows expensive.',
       },
     ],

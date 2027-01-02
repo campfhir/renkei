@@ -4,7 +4,7 @@ export interface RoleRecord {
   name: string;
   /** Permission ids from the web app's catalogue; `*` is every one. */
   permissions: string[];
-  /** `administrator` or `user` for the two roles every deployment has, else null. */
+  /** `administrator` on the one role the app knows by name, which holds everything; else null. */
   builtin: string | null;
   /** The most tokens its holders may spend in a week and in a month; null sets none. */
   tokenLimitWeekly: number | null;
@@ -19,20 +19,24 @@ export interface RoleTokenLimits {
   monthly: number | null;
 }
 
-/** One role a person holds, and where it came from. */
+/** One role a person holds. */
 export interface PersonRoleRecord {
   subject: string;
   roleId: string;
-  /** The identity provider's claim gave it at the person's last sign-in through it. */
-  fromIdp: boolean;
+}
+
+/** One permission a person holds of their own, beside their roles'. */
+export interface PersonPermissionRecord {
+  subject: string;
+  permission: string;
 }
 
 export interface RoleStore {
-  /** Every role: the built-in ones first, then by name. */
+  /** Every role: Administrator first, then by name. */
   list(): Promise<RoleRecord[]>;
   get(id: string): Promise<RoleRecord | null>;
-  /** One of the two roles every deployment has, by its `builtin` name. */
-  builtin(name: string): Promise<RoleRecord | null>;
+  /** The role that holds everything. */
+  administrator(): Promise<RoleRecord | null>;
   /** False when another role has the name. */
   create(role: {
     id: string;
@@ -51,7 +55,7 @@ export interface RoleStore {
   }): Promise<boolean>;
   /**
    * Removes a role, takes it from everyone who held it and from the bots
-   * opened to it. A built-in role stays: false.
+   * opened to it. Administrator stays: false.
    */
   remove(id: string): Promise<boolean>;
 
@@ -68,16 +72,31 @@ export interface RoleStore {
    */
   tokenLimitsOf(subject: string): Promise<RoleTokenLimits>;
 
-  /** Everyone's roles, by subject, then role, a given one before the identity provider's. */
+  /** Everyone's roles, by subject, then role. */
   listPeople(): Promise<PersonRoleRecord[]>;
-  /** One person's roles, by role, a given one before the identity provider's. */
+  /** One person's roles, by role. */
   ofPerson(subject: string): Promise<PersonRoleRecord[]>;
-  /** Who holds a role, by either source, by subject, each once. */
+  /** Who holds a role, by subject. */
   holders(roleId: string): Promise<string[]>;
-  /** The permissions a person's roles add up to, each once, ascending. */
+  /**
+   * What a person may do: the permissions their roles add up to and the
+   * ones they hold of their own, each once, ascending.
+   */
   permissionsOf(subject: string): Promise<string[]>;
-  /** Replace the roles an administrator gave a person; the identity provider's stay. */
-  give(given: { subject: string; roleIds: string[]; by: string; at: Date }): Promise<void>;
-  /** Replace the roles the identity provider gives a person; an administrator's stay. */
-  setFromIdp(subject: string, roleIds: string[], at: Date): Promise<void>;
+  /** Replace the roles a person holds. */
+  give(given: { subject: string; roleIds: string[]; by: string | null; at: Date }): Promise<void>;
+  /** Give a person these roles beside the ones they hold; one held already stays as it was. */
+  add(given: { subject: string; roleIds: string[]; by: string | null; at: Date }): Promise<void>;
+
+  /** Everyone's own permissions, by subject, then permission. */
+  listPersonPermissions(): Promise<PersonPermissionRecord[]>;
+  /** The permissions a person holds of their own, ascending. */
+  personPermissions(subject: string): Promise<string[]>;
+  /** Replace the permissions a person holds of their own; one kept keeps who gave it and when. */
+  setPersonPermissions(given: {
+    subject: string;
+    permissions: string[];
+    by: string | null;
+    at: Date;
+  }): Promise<void>;
 }

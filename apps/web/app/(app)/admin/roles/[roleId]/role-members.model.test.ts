@@ -7,26 +7,17 @@ import {
   type Member,
 } from './role-members.model';
 
-const member = (subject: string, given: boolean, fromProvider: boolean): Member => ({
-  subject,
-  name: subject,
-  email: null,
-  given,
-  fromProvider,
-});
-const ada = member('ada', true, false);
-const grace = member('grace', false, true);
-const both = member('both', true, true);
+const member = (subject: string): Member => ({ subject, name: subject, email: null });
+const ada = member('ada');
+const grace = member('grace');
 
 describe('who holds a role', () => {
-  it('offers everyone but those already given it and the administrator looking', () => {
-    expect(notAddable([ada, grace, both], 'root')).toEqual(['ada', 'both', 'root']);
+  it('offers everyone but those who hold it and the administrator looking', () => {
+    expect(notAddable([ada, grace], 'root')).toEqual(['ada', 'grace', 'root']);
   });
 
-  it('a role an administrator gave can be taken back; the provider’s and one’s own cannot', () => {
+  it('can be taken back from anyone but oneself', () => {
     expect(canRemove(ada, 'root')).toBe(true);
-    expect(canRemove(both, 'root')).toBe(true);
-    expect(canRemove(grace, 'root')).toBe(false);
     expect(canRemove(ada, 'ada')).toBe(false);
   });
 

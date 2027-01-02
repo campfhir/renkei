@@ -1,5 +1,5 @@
 import { getSessionFromCookies, type Session } from '@/lib/session';
-import { hasAll, type Permission } from '@/lib/permissions';
+import { has, hasAll, ORGANIZATION, type Asked } from '@/lib/permissions';
 
 /**
  * The one place the app asks whether someone may do a thing.
@@ -11,9 +11,11 @@ import { hasAll, type Permission } from '@/lib/permissions';
  * permission in the catalogue and a call here, nothing more.
  *
  * `checkAccess` is the older form, by the two role names there were
- * before roles were data: an operator is now whoever holds
- * `organization.manage`, a user whoever holds any permission
- * (`legacyRoles`). Routes that ask by name keep working, and move to
+ * before roles were data: under Organization an operator is whoever holds
+ * any Organization permission (`organization.manage` asks exactly that,
+ * and the address says which part: lib/permissions.ts); a user is whoever
+ * holds any permission (`legacyRoles`). Outside Organization, ask for the
+ * permission itself. Routes that ask by name keep working, and move to
  * `requirePermissions` as each needs a finer answer.
  *
  * checkAccess is async on purpose, beyond the cookie read: it is the seam
@@ -34,11 +36,16 @@ export const ROLE_USER = 'renkei-user';
 export async function checkAccess(allowedRoles: readonly string[]): Promise<Session | null> {
   const session = await getSessionFromCookies();
   if (!session) return null;
-  return allowedRoles.some((role) => session.roles.includes(role)) ? session : null;
+  if (allowedRoles.some((role) => session.roles.includes(role))) return session;
+  // Under Organization the address has already asked for that part's own
+  // permission (lib/session.ts), so an operator there is whoever runs any part.
+  return allowedRoles.includes(ROLE_OPERATOR) && has(session.permissions, ORGANIZATION)
+    ? session
+    : null;
 }
 
 /** Whether a session's person holds every permission asked for. */
-export function can(session: Session | null, ...required: Permission[]): boolean {
+export function can(session: Session | null, ...required: Asked[]): boolean {
   return session !== null && hasAll(session.permissions, required);
 }
 
@@ -47,7 +54,7 @@ export function can(session: Session | null, ...required: Permission[]): boolean
  * permissions, null otherwise: callers fail closed on null (401 for
  * routes, redirect for pages).
  */
-export async function requirePermissions(required: readonly Permission[]): Promise<Session | null> {
+export async function requirePermissions(required: readonly Asked[]): Promise<Session | null> {
   const session = await getSessionFromCookies();
   return session && hasAll(session.permissions, required) ? session : null;
 }

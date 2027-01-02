@@ -4,6 +4,8 @@
  * drift apart.
  */
 
+import { mayUse } from '@/lib/permissions';
+
 /** The icon an area shows in the console's sidebar: names in components/icons.tsx's ICONS. */
 export type AdminAreaIcon =
   | 'plug'
@@ -48,6 +50,20 @@ export interface AdminArea {
 export interface AdminSection {
   label: string;
   areas: AdminArea[];
+}
+
+/**
+ * The areas someone holding these permissions may open, by section; a
+ * section with none left is dropped. Each area asks for the permission
+ * of its own part of Organization (lib/permissions.ts).
+ */
+export function adminSectionsFor(held: readonly string[]): AdminSection[] {
+  return adminSections()
+    .map((section) => ({
+      ...section,
+      areas: section.areas.filter((area) => mayUse(held, area.href)),
+    }))
+    .filter((section) => section.areas.length > 0);
 }
 
 /**
@@ -227,7 +243,13 @@ export function adminSections(): AdminSection[] {
           href: `${admin}/invites`,
           icon: 'send',
           label: 'Invites',
-          detail: 'Open invites onto projects, for people outside the organization.',
+          detail: 'Invite people from outside the organization onto a project, with their roles.',
+        },
+        {
+          href: `${admin}/requests`,
+          icon: 'flag',
+          label: 'Requests',
+          detail: 'What project managers and space owners have asked for someone to be allowed.',
         },
         {
           href: `${admin}/sign-in`,

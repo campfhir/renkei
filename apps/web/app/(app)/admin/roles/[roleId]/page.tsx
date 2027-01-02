@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
  */
 export default async function RolePage({ params }: { params: Promise<{ roleId: string }> }) {
   const { roleId } = await params;
-  const session = await requirePermissions(['organization.manage']);
+  const session = await requirePermissions(['organization.people']);
   if (!session) redirect('/admin');
   if (!isUuid(roleId)) notFound();
   const store = getDataStore();
@@ -38,11 +38,7 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
       subject: row.subject,
       name: identity?.displayName || identity?.email || row.subject,
       email: identity?.email ?? null,
-      given: false,
-      fromProvider: false,
     };
-    if (row.fromIdp) member.fromProvider = true;
-    else member.given = true;
     members.set(row.subject, member);
   }
   const listed = [...members.values()].sort(

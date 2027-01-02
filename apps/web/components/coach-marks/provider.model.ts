@@ -236,8 +236,8 @@ export function decideStart(input: {
 
   let clearPending = false;
   if (pending) {
-    const requested = tours.find((tour) => tour.id === pending.id);
-    if (!requested || !toursFor(tours, held).includes(requested)) {
+    const requested = toursFor(tours, held).find((tour) => tour.id === pending.id);
+    if (!requested) {
       clearPending = true;
     } else if (pending.explicit || isEligible(requested, path, mounted)) {
       return { kind: 'requested', tour: requested, clearQuery: pending.explicit };

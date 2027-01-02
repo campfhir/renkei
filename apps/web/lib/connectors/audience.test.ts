@@ -13,7 +13,7 @@ import { allowedKeys, resolveAudience, resolveAudienceAllows, restrictedKeys } f
 
 const { getOrgSettings } = jest.requireMock<{ getOrgSettings: jest.Mock }>('@renkei/settings');
 const holds = (...roleIds: string[]) =>
-  ofPerson.mockResolvedValue(roleIds.map((roleId) => ({ subject: 's', roleId, fromIdp: false })));
+  ofPerson.mockResolvedValue(roleIds.map((roleId) => ({ subject: 's', roleId })));
 
 function rules(connectorAudiences: Record<string, string[]>) {
   getOrgSettings.mockResolvedValue({ ok: true, val: { connectorAudiences } });

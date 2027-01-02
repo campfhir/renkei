@@ -2172,12 +2172,15 @@ exports[`scenarios: d-l identities.listBySubjects: known ones among the asked, d
 ]
 `;
 
-exports[`scenarios: d-l identities.markSeen: records the moment and lets stopped webhooks start again, but not a deactivated person’s 1`] = `
+exports[`scenarios: d-l identities.markSeen: records the moment, says whether it was the first, and lets stopped webhooks start again, but not a deactivated person’s 1`] = `
 {
+  "again": false,
+  "first": true,
+  "nobody": false,
   "seen": [
     {
       "lastSeenAt": {
-        "$date": "2030-01-10T00:00:00.000Z",
+        "$date": "2030-03-01T00:00:00.000Z",
       },
       "subject": "p-a",
     },
@@ -2204,6 +2207,7 @@ exports[`scenarios: d-l identities.markSeen: records the moment and lets stopped
       "subject": "p-e",
     },
   ],
+  "seenBefore": false,
   "stopped": [
     "p-d",
   ],

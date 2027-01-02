@@ -2,9 +2,8 @@
  * Tests for the identity provider configuration.
  *
  * This record decides who becomes an operator, so an unauthorised write to it
- * is full takeover: point the deployment at an attacker-controlled IdP,
- * nominate the claim value that confers renkei-operator, sign in. The rule
- * these tests pin is that the first configuration needs the setup secret from
+ * is full takeover: point the deployment at an attacker-controlled IdP and
+ * sign in through it. The rule these tests pin is that the first configuration needs the setup secret from
  * the app's environment — operator identity comes from OIDC, so no operator can
  * exist before a provider is configured — while every change after that
  * requires an operator session.
@@ -78,8 +77,6 @@ async function stubDb(options: { existingOidc?: boolean } = {}) {
       issuer: 'https://idp.example',
       clientId: 'existing-client',
       clientSecret: 'sealed',
-      operatorIdpValue: null,
-      userIdpValue: null,
       groupsClaim: null,
     });
   }
@@ -120,6 +117,7 @@ function grantOperator(signedInAgoMs = 60_000) {
     id: 's1',
     subject: 'op@example.com',
     roles: ['renkei-operator'],
+    permissions: ['organization.sign_in'],
     expiresAt: new Date(Date.now() + 60_000),
     createdAt: new Date(Date.now() - signedInAgoMs),
   });
@@ -129,7 +127,6 @@ const VALID_BODY = {
   discoveryEndpoint: 'https://idp.example.com/.well-known/openid-configuration',
   clientId: 'client-1',
   clientSecret: 'secret-1',
-  operatorIdpValue: 'admins',
 };
 
 /** The route fetches the discovery document to learn the issuer. */
@@ -291,6 +288,7 @@ describe('OIDC configuration', () => {
         id: 's2',
         subject: 'someone@example.com',
         roles: ['renkei-user'],
+        permissions: ['chat.use'],
         expiresAt: new Date(Date.now() + 60_000),
       });
 
@@ -352,6 +350,7 @@ describe('OIDC configuration', () => {
         id: 's2',
         subject: 'someone@example.com',
         roles: ['renkei-user'],
+        permissions: ['chat.use'],
         expiresAt: new Date(Date.now() + 60_000),
       });
 

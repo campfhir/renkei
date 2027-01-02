@@ -12,14 +12,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { isString, recordOrNull } from '@renkei/guards';
 import { requirePermissions } from '@/lib/access';
-import { administratorChanging, refuse, ROLE_PROBLEMS } from '@/lib/admin-roles-route';
+import { administratorChanging, beyondOwn, refuse, ROLE_PROBLEMS } from '@/lib/admin-roles-route';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { who } from '@/lib/log-actor';
 import { logger } from '@/lib/logger';
 import { saveRole } from '@/lib/roles';
 
 export async function GET(): Promise<NextResponse> {
-  const session = await requirePermissions(['organization.manage']);
+  const session = await requirePermissions(['organization.people']);
   if (!session) return refuse(401, 'Unauthorized');
   const store = getDataStore().roles;
   const [roles, people] = await Promise.all([store.list(), store.listPeople()]);
@@ -41,6 +41,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!body || !isString(body.name) || !Array.isArray(body.permissions)) {
     return refuse(400, 'name and permissions are required.');
   }
+  const beyond = beyondOwn(session, body.permissions.filter(isString));
+  if (beyond) return beyond;
   const saved = await saveRole({
     name: body.name,
     permissions: body.permissions,

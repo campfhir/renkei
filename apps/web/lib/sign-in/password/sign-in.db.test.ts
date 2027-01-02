@@ -79,7 +79,7 @@ beforeEach(async () => {
     milestones: [],
   });
   const made = await createInvite(
-    { subject: 'dana', role: 'manager', project: { id, name: 'Website relaunch' } },
+    { subject: 'dana', project: { id, name: 'Website relaunch' } },
     { email: 'Priya@Partner.test', role: 'contributor' },
     ORIGIN,
     NOW

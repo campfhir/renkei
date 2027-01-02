@@ -5,25 +5,30 @@ import { Badge, Button, buttonClass, Notice } from '@renkei/ui';
 import Modal from '@/components/modal';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import { useRefresh } from '@/lib/use-refresh';
+import PermissionChecklist from '@/components/permission-checklist';
+import { PERMISSION_CHECKLIST } from '@/lib/permissions';
 import {
   canSave,
+  fromRoles,
   holds,
+  holdsEverything,
   init,
-  locked,
   reducer,
   requestBody,
   type PersonRoles as Held,
+  type RoleChoice,
 } from './person-roles.model';
 
-export interface RoleChoice {
-  id: string;
-  name: string;
-}
+const LABEL_OF = new Map(
+  PERMISSION_CHECKLIST.flatMap((group) =>
+    group.permissions.map(({ id, label }): [string, string] => [id, `${group.group}: ${label}`])
+  )
+);
 
 /**
- * A person's roles on the Access page: the ones they hold, as badges, and
- * a dialog where an administrator ticks the ones to give. The rules are
- * person-roles.model.ts's.
+ * A person's access on the Access page: the roles they hold and the
+ * permissions given to them alone, as badges, and a dialog where an
+ * administrator ticks both. The rules are person-roles.model.ts's.
  */
 export default function PersonRoles({
   subject,
@@ -41,12 +46,17 @@ export default function PersonRoles({
   editable: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const theirs = roles.filter((role) => [...held.given, ...held.fromIdp].includes(role.id));
+  const theirs = roles.filter((role) => held.given.includes(role.id));
   return (
     <span className="mt-1 flex flex-wrap items-center gap-1">
       {theirs.map((role) => (
         <Badge key={role.id} tone="blue">
           {role.name}
+        </Badge>
+      ))}
+      {held.permissions.map((id) => (
+        <Badge key={id} tone="teal">
+          {LABEL_OF.get(id) ?? id}
         </Badge>
       ))}
       {held.external && <Badge tone="neutral">External</Badge>}
@@ -57,7 +67,7 @@ export default function PersonRoles({
           onClick={() => setOpen(true)}
           data-testid={`person-roles-${subject}`}
         >
-          Roles
+          Change
         </button>
       )}
       {open && (
@@ -96,7 +106,7 @@ function RolesDialog({
       const response = await fetch(url, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestBody(state)),
+        body: JSON.stringify(requestBody(state, roles)),
       });
       if (!response.ok) {
         const data: { error?: unknown } = await response.json().catch(() => ({}));
@@ -114,21 +124,33 @@ function RolesDialog({
   }
 
   return (
-    <Modal title="Roles" subtitle={displayName} onClose={onClose} size="sm">
-      {roles.map((role) => (
-        <label key={role.id} className="flex items-center gap-2 py-1 text-sm">
-          <input
-            type="checkbox"
-            checked={holds(state, role.id)}
-            disabled={locked(state, role.id)}
-            onChange={(event) =>
-              dispatch({ type: 'ticked', roleId: role.id, on: event.target.checked })
-            }
+    <Modal title="Access" subtitle={displayName} onClose={onClose} size="lg">
+      <h3 className="mb-1 text-sm font-semibold">Roles</h3>
+      <div className="grid sm:grid-cols-2">
+        {roles.map((role) => (
+          <label key={role.id} className="flex items-center gap-2 py-1 text-sm">
+            <input
+              type="checkbox"
+              checked={holds(state, role.id)}
+              onChange={(event) =>
+                dispatch({ type: 'ticked', roleId: role.id, on: event.target.checked })
+              }
+            />
+            {role.name}
+          </label>
+        ))}
+      </div>
+      {!holdsEverything(state, roles) && (
+        <div className="mt-3 border-t border-gray-200 pt-3 dark:border-gray-800">
+          <h3 className="mb-2 text-sm font-semibold">Permissions</h3>
+          <PermissionChecklist
+            groups={PERMISSION_CHECKLIST}
+            picked={state.permissions}
+            given={fromRoles(state, roles)}
+            onChange={(permissions) => dispatch({ type: 'permissionsPicked', permissions })}
           />
-          {role.name}
-          {locked(state, role.id) && <Badge tone="neutral">Identity provider</Badge>}
-        </label>
-      ))}
+        </div>
+      )}
       <label className="mt-3 flex items-center gap-2 border-t border-gray-200 pt-3 text-sm dark:border-gray-800">
         <input
           type="checkbox"

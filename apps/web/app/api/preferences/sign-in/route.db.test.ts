@@ -321,9 +321,9 @@ describe('a first password and a forgotten one', () => {
       resetLink(post('/x'), { params: Promise.resolve({ subject }) });
     signIn('admin');
     expect((await link('ann')).status).toBe(401);
-    signIn('admin', 20, ['organization.manage']);
+    signIn('admin', 20, ['organization.people']);
     expect((await link('ann')).status).toBe(403);
-    signIn('admin', 0, ['organization.manage']);
+    signIn('admin', 0, ['organization.people']);
     expect((await link('admin')).status).toBe(400);
     expect((await link('nobody')).status).toBe(404);
     const made = await (await link('ann')).json();

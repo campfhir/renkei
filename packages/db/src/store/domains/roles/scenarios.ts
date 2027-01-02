@@ -15,7 +15,6 @@ const fixture = {
       id: USER,
       name: 'User',
       permissions: ['chat.use', 'projects.use'],
-      builtin: 'user',
       updated_at: AT,
     },
     {
@@ -27,18 +26,22 @@ const fixture = {
     },
   ],
   person_roles: [
-    { subject: 'ann', role_id: USER, from_idp: true, given_at: AT },
-    { subject: 'ann', role_id: ADMIN, from_idp: false, given_by: 'root', given_at: AT },
-    { subject: 'bob', role_id: GUEST, from_idp: false, given_by: 'ann', given_at: AT },
-    { subject: 'cy', role_id: USER, from_idp: true, given_at: AT },
-    { subject: 'cy', role_id: USER, from_idp: false, given_by: 'ann', given_at: AT },
+    { subject: 'ann', role_id: USER, given_at: AT },
+    { subject: 'ann', role_id: ADMIN, given_by: 'root', given_at: AT },
+    { subject: 'bob', role_id: GUEST, given_by: 'ann', given_at: AT },
+    { subject: 'cy', role_id: USER, given_by: 'ann', given_at: AT },
+  ],
+  person_permissions: [
+    { subject: 'bob', permission: 'project.risks', given_by: 'ann', given_at: AT },
+    { subject: 'bob', permission: 'chat.use', given_by: 'ann', given_at: AT },
+    { subject: 'cy', permission: 'chat.use', given_by: 'ann', given_at: AT },
   ],
 };
 
 export const roleScenarios: Scenario<DataStore>[] = [
   {
     method: 'roles.list',
-    name: 'the built-in roles first, then by name',
+    name: 'Administrator first, then by name',
     fixture,
     run: (store) => store.roles.list(),
   },
@@ -49,13 +52,15 @@ export const roleScenarios: Scenario<DataStore>[] = [
     run: async (store) => [await store.roles.get(GUEST), await store.roles.get(rid(9))],
   },
   {
-    method: 'roles.builtin',
-    name: 'a built-in role by what it is, and a name that is none',
+    method: 'roles.administrator',
+    name: 'the role that holds everything',
     fixture,
-    run: async (store) => [
-      (await store.roles.builtin('administrator'))?.id,
-      await store.roles.builtin('owner'),
-    ],
+    run: async (store) => (await store.roles.administrator())?.id,
+  },
+  {
+    method: 'roles.administrator',
+    name: 'none where it was never made',
+    run: (store) => store.roles.administrator(),
   },
   {
     method: 'roles.create',
@@ -87,7 +92,7 @@ export const roleScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'roles.remove',
-    name: 'takes the role from whoever held it; a built-in role stays',
+    name: 'takes the role from whoever held it; Administrator stays',
     fixture,
     run: async (store) => ({
       removed: await store.roles.remove(GUEST),
@@ -138,25 +143,25 @@ export const roleScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'roles.listPeople',
-    name: 'everyone’s roles, by subject then role, a given one before the identity provider’s',
+    name: 'everyone’s roles, by subject then role',
     fixture,
     run: (store) => store.roles.listPeople(),
   },
   {
     method: 'roles.ofPerson',
-    name: 'one person’s roles from both sources; none for someone unknown',
+    name: 'one person’s roles; none for someone unknown',
     fixture,
-    run: async (store) => [await store.roles.ofPerson('cy'), await store.roles.ofPerson('dee')],
+    run: async (store) => [await store.roles.ofPerson('ann'), await store.roles.ofPerson('dee')],
   },
   {
     method: 'roles.holders',
-    name: 'each holder once, whichever source gave it',
+    name: 'who holds a role, by subject; nobody for a role that is none',
     fixture,
     run: async (store) => [await store.roles.holders(USER), await store.roles.holders(rid(9))],
   },
   {
     method: 'roles.permissionsOf',
-    name: 'what a person’s roles add up to, each permission once; nothing for someone with no role',
+    name: 'what a person’s roles and their own permissions add up to, each once; nothing for someone with neither',
     fixture,
     run: async (store) => ({
       ann: await store.roles.permissionsOf('ann'),
@@ -167,7 +172,7 @@ export const roleScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'roles.give',
-    name: 'replaces what an administrator gave and leaves what the identity provider gave',
+    name: 'replaces the roles a person holds, each once; none leaves them with none',
     fixture,
     run: async (store) => {
       await store.roles.give({ subject: 'ann', roleIds: [GUEST, GUEST], by: 'root', at: LATER });
@@ -176,13 +181,53 @@ export const roleScenarios: Scenario<DataStore>[] = [
     },
   },
   {
-    method: 'roles.setFromIdp',
-    name: 'replaces what the identity provider gave and leaves what an administrator gave',
+    method: 'roles.add',
+    name: 'gives roles beside the ones held; one held already is left as it was',
     fixture,
     run: async (store) => {
-      await store.roles.setFromIdp('ann', [], LATER);
-      await store.roles.setFromIdp('bob', [USER], LATER);
-      return [await store.roles.ofPerson('ann'), await store.roles.ofPerson('bob')];
+      await store.roles.add({ subject: 'bob', roleIds: [GUEST, USER], by: null, at: LATER });
+      await store.roles.add({ subject: 'dee', roleIds: [], by: null, at: LATER });
+      return [await store.roles.ofPerson('bob'), await store.roles.ofPerson('dee')];
+    },
+  },
+  {
+    method: 'roles.listPersonPermissions',
+    name: 'everyone’s own permissions, by subject then permission',
+    fixture,
+    run: (store) => store.roles.listPersonPermissions(),
+  },
+  {
+    method: 'roles.personPermissions',
+    name: 'one person’s own permissions; none for someone given none',
+    fixture,
+    run: async (store) => [
+      await store.roles.personPermissions('bob'),
+      await store.roles.personPermissions('ann'),
+    ],
+  },
+  {
+    method: 'roles.setPersonPermissions',
+    name: 'replaces a person’s own permissions and leaves their roles; none clears them',
+    fixture,
+    run: async (store) => {
+      await store.roles.setPersonPermissions({
+        subject: 'bob',
+        permissions: ['project.risks', 'project.files', 'project.files'],
+        by: 'root',
+        at: LATER,
+      });
+      await store.roles.setPersonPermissions({
+        subject: 'cy',
+        permissions: [],
+        by: 'root',
+        at: LATER,
+      });
+      return {
+        bob: await store.roles.personPermissions('bob'),
+        bobMayDo: await store.roles.permissionsOf('bob'),
+        cy: await store.roles.personPermissions('cy'),
+        cyMayDo: await store.roles.permissionsOf('cy'),
+      };
     },
   },
 ];

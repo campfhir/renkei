@@ -1,4 +1,5 @@
 import type { CoachAnchor } from './anchors';
+import type { Permission } from '@/lib/permissions';
 
 /**
  * What a tour IS — pure shapes, no React and no database, so the registry,
@@ -30,6 +31,14 @@ export interface CoachMarkStep {
    * reached — a tour may walk through a workflow across pages.
    */
   path?: string;
+  /**
+   * The permissions the step speaks of (lib/permissions.ts): bots, the
+   * connectors. Someone without them gets `otherwise` in its place, or,
+   * with none, a tour without the step.
+   */
+  needs?: Permission[];
+  /** The step as it reads for someone who lacks what it `needs`. */
+  otherwise?: { title?: string; body: string };
 }
 
 /** How the Tutorials page groups the tours, in this order. */

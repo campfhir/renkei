@@ -10,13 +10,19 @@ import {
   PERMISSION_OF_SEGMENT,
 } from './permissions';
 
-const USER = PERMISSIONS.filter((permission) => permission.group === 'Use').map(({ id }) => id);
+/** Everything but the organization's: what a member of staff might hold. */
+const USER = PERMISSIONS.filter((permission) => permission.group !== 'Organization').map(
+  ({ id }) => id
+);
 
 describe('holding a permission', () => {
   it('is having it by name, or having everything', () => {
     expect(has(['projects.use'], 'projects.use')).toBe(true);
     expect(has(['projects.use'], 'chat.use')).toBe(false);
     expect(has(['*'], 'organization.manage')).toBe(true);
+    // Running any part of the organization is managing it, as far as its front page goes.
+    expect(has(['organization.usage'], 'organization.manage')).toBe(true);
+    expect(has(['chat.use'], 'organization.manage')).toBe(false);
     expect(has([], 'chat.use')).toBe(false);
   });
 
@@ -31,10 +37,41 @@ describe('which permission an address asks for', () => {
   it('reads a page and its API route the same', () => {
     expect(permissionOfPath('/projects/abc')).toBe('projects.use');
     expect(permissionOfPath('/api/projects/abc/items?x=1')).toBe('projects.use');
-    expect(permissionOfPath('/admin/access')).toBe('organization.manage');
     // A browser reports its own errors, whoever is signed in; the logs themselves are not theirs.
     expect(permissionOfPath('/api/logs/client')).toBe('any');
-    expect(permissionOfPath('/api/logs/search')).toBe('organization.manage');
+    expect(permissionOfPath('/api/logs/search')).toBe('organization.audit');
+  });
+
+  it('asks each part of Organization for its own permission, and its front page for any', () => {
+    expect(permissionOfPath('/admin')).toBe('organization.manage');
+    expect(permissionOfPath('/admin/access')).toBe('organization.people');
+    expect(permissionOfPath('/api/admin/access/bob')).toBe('organization.people');
+    expect(permissionOfPath('/admin/invites')).toBe('organization.invite');
+    expect(permissionOfPath('/admin/sign-in')).toBe('organization.sign_in');
+    expect(permissionOfPath('/api/admin/connectors/jira')).toBe('organization.connectors');
+    expect(permissionOfPath('/admin/audit')).toBe('organization.audit');
+    expect(permissionOfPath('/admin/usage')).toBe('organization.usage');
+    // A part nothing lists is a setting.
+    expect(permissionOfPath('/admin/storage')).toBe('organization.settings');
+    expect(mayUse(['organization.people'], '/admin')).toBe(true);
+    expect(mayUse(['organization.people'], '/admin/roles')).toBe(true);
+    expect(mayUse(['organization.people'], '/admin/storage')).toBe(false);
+    expect(mayUse(['organization.usage'], '/api/admin/access/bob', 'PUT')).toBe(false);
+  });
+
+  it('asks more of an address for making or sharing than for looking', () => {
+    expect(permissionOfPath('/api/agents')).toBe('bots.use');
+    expect(permissionOfPath('/api/agents', 'POST')).toBe('bots.make');
+    expect(permissionOfPath('/agents/new')).toBe('bots.make');
+    expect(permissionOfPath('/api/agents/a1/access', 'PUT')).toBe('bots.share');
+    expect(permissionOfPath('/api/agents/a1/access')).toBe('bots.use');
+    expect(permissionOfPath('/api/projects', 'POST')).toBe('projects.start');
+    expect(permissionOfPath('/api/projects/p1/items', 'POST')).toBe('projects.use');
+    expect(permissionOfPath('/api/spaces', 'POST')).toBe('spaces.start');
+    expect(permissionOfPath('/api/code/spaces', 'POST')).toBe('code.start');
+    expect(permissionOfPath('/api/teams', 'POST')).toBe('directory.teams');
+    expect(mayUse(['projects.use'], '/api/projects', 'POST')).toBe(false);
+    expect(mayUse(['projects.use', 'projects.start'], '/api/projects', 'POST')).toBe(true);
   });
 
   it('puts the home page with chat, and asks nothing for a person’s own account', () => {
@@ -64,7 +101,11 @@ describe('which permission an address asks for', () => {
   });
 
   it('asks only for permissions there are', () => {
-    const known = new Set<string>([...PERMISSIONS.map(({ id }) => id), 'any']);
+    const known = new Set<string>([
+      ...PERMISSIONS.map(({ id }) => id),
+      'any',
+      'organization.manage',
+    ]);
     expect(Object.values(PERMISSION_OF_SEGMENT).filter((place) => !known.has(place))).toEqual([]);
   });
 });
@@ -75,7 +116,7 @@ describe('whether a person may come to an address', () => {
     expect(mayUse(['*'], null)).toBe(true);
   });
 
-  it('lets someone with the User role into every part of the app but the organization’s', () => {
+  it('lets someone with every permission but the organization’s into every part of the app but the organization’s', () => {
     for (const path of ['/', '/chat/new', '/projects', '/api/library', '/code', '/preferences']) {
       expect(mayUse(USER, path)).toBe(true);
     }
@@ -111,7 +152,7 @@ describe('where someone is sent when a page is not theirs', () => {
 
   it('is the first part they have, and their preferences when they have none', () => {
     expect(landingFor(['library.use', 'projects.use'])).toBe('/projects');
-    expect(landingFor(['organization.manage'])).toBe('/admin');
+    expect(landingFor(['organization.usage'])).toBe('/admin');
     expect(landingFor([])).toBe('/preferences');
   });
 
@@ -123,9 +164,10 @@ describe('where someone is sent when a page is not theirs', () => {
 });
 
 describe('the role names older checks ask by', () => {
-  it('calls whoever may manage the organization an operator, and anyone with a permission a user', () => {
+  it('calls whoever may change the organization’s settings an operator, and anyone with a permission a user', () => {
     expect(legacyRoles(['*'])).toEqual(['renkei-operator', 'renkei-user']);
-    expect(legacyRoles(['organization.manage'])).toEqual(['renkei-operator', 'renkei-user']);
+    expect(legacyRoles(['organization.settings'])).toEqual(['renkei-operator', 'renkei-user']);
+    expect(legacyRoles(['organization.people'])).toEqual(['renkei-user']);
     expect(legacyRoles(['projects.use'])).toEqual(['renkei-user']);
     expect(legacyRoles([])).toEqual([]);
   });

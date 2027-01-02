@@ -48,7 +48,7 @@ export default async function AccessPage(): Promise<React.ReactNode> {
               subject: person.subject,
               name: person.name,
               email: person.email,
-              roleIds: [...new Set([...person.given, ...person.fromIdp])],
+              roleIds: person.given,
               external: person.external,
               unverified: person.unverified,
               deactivated: person.deactivated,

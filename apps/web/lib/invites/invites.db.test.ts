@@ -2,12 +2,14 @@
  * @jest-environment node
  *
  * Inviting someone from outside onto a project, on a database of the
- * test's own: who may invite and whom, what a link does once and never
- * twice, and who a person arriving through one is.
+ * test's own: whom an invite may be for, what a link does once and never
+ * twice, which roles it gives, and who a person arriving through one is.
+ * Who may make one is the routes' (app/api/admin/invites).
  */
 
 jest.mock('@/lib/projects/project-keys', () => ({ shareProjectKey: jest.fn(async () => true) }));
 
+import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { copyLink, useInviteDelivery, type InviteToDeliver } from './delivery';
@@ -54,12 +56,17 @@ beforeEach(async () => {
     ],
     milestones: [],
   });
-  manager = { subject: 'dana', role: 'manager', project: { id, name: 'Website relaunch' } };
+  manager = { subject: 'dana', project: { id, name: 'Website relaunch' } };
 });
 
 /** An invite, and the token of its link. */
-async function invited(role = 'contributor', at = NOW) {
-  const made = await createInvite(manager, { email: 'priya@partner.test', role }, ORIGIN, at);
+async function invited(role = 'contributor', at = NOW, roleIds?: string[]) {
+  const made = await createInvite(
+    manager,
+    { email: 'priya@partner.test', role, roleIds },
+    ORIGIN,
+    at
+  );
   if (!made.ok) throw new Error(made.error);
   const token = inviteTokenOfPath(new URL(made.link).pathname);
   if (!token) throw new Error('the link is not an invite’s');
@@ -67,7 +74,7 @@ async function invited(role = 'contributor', at = NOW) {
 }
 
 describe('making an invite', () => {
-  it('gives the project manager a link good for seven days, and stores no token', async () => {
+  it('gives a link good for seven days, and stores no token', async () => {
     const made = await invited();
     expect(made.link).toBe(`${ORIGIN}/invite/${made.token}`);
     expect(made.invite).toMatchObject({
@@ -80,23 +87,15 @@ describe('making an invite', () => {
     expect(JSON.stringify(row)).not.toContain(made.token);
   });
 
-  it('is the project manager’s alone', async () => {
-    for (const role of ['product_owner', 'contributor', 'stakeholder', 'follower'] as const) {
-      const made = await createInvite(
-        { ...manager, role },
-        { email: 'a@b.test', role: 'follower' },
-        ORIGIN,
-        NOW
-      );
-      expect(made).toMatchObject({ ok: false, status: 403 });
-    }
-  });
-
   it.each([
     ['a manager', { email: 'a@b.test', role: 'manager' }],
     ['a product owner', { email: 'a@b.test', role: 'product_owner' }],
     ['no role', { email: 'a@b.test' }],
     ['no address', { email: 'not an address', role: 'follower' }],
+    [
+      'a role there is not',
+      { email: 'a@b.test', role: 'follower', roleIds: ['00000000-0000-4000-8000-00000000dead'] },
+    ],
     ['nothing', null],
   ])('refuses %s', async (_what, body) => {
     expect(await createInvite(manager, body, ORIGIN, NOW)).toMatchObject({
@@ -167,17 +166,40 @@ describe('an invite’s link', () => {
     expect(await openInvite(token, days(1))).toBeNull();
   });
 
-  it('gives someone with no way into Projects the Guest role, and leaves a member’s roles alone', async () => {
+  it('gives the person the roles the invite names, beside any they hold', async () => {
     const roles = getDataStore().roles;
-    const first = await invited();
+    const role = async (name: string, permissions: string[]) => {
+      const id = randomUUID();
+      await roles.create({ id, name, permissions, by: 'root', at: NOW });
+      return id;
+    };
+    const guest = await role('Guest of a project', ['projects.use', 'project.read']);
+    const reader = await role('Reader', ['library.use']);
+    const first = await invited('contributor', NOW, [guest]);
+    expect(first.invite.roleIds).toEqual([guest]);
     await joinThroughInvite(first.token, 'priya', NOW);
-    expect(await roles.permissionsOf('priya')).toEqual(['projects.use']);
+    expect(await roles.permissionsOf('priya')).toEqual(['project.read', 'projects.use']);
 
-    const user = (await roles.builtin('user'))!;
-    await roles.give({ subject: 'lee', roleIds: [user.id], by: 'root', at: NOW });
-    const second = await invited();
+    await roles.give({ subject: 'lee', roleIds: [reader], by: 'root', at: NOW });
+    const second = await invited('contributor', NOW, [guest]);
     await joinThroughInvite(second.token, 'lee', NOW);
-    expect((await roles.ofPerson('lee')).map((held) => held.roleId)).toEqual([user.id]);
+    expect((await roles.ofPerson('lee')).map((held) => held.roleId).sort()).toEqual(
+      [guest, reader].sort()
+    );
+  });
+
+  it('gives nothing when the invite names no role, or its role is gone by then', async () => {
+    const roles = getDataStore().roles;
+    const plain = await invited();
+    await joinThroughInvite(plain.token, 'priya', NOW);
+    expect(await roles.ofPerson('priya')).toEqual([]);
+
+    const gone = randomUUID();
+    await roles.create({ id: gone, name: 'Short-lived', permissions: [], by: 'root', at: NOW });
+    const second = await invited('follower', NOW, [gone]);
+    await roles.remove(gone);
+    expect(await joinThroughInvite(second.token, 'lee', NOW)).toMatchObject({ ok: true });
+    expect(await roles.ofPerson('lee')).toEqual([]);
   });
 
   it('leaves someone already on the project as they are, and stays good', async () => {
@@ -216,25 +238,20 @@ describe('a new link', () => {
     expect(await joinThroughInvite(token, 'priya', days(9))).toMatchObject({ ok: true });
   });
 
-  it('is not made for an invite of another project, a taken one, or by anyone but the manager', async () => {
+  it('is not made for an invite of another project, or a taken one', async () => {
     const { invite, token } = await invited();
     const elsewhere = {
       ...manager,
       project: { id: '00000000-0000-4000-8000-00000000beef', name: 'x' },
     };
     expect(await renewInvite(elsewhere, invite.id, ORIGIN, NOW)).toMatchObject({ status: 404 });
-    expect(
-      await renewInvite({ ...manager, role: 'contributor' }, invite.id, ORIGIN, NOW)
-    ).toMatchObject({
-      status: 403,
-    });
     await joinThroughInvite(token, 'priya', NOW);
     expect(await renewInvite(manager, invite.id, ORIGIN, NOW)).toMatchObject({ status: 404 });
   });
 });
 
 describe('ending an invite', () => {
-  it('is the project’s manager’s for their project, and an administrator’s for any', async () => {
+  it('is for one project’s, or for any', async () => {
     const one = await invited();
     const two = await invited();
     expect(

@@ -61,6 +61,7 @@ import { teamScenarios } from './teams/scenarios';
 import { loginScenarios } from './logins/scenarios';
 import { passwordLoginScenarios } from './password-logins/scenarios';
 import { projectInviteScenarios } from './project-invites/scenarios';
+import { accessRequestScenarios } from './access-requests/scenarios';
 import { roleScenarios } from './roles/scenarios';
 import { signInProviderScenarios } from './sign-in-providers/scenarios';
 import { oauthConsentScenarios } from './oauth-consents/scenarios';
@@ -181,6 +182,7 @@ export const SCENARIOS: Scenario<DataStore>[] = [
   ...loginScenarios,
   ...passwordLoginScenarios,
   ...projectInviteScenarios,
+  ...accessRequestScenarios,
   ...roleScenarios,
   ...signInProviderScenarios,
   ...oauthConsentScenarios,

@@ -503,6 +503,8 @@ export interface ProjectStore {
   listForMember(subject: string): Promise<ProjectRecord[]>;
   /** The running public projects, most recently updated first (ties by id). */
   listPublic(limit: number): Promise<ProjectRecord[]>;
+  /** Every running project's id and name, by name (ties by id): for an administrator inviting someone onto one. */
+  listRunningNames(): Promise<{ id: string; name: string }[]>;
   /** A new project with its people and first plan, all or nothing; its id. */
   create(project: NewProject): Promise<string>;
   /** Change a project by id; false when there is none. */

@@ -5,6 +5,7 @@
  * administrator, and whom it refuses.
  */
 
+import { randomUUID } from 'node:crypto';
 import { useTestDataStore } from '@renkei/db/testing';
 import { GIVEN_BY_CLI, makeAdministrator } from './admin';
 import { parseArgs, UsageError } from './idp';
@@ -32,8 +33,9 @@ describe('the command line', () => {
 describe('making someone an administrator', () => {
   it('gives the Administrator role by sign-in email, beside the roles they had', async () => {
     await person('sub-ada', 'ada@example.test');
-    const user = await db.store.roles.builtin('user');
-    await db.store.roles.give({ subject: 'sub-ada', roleIds: [user!.id], by: 'x', at: NOW });
+    const role = randomUUID();
+    await db.store.roles.create({ id: role, name: 'Reader', permissions: [], by: 'x', at: NOW });
+    await db.store.roles.give({ subject: 'sub-ada', roleIds: [role], by: 'x', at: NOW });
 
     const result = await makeAdministrator(db.store, 'ada@example.test', NOW);
 

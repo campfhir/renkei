@@ -9,9 +9,6 @@ interface Fields {
   discoveryEndpoint: string;
   clientId: string;
   clientSecret: string;
-  roleClaim: string;
-  operatorIdpValue: string;
-  userIdpValue: string;
   groupsClaim: string;
   setupSecret: string;
 }
@@ -20,9 +17,6 @@ const EMPTY: Fields = {
   discoveryEndpoint: '',
   clientId: '',
   clientSecret: '',
-  roleClaim: 'roles',
-  operatorIdpValue: 'renkei-operator',
-  userIdpValue: 'renkei-user',
   groupsClaim: '',
   setupSecret: '',
 };
@@ -52,9 +46,6 @@ export default function SetupForm() {
           discoveryEndpoint: fields.discoveryEndpoint.trim(),
           clientId: fields.clientId.trim(),
           clientSecret: fields.clientSecret,
-          roleClaim: fields.roleClaim.trim() || undefined,
-          operatorIdpValue: fields.operatorIdpValue.trim() || undefined,
-          userIdpValue: fields.userIdpValue.trim() || undefined,
           groupsClaim: fields.groupsClaim.trim() || undefined,
         }),
       });
@@ -150,47 +141,11 @@ export default function SetupForm() {
       </fieldset>
 
       <fieldset className={`${cardClass()} space-y-3`}>
-        <legend className="px-1 text-sm font-semibold">Who is an operator</legend>
+        <legend className="px-1 text-sm font-semibold">Who is the administrator</legend>
         <p className="text-xs text-gray-600 dark:text-gray-400">
-          Sign-in reads one claim from the id_token and matches its values: people carrying the
-          operator value administer Renkei, people carrying the user value use it. Leave the claim
-          empty to let everyone who can sign in use Renkei as a user.
+          The first person to sign in becomes the administrator, so sign in as soon as this is
+          saved. Everyone after that holds the roles you give them under Organization.
         </p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div>
-            <label htmlFor="roleClaim" className={labelClass}>
-              Role claim
-            </label>
-            <input
-              id="roleClaim"
-              value={fields.roleClaim}
-              onChange={set('roleClaim')}
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="operatorIdpValue" className={labelClass}>
-              Operator value
-            </label>
-            <input
-              id="operatorIdpValue"
-              value={fields.operatorIdpValue}
-              onChange={set('operatorIdpValue')}
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="userIdpValue" className={labelClass}>
-              User value
-            </label>
-            <input
-              id="userIdpValue"
-              value={fields.userIdpValue}
-              onChange={set('userIdpValue')}
-              className={inputClass}
-            />
-          </div>
-        </div>
         <div>
           <label htmlFor="groupsClaim" className={labelClass}>
             Groups claim{' '}

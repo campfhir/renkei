@@ -20,7 +20,7 @@ const USER: ListedRole = {
   id: 'u',
   name: 'User',
   permissions: ['chat.use', 'projects.use'],
-  builtin: 'user',
+  builtin: null,
   holders: 40,
 };
 const GUEST: ListedRole = {
@@ -41,14 +41,12 @@ describe('Organization › Roles', () => {
     expect(canSave(reducer(opened, { type: 'nameChanged', name: 'Reader' }))).toBe(true);
   });
 
-  it('ticking a permission adds it once, unticking takes it away, and Save sends the list', () => {
+  it('Save sends the name, trimmed, and the permissions picked', () => {
     const state = after(
       { type: 'newOpened' },
       { type: 'nameChanged', name: ' Reader ' },
-      { type: 'ticked', permission: 'library.use', on: true },
-      { type: 'ticked', permission: 'library.use', on: true },
-      { type: 'ticked', permission: 'chat.use', on: true },
-      { type: 'ticked', permission: 'chat.use', on: false }
+      { type: 'permissionsPicked', permissions: ['library.use', 'chat.use'] },
+      { type: 'permissionsPicked', permissions: ['library.use'] }
     );
     expect(requestBody(state.draft!)).toEqual({ name: 'Reader', permissions: ['library.use'] });
   });
@@ -57,11 +55,14 @@ describe('Organization › Roles', () => {
     const opened = after({ type: 'opened', id: 'g' });
     expect(opened.draft).toMatchObject({ id: 'g', name: 'Project guest' });
     expect(canSave(opened)).toBe(false);
-    const ticked = reducer(opened, { type: 'ticked', permission: 'library.use', on: true });
-    expect(canSave(ticked)).toBe(true);
-    expect(canSave(reducer(ticked, { type: 'ticked', permission: 'library.use', on: false }))).toBe(
-      false
-    );
+    const picked = reducer(opened, {
+      type: 'permissionsPicked',
+      permissions: ['projects.use', 'library.use'],
+    });
+    expect(canSave(picked)).toBe(true);
+    expect(
+      canSave(reducer(picked, { type: 'permissionsPicked', permissions: ['projects.use'] }))
+    ).toBe(false);
   });
 
   it('Administrator holds everything and does not open', () => {
@@ -69,8 +70,8 @@ describe('Organization › Roles', () => {
     expect(after({ type: 'opened', id: 'a' }).draft).toBeNull();
   });
 
-  it('User can be changed but not removed; a role someone made can be removed', () => {
-    expect(canRemove(after({ type: 'opened', id: 'u' }))).toBe(false);
+  it('any role but Administrator can be removed, User and Project guest among them', () => {
+    expect(canRemove(after({ type: 'opened', id: 'u' }))).toBe(true);
     expect(canRemove(after({ type: 'opened', id: 'g' }))).toBe(true);
     expect(canRemove(after({ type: 'newOpened' }))).toBe(false);
   });
@@ -96,16 +97,16 @@ describe('Organization › Roles', () => {
     });
   });
 
-  it('a new role joins the list by name, after the built-in ones, held by nobody', () => {
+  it('a new role joins the list by name, after Administrator, held by nobody', () => {
     const state = after(
       { type: 'newOpened' },
       { type: 'saved', role: { id: 'n', name: 'Auditor', permissions: [], builtin: null } }
     );
     expect(state.roles.map((role) => role.name)).toEqual([
       'Administrator',
-      'User',
       'Auditor',
       'Project guest',
+      'User',
     ]);
     expect(state.roles.find((role) => role.id === 'n')?.holders).toBe(0);
   });

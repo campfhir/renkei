@@ -40,8 +40,6 @@ describe('rewrap --aad', () => {
       issuer: 'https://idp.test',
       clientId: 'client',
       clientSecret: encrypt('oidc-secret', oldRing.val),
-      operatorIdpValue: null,
-      userIdpValue: null,
       groupsClaim: null,
     });
     await store.llmModels.create(modelId, {

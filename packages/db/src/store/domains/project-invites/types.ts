@@ -10,6 +10,8 @@ export interface ProjectInviteRecord {
   /** Who it was meant for: shown and delivered to, never matched against who accepts. */
   email: string;
   role: string;
+  /** The organization's roles whoever takes it up is given; none leaves them their sign-in's default. */
+  roleIds: string[];
   invitedBy: string;
   createdAt: Date;
   expiresAt: Date;
@@ -28,6 +30,7 @@ export interface NewProjectInvite {
   projectId: string;
   email: string;
   role: string;
+  roleIds: string[];
   /** A hash of the link's token: the token itself is never stored. */
   tokenHash: string;
   invitedBy: string;

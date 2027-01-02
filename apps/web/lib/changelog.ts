@@ -50,6 +50,36 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: 'Tutorials speak only of what you have',
+        detail:
+          'A tour leaves out or rewords the steps about bots, connectors or pages your roles do not open. The Organization menu lists only the areas you run.',
+      },
+      {
+        kind: 'added',
+        title: 'The organization sets the ceiling inside projects and spaces',
+        detail:
+          "A project manager or a space's owner gives a role only within what the person's permissions allow. Roles beyond that are marked, and choosing one asks an administrator, who answers on Organization › Requests.",
+      },
+      {
+        kind: 'changed',
+        title: 'Invites come from people who may invite, and carry roles',
+        detail:
+          'An invite onto a project names the roles its newcomer gets in the organization. Making one needs the Invite people permission; Organization › Invites can make one for any running project.',
+      },
+      {
+        kind: 'added',
+        title: 'Default roles for each way of signing in',
+        detail:
+          "Organization › Sign-in sets the roles someone new gets, separately for your organization's sign-in and for each other way in.",
+      },
+      {
+        kind: 'added',
+        title: 'Finer permissions, on roles and on a person',
+        detail:
+          "Permissions are finer and ticked a group at a time. A person can hold permissions of their own beside their roles, and what they may do is everything those add up to. Roles are given only in Renkei: the identity provider's role claim is no longer read.",
+      },
+      {
+        kind: 'changed',
         title: 'Sign in again, in place',
         detail:
           'A change that needs a recent sign-in (roles, how people sign in, linking an account) now offers the sign-in right there and comes back to the page, instead of asking you to sign out first.',

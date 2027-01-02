@@ -1496,6 +1496,15 @@ export const projectScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'projects.listRunningNames',
+    name: 'every running project by name; a closed one is left out',
+    fixture,
+    run: async (store) => {
+      await store.projects.update(PROJECT.bobs, { closedAs: 'completed' });
+      return (await store.projects.listRunningNames()).map((row) => row.name);
+    },
+  },
+  {
     method: 'projects.listPublic',
     name: 'the running public ones, newest first; a closed one is left out',
     fixture,

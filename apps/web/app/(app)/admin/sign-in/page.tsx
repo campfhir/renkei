@@ -1,11 +1,14 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
+import { getDataStore } from '@renkei/db';
+import { getOrgSettings } from '@renkei/settings';
 import { Badge, cardClass } from '@renkei/ui';
 import CoachTarget from '@/components/coach-marks/anchor';
 import SignInProviderIcon from '@/components/sign-in-provider-icon';
-import { requirePermissions } from '@/lib/access';
+import { can, requirePermissions } from '@/lib/access';
 import { getOrigin } from '@/lib/get-origin';
 import { observedIdpGroups } from '@/lib/identity';
+import { ADMINISTRATOR, ORGANIZATION_SIGN_IN, PASSWORD_SIGN_IN } from '@/lib/roles';
 import { buttonLabel, getSignInBranding } from '@/lib/sign-in/branding';
 import {
   listedSignInProviders,
@@ -16,6 +19,7 @@ import { getTenantOidcSummary } from '@/lib/tenant-operations';
 import PasswordForm from '../../../sign-in/password-form';
 import SignInBrandingCard from './branding';
 import IdentityForm from './identity-form';
+import NewPeople from './new-people';
 import SignInProviders from './sign-in-providers';
 
 export const dynamic = 'force-dynamic';
@@ -26,10 +30,11 @@ export const dynamic = 'force-dynamic';
  * passwords) and how the sign-in page shows the organization's.
  */
 export default async function SignInPage(): Promise<React.ReactNode> {
-  const session = await requirePermissions(['organization.manage']);
+  const session = await requirePermissions(['organization.sign_in']);
   if (!session) redirect('/admin');
 
   const origin = await getOrigin();
+  const [roles, settings] = await Promise.all([getDataStore().roles.list(), getOrgSettings()]);
   const [oidcResult, observedGroups, providers, password, offered, branding] = await Promise.all([
     getTenantOidcSummary(),
     observedIdpGroups('', 10_000),
@@ -67,9 +72,6 @@ export default async function SignInPage(): Promise<React.ReactNode> {
                   </code>
                   <IdentityForm
                     initial={{
-                      roleClaim: oidc.roleClaim ?? '',
-                      operatorIdpValue: oidc.operatorIdpValue ?? '',
-                      userIdpValue: oidc.userIdpValue ?? '',
                       groupsClaim: oidc.groupsClaim ?? '',
                     }}
                     observedGroups={observedGroups.length}
@@ -85,6 +87,21 @@ export default async function SignInPage(): Promise<React.ReactNode> {
         providers={offered.ok ? offered.val : []}
         password={password ? <PasswordForm redirect={undefined} /> : null}
       />
+      {can(session, 'organization.people') && (
+        <NewPeople
+          ways={[
+            { id: ORGANIZATION_SIGN_IN, label: buttonLabel(branding.buttonText) },
+            ...(providers.ok ? providers.val : [])
+              .filter((row) => row.registered && row.enabled)
+              .map((row) => ({ id: row.provider, label: row.label })),
+            ...(password ? [{ id: PASSWORD_SIGN_IN, label: 'Password' }] : []),
+          ]}
+          roles={roles
+            .filter((role) => role.builtin !== ADMINISTRATOR)
+            .map(({ id, name }) => ({ id, name }))}
+          defaults={settings.ok ? settings.val.signInDefaultRoles : {}}
+        />
+      )}
     </div>
   );
 }

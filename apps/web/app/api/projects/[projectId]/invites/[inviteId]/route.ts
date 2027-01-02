@@ -14,7 +14,8 @@ import { renewInvite, revokeInvite } from '@/lib/invites/invites';
 import { who } from '@/lib/log-actor';
 import { logger } from '@/lib/logger';
 import { canManagePeople } from '@/lib/projects/roles';
-import { actorOf, projectRequest } from '@/lib/projects/route-support';
+import { can } from '@/lib/access';
+import { projectRequest } from '@/lib/projects/route-support';
 
 type Params = { params: Promise<{ projectId: string; inviteId: string }> };
 
@@ -22,10 +23,18 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Re
   const { projectId, inviteId } = await params;
   const ready = await projectRequest(request, projectId);
   if (!ready.ok) return ready.response;
+  if (!canManagePeople(ready.access.role) || !can(ready.session, 'organization.invite')) {
+    return jsonError(403, 'refused', 'Only an administrator invites people.');
+  }
   const origin = await getOrigin(request);
   if (!origin.ok) return jsonError(500, 'config', 'The app’s address could not be worked out.');
 
-  const made = await renewInvite(actorOf(ready), inviteId, origin.val, new Date());
+  const made = await renewInvite(
+    { subject: ready.session.subject, project: ready.access.project },
+    inviteId,
+    origin.val,
+    new Date()
+  );
   if (!made.ok) return jsonError(made.status, 'refused', made.error);
   logger.info(
     '{actor} made a new link for the invite of {email} to the project "{project}"; the old link no longer works',

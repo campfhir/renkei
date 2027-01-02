@@ -51,6 +51,16 @@ export async function addGrantRoute(
   if (outcome === 'NOT_FOUND') return jsonError(404, 'not-found', 'Not found');
   if (outcome === 'SELF') return jsonError(400, 'self', 'That is you');
   if (outcome === 'INVALID_ROLE') return jsonError(400, 'invalid', 'Invalid role');
+  if (outcome === 'NOT_ALLOWED') {
+    return jsonError(403, 'refused', 'Your roles do not allow sharing a space.');
+  }
+  if (outcome === 'CEILING') {
+    return jsonError(
+      403,
+      'ceiling',
+      'Their roles do not allow editing a space. Share it to read, or ask an administrator.'
+    );
+  }
   // A space's content is under the space's key: the share rewraps it
   // for the grantee (chat-keys.ts). Libraries hold no sealed content.
   if (kind === 'space') {

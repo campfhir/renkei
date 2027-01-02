@@ -60,6 +60,7 @@ export const projectInviteScenarios: Scenario<DataStore>[] = [
         projectId: PORTAL,
         email: 'cy@partner.test',
         role: 'stakeholder',
+        roleIds: ['00000000-0000-4000-8000-0000000000a1'],
         tokenHash: 'hash-new',
         invitedBy: 'ann',
         expiresAt: at(17),

@@ -5,7 +5,7 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import CoachTarget from '@/components/coach-marks/anchor';
-import { adminSections } from '@/lib/admin-areas';
+import { adminSectionsFor } from '@/lib/admin-areas';
 import { anchorId } from '@/lib/hash-scroll';
 import { Icon, ICONS } from '@/components/icons';
 import { cardClass } from '@renkei/ui';
@@ -22,7 +22,7 @@ import { cardClass } from '@renkei/ui';
 export default async function AdminPage(): Promise<React.ReactNode> {
   const access = await checkAccess([ROLE_OPERATOR]);
   if (access) {
-    const sections = adminSections();
+    const sections = adminSectionsFor(access.permissions);
     return (
       <div className="max-w-4xl">
         <h1 className="mb-1 text-xl font-bold">Organization</h1>

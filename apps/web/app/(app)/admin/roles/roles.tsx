@@ -6,10 +6,11 @@ import { useReducer } from 'react';
 import { Badge, Button, cardClass, Input, Notice } from '@renkei/ui';
 import Modal from '@/components/modal';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { PERMISSIONS } from '@/lib/permissions';
+import PermissionChecklist from '@/components/permission-checklist';
+import { summary } from '@/components/permission-checklist.model';
+import { PERMISSION_CHECKLIST } from '@/lib/permissions';
 import {
   canSave,
-  holdsEverything,
   init,
   reducer,
   requestBody,
@@ -18,17 +19,8 @@ import {
   type RolesAction,
 } from './roles.model';
 
-const GROUPS = [...new Set(PERMISSIONS.map((permission) => permission.group))];
-const LABEL_OF = new Map<string, string>(PERMISSIONS.map(({ id, label }) => [id, label]));
-
-/** What a role holds, in a line: the names of its permissions, or that it holds them all. */
-export function held(role: ListedRole): string {
-  if (holdsEverything(role)) return 'Everything';
-  if (role.permissions.length === 0) return 'Nothing';
-  return PERMISSIONS.filter(({ id }) => role.permissions.includes(id))
-    .map(({ label }) => label)
-    .join(', ');
-}
+/** What a role holds, in a line: its groups and how much of each, or that it holds them all. */
+export const held = (role: ListedRole): string => summary(PERMISSION_CHECKLIST, role.permissions);
 
 async function errorOf(response: Response): Promise<string> {
   const data: { error?: unknown } = await response.json().catch(() => ({}));
@@ -149,7 +141,11 @@ export function RoleDialog({
   onRemove: (draft: RoleDraft) => void;
 }) {
   return (
-    <Modal title={draft.id ? 'Edit role' : 'New role'} onClose={() => dispatch({ type: 'closed' })}>
+    <Modal
+      title={draft.id ? 'Edit role' : 'New role'}
+      size="lg"
+      onClose={() => dispatch({ type: 'closed' })}
+    >
       <label className="flex flex-col gap-1 text-sm font-medium">
         Name
         <Input
@@ -159,25 +155,13 @@ export function RoleDialog({
           onChange={(event) => dispatch({ type: 'nameChanged', name: event.target.value })}
         />
       </label>
-      {GROUPS.map((group) => (
-        <fieldset key={group} className="mt-4">
-          <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
-            {group}
-          </legend>
-          {PERMISSIONS.filter((permission) => permission.group === group).map(({ id }) => (
-            <label key={id} className="flex items-center gap-2 py-1 text-sm">
-              <input
-                type="checkbox"
-                checked={draft.permissions.includes(id)}
-                onChange={(event) =>
-                  dispatch({ type: 'ticked', permission: id, on: event.target.checked })
-                }
-              />
-              {LABEL_OF.get(id)}
-            </label>
-          ))}
-        </fieldset>
-      ))}
+      <div className="mt-4">
+        <PermissionChecklist
+          groups={PERMISSION_CHECKLIST}
+          picked={draft.permissions}
+          onChange={(permissions) => dispatch({ type: 'permissionsPicked', permissions })}
+        />
+      </div>
       {draft.error && (
         <Notice tone="error" className="mt-3">
           {draft.error}

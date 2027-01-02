@@ -23,44 +23,12 @@ const nameTaken = (error: unknown) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === '23505';
 
 export function postgresRoles(db: () => Kysely<DB>): RoleStore {
-  /** Replace one source's rows for a person, leaving the other source's. */
-  const replace = (
-    subject: string,
-    fromIdp: boolean,
-    roleIds: string[],
-    by: string | null,
-    at: Date
-  ) =>
-    db()
-      .transaction()
-      .execute(async (trx) => {
-        await trx
-          .deleteFrom('person_roles')
-          .where('subject', '=', subject)
-          .where('from_idp', '=', fromIdp)
-          .execute();
-        if (roleIds.length === 0) return;
-        await trx
-          .insertInto('person_roles')
-          .values(
-            [...new Set(roleIds)].map((roleId) => ({
-              subject,
-              role_id: roleId,
-              from_idp: fromIdp,
-              given_by: by,
-              given_at: at,
-            }))
-          )
-          .execute();
-      });
-
   return {
     async list() {
       const rows = await db()
         .selectFrom('roles')
         .selectAll()
         .orderBy(sql`builtin IS NULL`)
-        .orderBy('builtin')
         .orderBy('name')
         .execute();
       return rows.map(roleOf);
@@ -73,11 +41,11 @@ export function postgresRoles(db: () => Kysely<DB>): RoleStore {
         .executeTakeFirst();
       return row ? roleOf(row) : null;
     },
-    async builtin(name) {
+    async administrator() {
       const row = await db()
         .selectFrom('roles')
         .selectAll()
-        .where('builtin', '=', name)
+        .where('builtin', '=', 'administrator')
         .executeTakeFirst();
       return row ? roleOf(row) : null;
     },
@@ -157,36 +125,25 @@ export function postgresRoles(db: () => Kysely<DB>): RoleStore {
     async listPeople() {
       const rows = await db()
         .selectFrom('person_roles')
-        .select(['subject', 'role_id', 'from_idp'])
+        .select(['subject', 'role_id'])
         .orderBy('subject')
         .orderBy('role_id')
-        .orderBy('from_idp')
         .execute();
-      return rows.map((row) => ({
-        subject: row.subject,
-        roleId: row.role_id,
-        fromIdp: row.from_idp,
-      }));
+      return rows.map((row) => ({ subject: row.subject, roleId: row.role_id }));
     },
     async ofPerson(subject) {
       const rows = await db()
         .selectFrom('person_roles')
-        .select(['subject', 'role_id', 'from_idp'])
+        .select(['subject', 'role_id'])
         .where('subject', '=', subject)
         .orderBy('role_id')
-        .orderBy('from_idp')
         .execute();
-      return rows.map((row) => ({
-        subject: row.subject,
-        roleId: row.role_id,
-        fromIdp: row.from_idp,
-      }));
+      return rows.map((row) => ({ subject: row.subject, roleId: row.role_id }));
     },
     async holders(roleId) {
       const rows = await db()
         .selectFrom('person_roles')
         .select('subject')
-        .distinct()
         .where('role_id', '=', roleId)
         .orderBy('subject')
         .execute();
@@ -197,17 +154,81 @@ export function postgresRoles(db: () => Kysely<DB>): RoleStore {
         .selectFrom('person_roles')
         .innerJoin('roles', 'roles.id', 'person_roles.role_id')
         .select(sql<string>`unnest(roles.permissions)`.as('permission'))
-        .distinct()
         .where('person_roles.subject', '=', subject)
+        .union(
+          db().selectFrom('person_permissions').select('permission').where('subject', '=', subject)
+        )
         .orderBy('permission')
         .execute();
       return rows.map((row) => row.permission);
     },
     async give({ subject, roleIds, by, at }) {
-      await replace(subject, false, roleIds, by, at);
+      await db()
+        .transaction()
+        .execute(async (trx) => {
+          await trx.deleteFrom('person_roles').where('subject', '=', subject).execute();
+          if (roleIds.length === 0) return;
+          await trx
+            .insertInto('person_roles')
+            .values(
+              [...new Set(roleIds)].map((roleId) => ({
+                subject,
+                role_id: roleId,
+                given_by: by,
+                given_at: at,
+              }))
+            )
+            .execute();
+        });
     },
-    async setFromIdp(subject, roleIds, at) {
-      await replace(subject, true, roleIds, null, at);
+    async add({ subject, roleIds, by, at }) {
+      if (roleIds.length === 0) return;
+      await db()
+        .insertInto('person_roles')
+        .values(
+          [...new Set(roleIds)].map((roleId) => ({
+            subject,
+            role_id: roleId,
+            given_by: by,
+            given_at: at,
+          }))
+        )
+        .onConflict((oc) => oc.columns(['subject', 'role_id']).doNothing())
+        .execute();
+    },
+
+    async listPersonPermissions() {
+      return db()
+        .selectFrom('person_permissions')
+        .select(['subject', 'permission'])
+        .orderBy('subject')
+        .orderBy('permission')
+        .execute();
+    },
+    async personPermissions(subject) {
+      const rows = await db()
+        .selectFrom('person_permissions')
+        .select('permission')
+        .where('subject', '=', subject)
+        .orderBy('permission')
+        .execute();
+      return rows.map((row) => row.permission);
+    },
+    async setPersonPermissions({ subject, permissions, by, at }) {
+      const kept = [...new Set(permissions)];
+      await db()
+        .transaction()
+        .execute(async (trx) => {
+          let gone = trx.deleteFrom('person_permissions').where('subject', '=', subject);
+          if (kept.length > 0) gone = gone.where('permission', 'not in', kept);
+          await gone.execute();
+          if (kept.length === 0) return;
+          await trx
+            .insertInto('person_permissions')
+            .values(kept.map((permission) => ({ subject, permission, given_by: by, given_at: at })))
+            .onConflict((oc) => oc.columns(['subject', 'permission']).doNothing())
+            .execute();
+        });
     },
   };
 }

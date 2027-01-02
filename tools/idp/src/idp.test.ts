@@ -30,9 +30,6 @@ async function configured(): Promise<DataStore> {
     issuer: 'https://idp.example.com',
     clientId: 'renkei',
     clientSecret: encrypt('expired-secret', keyring, aadFor(AAD_PURPOSE.oidcClientSecret)),
-    roleClaim: 'roles',
-    operatorIdpValue: 'renkei-operator',
-    userIdpValue: 'renkei-user',
     groupsClaim: 'groups',
   });
   return store;
@@ -70,7 +67,7 @@ describe('the command line', () => {
     expect(() => parseArgs(['set', '--client-secret=hunter2'])).toThrow(UsageError);
   });
 
-  it('takes values after a space or an equals sign, and an empty one clears a claim', () => {
+  it('takes values after a space or an equals sign, and an empty one clears the groups claim', () => {
     expect(
       parseArgs([
         'set',
@@ -106,9 +103,6 @@ describe('show', () => {
       issuer: 'https://idp.example.com',
       clientId: 'renkei',
       clientSecret: 'stored',
-      roleClaim: 'roles',
-      operatorIdpValue: 'renkei-operator',
-      userIdpValue: 'renkei-user',
       groupsClaim: 'groups',
     });
     expect(summaryLines(summary!).join('\n')).not.toContain('expired-secret');
@@ -147,38 +141,35 @@ describe('set', () => {
     expect(await store.oidcConfig.get()).toMatchObject({
       issuer: 'https://idp.example.org',
       clientId: 'renkei-2',
-      roleClaim: 'roles',
-      operatorIdpValue: 'renkei-operator',
       groupsClaim: 'groups',
     });
     expect(await storedSecret(store)).toBe('expired-secret');
   });
 
-  it('changes and clears claim fields, leaving the ones not named', async () => {
+  it('changes and clears the groups claim, leaving the rest', async () => {
     const store = await configured();
 
-    const result = await applyChange(store, keyring, {
-      operatorIdpValue: 'admins',
-      groupsClaim: null,
-    });
+    const result = await applyChange(store, keyring, { groupsClaim: 'memberOf' });
 
-    expect(result).toMatchObject({ ok: true, changed: ['operatorIdpValue', 'groupsClaim'] });
+    expect(result).toMatchObject({ ok: true, changed: ['groupsClaim'] });
     expect(await store.oidcConfig.get()).toMatchObject({
-      roleClaim: 'roles',
-      operatorIdpValue: 'admins',
-      userIdpValue: 'renkei-user',
-      groupsClaim: null,
+      issuer: 'https://idp.example.com',
+      clientId: 'renkei',
+      groupsClaim: 'memberOf',
     });
     expect(await storedSecret(store)).toBe('expired-secret');
+
+    await applyChange(store, keyring, { groupsClaim: null });
+    expect((await store.oidcConfig.get())?.groupsClaim).toBeNull();
   });
 
-  it('changes the secret and a claim in one go', async () => {
+  it('changes the secret and the groups claim in one go', async () => {
     const store = await configured();
 
-    await applyChange(store, keyring, { clientSecret: 'fresh-secret', roleClaim: null });
+    await applyChange(store, keyring, { clientSecret: 'fresh-secret', groupsClaim: null });
 
     expect(await storedSecret(store)).toBe('fresh-secret');
-    expect((await store.oidcConfig.get())?.roleClaim).toBeNull();
+    expect((await store.oidcConfig.get())?.groupsClaim).toBeNull();
   });
 
   it('refuses an empty secret and changes nothing', async () => {

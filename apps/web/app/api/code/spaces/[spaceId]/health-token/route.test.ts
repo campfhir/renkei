@@ -12,6 +12,8 @@ jest.mock('@/lib/logger', () => ({
   secure: (value: unknown) => value,
 }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
+// The people here hold every permission: what a space's role allows is what is tested.
+jest.mock('@/lib/held', () => ({ heldBy: async () => ['*'] }));
 jest.mock('@/lib/get-origin', () => ({ getOrigin: jest.fn() }));
 
 import { NextRequest } from 'next/server';

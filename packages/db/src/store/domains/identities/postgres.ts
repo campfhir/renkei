@@ -168,14 +168,17 @@ export function postgresIdentities(db: () => Kysely<DB>): IdentityStore {
       return rows.map((row) => row.subject);
     },
     async markSeen(subject, at) {
-      await db()
-        .updateTable('identities')
-        .set({
-          last_seen_at: at,
-          webhooks_stopped_at: sql<Date | null>`CASE WHEN deactivated_at IS NOT NULL THEN webhooks_stopped_at END`,
-        })
-        .where('subject', '=', subject)
-        .execute();
+      // The row as it was, beside the update: a first sign-in is one that found no date.
+      const result = await sql<{ seen_before: boolean }>`
+        UPDATE identities
+           SET last_seen_at = ${at},
+               webhooks_stopped_at = CASE WHEN deactivated_at IS NOT NULL THEN webhooks_stopped_at END
+          FROM (SELECT subject, last_seen_at FROM identities WHERE subject = ${subject} FOR UPDATE) AS before
+         WHERE identities.subject = before.subject
+        RETURNING before.last_seen_at IS NOT NULL AS seen_before
+      `.execute(db());
+      const row = result.rows[0];
+      return row !== undefined && !row.seen_before;
     },
     async lastSeen() {
       const result = await sql<{ subject: string; last_seen_at: Date | null }>`

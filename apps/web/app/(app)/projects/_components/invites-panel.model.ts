@@ -1,7 +1,10 @@
 /**
- * The "Invited" card on a project's People tab (invites-panel.tsx): the
- * open invites of people from outside the organization, the dialog a
- * project manager makes one in, and the link an invite is passed on by.
+ * The "Invited" card (invites-panel.tsx), on a project's People tab and
+ * on Organization › Invites: the open invites of people from outside
+ * the organization, the dialog one is made in by whoever may invite
+ * people, and the link an invite is passed on by. On Organization ›
+ * Invites the dialog also asks which project. Someone who may not
+ * invite is shown no card at all.
  * What Invite sends, when it may be pressed, and what a made, renewed,
  * ended or refused invite leaves on the screen. The component makes the
  * calls; this is tested in invites-panel.model.test.ts. What the server
@@ -21,8 +24,27 @@ export interface Invite {
   id: string;
   email: string;
   role: InviteRole;
+  /** The organization's roles whoever takes it up is given, by id. */
+  roleIds: string[];
+  /** The project it is for, where the list is of every project's. */
+  projectName?: string;
   expiresAt: string;
   expired: boolean;
+}
+
+/** Something to choose in the dialog: a role to give, a project to invite onto. */
+export interface Choice {
+  id: string;
+  name: string;
+}
+
+/** What the server says when the card is opened. */
+export interface InvitesLoaded {
+  mayInvite: boolean;
+  roles: Choice[];
+  /** Every project there is to invite onto; absent on a project's own card. */
+  projects?: Choice[];
+  invites: Invite[];
 }
 
 /** The link of an invite just made or renewed: shown once, to copy. */
@@ -38,11 +60,20 @@ export interface InviteLink {
 export interface InviteForm {
   email: string;
   role: InviteRole;
+  /** The organization's roles to give; none leaves the person their sign-in's default. */
+  roleIds: string[];
+  /** The project chosen, where there is one to choose; '' until then. */
+  projectId: string;
   busy: boolean;
   error: string | null;
 }
 
 export interface InvitesState {
+  /** Whether the person looking may invite: until the server says so, no. */
+  allowed: boolean;
+  roles: Choice[];
+  /** The projects to choose from; null on a project's own card. */
+  projects: Choice[] | null;
   invites: Invite[];
   form: InviteForm | null;
   link: InviteLink | null;
@@ -52,11 +83,13 @@ export interface InvitesState {
 }
 
 export type InvitesAction =
-  | { type: 'loaded'; invites: Invite[] }
+  | ({ type: 'loaded' } & InvitesLoaded)
   | { type: 'formOpened' }
   | { type: 'formClosed' }
   | { type: 'emailChanged'; email: string }
   | { type: 'roleChosen'; role: InviteRole }
+  | { type: 'rolesChosen'; roleIds: string[] }
+  | { type: 'projectChosen'; projectId: string }
   | { type: 'formSent' }
   | { type: 'formFailed'; error: string }
   | { type: 'rowSent'; id: string }
@@ -68,6 +101,9 @@ export type InvitesAction =
   | { type: 'linkClosed' };
 
 export const initInvites = (): InvitesState => ({
+  allowed: false,
+  roles: [],
+  projects: null,
   invites: [],
   form: null,
   link: null,
@@ -81,12 +117,25 @@ const inForm = (state: InvitesState, change: Partial<InviteForm>): InvitesState 
 export function invitesReducer(state: InvitesState, action: InvitesAction): InvitesState {
   switch (action.type) {
     case 'loaded':
-      return { ...state, invites: action.invites };
+      return {
+        ...state,
+        allowed: action.mayInvite,
+        roles: action.roles,
+        projects: action.projects ?? null,
+        invites: action.invites,
+      };
     case 'formOpened':
       return {
         ...state,
         error: null,
-        form: { email: '', role: 'contributor', busy: false, error: null },
+        form: {
+          email: '',
+          role: 'contributor',
+          roleIds: [],
+          projectId: '',
+          busy: false,
+          error: null,
+        },
       };
     case 'formClosed':
       return { ...state, form: null };
@@ -94,6 +143,10 @@ export function invitesReducer(state: InvitesState, action: InvitesAction): Invi
       return inForm(state, { email: action.email, error: null });
     case 'roleChosen':
       return inForm(state, { role: action.role, error: null });
+    case 'rolesChosen':
+      return inForm(state, { roleIds: action.roleIds, error: null });
+    case 'projectChosen':
+      return inForm(state, { projectId: action.projectId, error: null });
     case 'formSent':
       return inForm(state, { busy: true, error: null });
     case 'formFailed':
@@ -107,6 +160,7 @@ export function invitesReducer(state: InvitesState, action: InvitesAction): Invi
       // Newest first, as the server lists them; a renewed one keeps its place.
       const known = state.invites.some((listed) => listed.id === invite.id);
       return {
+        ...state,
         invites: known
           ? state.invites.map((listed) => (listed.id === invite.id ? invite : listed))
           : [invite, ...state.invites],
@@ -139,14 +193,31 @@ export function invitesReducer(state: InvitesState, action: InvitesAction): Invi
 /** An address has something either side of an @ and a dot after it; the server has the last word. */
 const looksLikeEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim());
 
+/** Invite is for an address, and a project where there is one to choose. */
 export function canInvite(state: InvitesState): boolean {
-  return state.form !== null && !state.form.busy && looksLikeEmail(state.form.email);
+  const { form } = state;
+  if (form === null || form.busy || !looksLikeEmail(form.email)) return false;
+  return state.projects === null || form.projectId !== '';
 }
 
-/** What Invite sends. */
-export function inviteBody(form: InviteForm): { email: string; role: InviteRole } {
-  return { email: form.email.trim(), role: form.role };
+/** What Invite sends: the project only where one was chosen. */
+export function inviteBody(form: InviteForm): {
+  email: string;
+  role: InviteRole;
+  roleIds: string[];
+  projectId?: string;
+} {
+  return {
+    email: form.email.trim(),
+    role: form.role,
+    roleIds: form.roleIds,
+    ...(form.projectId ? { projectId: form.projectId } : {}),
+  };
 }
+
+/** The names of the roles an invite gives, in the roles' own order; one that is gone is left out. */
+export const roleNames = (invite: Invite, roles: readonly Choice[]): string[] =>
+  roles.filter((role) => invite.roleIds.includes(role.id)).map((role) => role.name);
 
 /** An invite past its date can only be given a new link or ended; nothing is offered twice at once. */
 export function rowOffers(

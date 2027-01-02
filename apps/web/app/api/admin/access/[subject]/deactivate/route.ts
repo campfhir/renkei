@@ -27,7 +27,7 @@ export async function POST(
   { params }: { params: Promise<{ subject: string }> }
 ): Promise<NextResponse> {
   const subject = decodeURIComponent((await params).subject);
-  const session = await requirePermissions(['organization.manage']);
+  const session = await requirePermissions(['organization.people']);
   if (!session) return refuse(401, 'Unauthorized');
   // Named before the change, while the log can still look them up as they were.
   const owner = await whoIs(subject);

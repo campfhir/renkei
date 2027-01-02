@@ -27,7 +27,6 @@ export interface OnboardingFormView {
   values: {
     issuer: string;
     clientId: string;
-    roleClaim: string;
     requiredRole: string;
   };
 }
@@ -116,19 +115,6 @@ export function onboardingFormPage(view: OnboardingFormView): ReactNode {
             <p className="muted">
               Stored encrypted. It is never shown again, and the platform operator cannot read it
               back.
-            </p>
-
-            <label htmlFor="roleClaim">Role claim</label>
-            <input
-              id="roleClaim"
-              name="roleClaim"
-              defaultValue={view.values.roleClaim}
-              placeholder="roles"
-              style={{ width: '100%' }}
-            />
-            <p className="muted">
-              Which claim in the ID token carries role membership. Auth0 requires a namespaced name
-              such as <span className="mono">https://your.example/roles</span>.
             </p>
 
             <label htmlFor="requiredRole">Operator role</label>

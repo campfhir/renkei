@@ -25,7 +25,9 @@ import { openText, type ContentCipher } from '@/lib/chat/content-crypto';
 import { isUuid } from '@/lib/uuid';
 import type { ProjectBotView } from './bots';
 import { isApprovalRule, isCharterStatus, parseCharter, type CharterView } from './charter';
+import { roleWithin, rolesWithin } from './ceiling';
 import { isClosedAs } from './closing';
+import { heldBy } from '@/lib/held';
 import { isRiskScale, isRiskStatus } from './risks';
 import { isBeingDescribed } from './file-details';
 import { moveOf } from './moving';
@@ -53,7 +55,11 @@ export interface ProjectAccess {
   role: ProjectRole;
 }
 
-/** The project and this person's role on it; null when there is none or they are not on it. */
+/**
+ * The project and the role this person acts in on it: the one they were
+ * given, as far as their permissions allow (ceiling.ts). Null when there
+ * is no such project, they are not on it, or they may not read one.
+ */
 export async function projectAccess(
   subject: string,
   projectId: string
@@ -65,7 +71,8 @@ export async function projectAccess(
     store.projects.member(projectId, subject),
   ]);
   if (!project || !member || !isProjectRole(member.role)) return null;
-  return { project, role: member.role };
+  const role = roleWithin(member.role, await heldBy(subject));
+  return role ? { project, role } : null;
 }
 
 /** The projects this person is on, as the screens show them, most recently changed first. */
@@ -147,6 +154,11 @@ async function viewsOf(
   const names = new Map(identities.map((row) => [row.subject, row.displayName ?? row.email]));
   const inactive = new Set(subjects.length > 0 ? await store.identities.deactivatedSubjects() : []);
 
+  // The viewer's own ceiling always; everyone's on a project's own page, for whoever gives roles.
+  const held = new Map<string, string[]>();
+  for (const one of cipher ? subjects : subjects.filter((each) => each === subject)) {
+    held.set(one, await heldBy(one));
+  }
   const now = Date.now();
   return projects.flatMap((project) => {
     const folder = folders.find((row) => row.projectId === project.id);
@@ -163,12 +175,17 @@ async function viewsOf(
                 sponsor: member.sponsor,
                 botsLead: member.botsLead,
                 ...(inactive.has(member.subject) ? { inactive: true } : {}),
+                ...(held.has(member.subject)
+                  ? { allows: rolesWithin(held.get(member.subject) ?? []) }
+                  : {}),
               },
             ]
           : []
       );
-    const mine = people.find((member) => member.subject === subject);
-    if (!mine) return [];
+    const given = people.find((member) => member.subject === subject);
+    const acting = given ? roleWithin(given.role, held.get(subject) ?? []) : null;
+    if (!given || !acting) return [];
+    const mine = { ...given, role: acting };
     // A follower reads the plan, updates, FAQ and decisions; the rest is the project's own.
     const inside = seesInside(mine.role);
     const asks = requests.filter((request) => request.projectId === project.id);

@@ -18,10 +18,10 @@
  * RENKEI_E2E_SEED_TOKEN in `x-renkei-seed-token`.
  */
 
-import { permissionsAtSignIn } from '@/lib/roles';
+import { ADMINISTRATOR, permissionsAtSignIn } from '@/lib/roles';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { actorFields, actorFrom, e2eDatabaseActive } from '@renkei/db';
+import { actorFields, actorFrom, e2eDatabaseActive, getDataStore } from '@renkei/db';
 import { upsertIdentity } from '@/lib/identity';
 import {
   SESSION_TTL_SECONDS,
@@ -73,9 +73,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
     return NextResponse.json({ error: 'Could not record' }, { status: 500 });
   }
-  // As a sign-in through the identity provider would: its role names become the built-in
-  // roles, and the address it gives is taken as theirs.
-  const permissions = await permissionsAtSignIn(subject, new Date(), roles);
+  // The suite names roles as it always has: an operator is an Administrator, a user
+  // holds the User role every database starts with. The address is taken as theirs.
+  const store = getDataStore();
+  const now = new Date();
+  const all = await store.roles.list();
+  const roleIds = all
+    .filter((role) =>
+      role.builtin === ADMINISTRATOR
+        ? roles.includes('renkei-operator')
+        : role.name === 'User' && roles.includes('renkei-user')
+    )
+    .map((role) => role.id);
+  await store.roles.give({ subject, roleIds, by: null, at: now });
+  await store.identities.setEmailVerified(subject, email, now);
+  const permissions = await permissionsAtSignIn(subject, now, 'e2e');
   const session = await createSession(subject, permissions, SESSION_TTL_SECONDS);
   if (!session.ok) {
     logger.error(

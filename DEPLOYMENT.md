@@ -1261,13 +1261,15 @@ It is gated by a **setup secret in the app's environment** instead:
 2. Open `/setup` (a signed-out visit to any page redirects there while no
    provider exists). Without a usable `SETUP_SECRET` the page says so and
    offers no form. Enter the OpenID Connect discovery URL, client id and
-   secret, the claim mapping that decides who is an operator (role claim and
-   the values that mean operator and user), and the setup secret.
+   secret, the claim that carries groups if there is one, and the setup
+   secret.
    (Connectors, the organization's bots and its connector accounts are
    opened by role, in Renkei; nothing reads the provider's groups for
    them.) The form posts to `POST /api/oidc` with the
    `X-Renkei-Setup-Secret` header.
-3. Sign in with an account that carries the operator value. Every later
+3. Sign in as soon as it is saved: the first person to sign in becomes the
+   administrator, and gives everyone else their roles in Renkei
+   (Organization → Access). Every later
    change to the provider is operator-only (Settings → Identity), `/setup`
    redirects home once a provider exists, and `SETUP_SECRET` is ignored from
    then on — remove it from the environment.
@@ -1284,9 +1286,8 @@ org setting (default "Renkei").
 ### Making someone an administrator when no administrator can sign in
 
 Roles are given to people in Renkei (Organization → Access), by an
-administrator. When there is none who can sign in — the last one left, or
-the identity provider's claim stopped giving the role — the identity
-provider CLI (`tools/idp`, below) gives it straight in the database, to
+administrator. When there is none who can sign in — the last one left — the
+identity provider CLI (`tools/idp`, below) gives it straight in the database, to
 someone who has signed in at least once, by their sign-in email or subject:
 
 ```bash
@@ -1329,9 +1330,8 @@ the app seals it, and the app reads it on the next sign-in: no restart.
 
 `set` changes only the fields it is given, so the same tool repairs a
 re-registered client or a wrong claim mapping: `--client-id`, `--issuer`
-(the `issuer` of the provider's discovery document, https), `--role-claim`,
-`--operator-value`, `--user-value`, `--groups-claim` (an empty value clears
-one of the last four). It does not create the first record; that is first-run
+(the `issuer` of the provider's discovery document, https),
+`--groups-claim` (an empty value clears it). It does not create the first record; that is first-run
 setup above. `show` also says when the key in the environment does not open
 the stored secret, which is the other way sign-in breaks for everyone (the
 wrong `TOKEN_ENCRYPTION_KEY` on the web app).

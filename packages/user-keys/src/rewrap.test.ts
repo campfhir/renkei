@@ -47,8 +47,6 @@ describe('rewrap under the current key of the ring', () => {
       issuer: 'https://idp.test',
       clientId: 'client',
       clientSecret: encrypt('oidc-secret', oldBare.val),
-      operatorIdpValue: null,
-      userIdpValue: null,
       groupsClaim: null,
     });
     // v2 naming the old key.

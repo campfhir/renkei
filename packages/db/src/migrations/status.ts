@@ -312,6 +312,9 @@ export const EXPECTED_MIGRATIONS = [
   '286-bot-audience-roles',
   '287-role-token-limits-and-account-roles',
   '288-deactivated-people-and-webhook-stops',
+  '289-roles-are-given-in-renkei',
+  '290-finer-permissions',
+  '291-invites-carry-roles-and-access-requests',
 ];
 
 export interface MigrationStatus {

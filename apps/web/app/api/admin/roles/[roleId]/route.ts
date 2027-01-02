@@ -11,11 +11,13 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { isString, recordOrNull } from '@renkei/guards';
-import { administratorChanging, refuse, ROLE_PROBLEMS } from '@/lib/admin-roles-route';
+import { getDataStore } from '@renkei/db';
+import { administratorChanging, beyondOwn, refuse, ROLE_PROBLEMS } from '@/lib/admin-roles-route';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { who } from '@/lib/log-actor';
 import { logger } from '@/lib/logger';
 import { removeRole, saveRole } from '@/lib/roles';
+import { isUuid } from '@/lib/uuid';
 
 type Params = { params: Promise<{ roleId: string }> };
 
@@ -27,6 +29,13 @@ export async function PUT(request: NextRequest, { params }: Params): Promise<Nex
   if (!body || !isString(body.name) || !Array.isArray(body.permissions)) {
     return refuse(400, 'name and permissions are required.');
   }
+  // What the role holds now is being changed too, as much as what it will hold.
+  const before = isUuid(roleId) ? await getDataStore().roles.get(roleId) : null;
+  const beyond = beyondOwn(session, [
+    ...(before?.permissions ?? []),
+    ...body.permissions.filter(isString),
+  ]);
+  if (beyond) return beyond;
   const saved = await saveRole({
     id: roleId,
     name: body.name,
@@ -57,6 +66,9 @@ export async function DELETE(_request: NextRequest, { params }: Params): Promise
   const { roleId } = await params;
   const session = await administratorChanging('a role');
   if (session instanceof NextResponse) return session;
+  const doomed = isUuid(roleId) ? await getDataStore().roles.get(roleId) : null;
+  const beyond = beyondOwn(session, doomed?.permissions ?? []);
+  if (beyond) return beyond;
   const removed = await removeRole(roleId);
   if (typeof removed === 'string') return refuse(...ROLE_PROBLEMS[removed]);
   recordAuditEvent({

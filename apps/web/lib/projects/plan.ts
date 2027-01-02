@@ -37,6 +37,11 @@ export interface MemberView {
    * they own can be seen and handed on, and are given nothing new.
    */
   inactive?: boolean;
+  /**
+   * The roles their permissions in the organization allow them here
+   * (ceiling.ts); absent where nobody is choosing a role.
+   */
+  allows?: ProjectRole[];
 }
 
 export interface DeliverableView {

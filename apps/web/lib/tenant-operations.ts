@@ -1,6 +1,5 @@
 import { AAD_PURPOSE, aadFor, decryptBoundValue, encrypt, loadKeyring } from '@renkei/crypto';
 import type { Keyring } from '@renkei/crypto';
-import { randomUUID } from 'crypto';
 import { ok, err, wrapAsync } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import { getDataStore, type OidcConfigInput } from '@renkei/db';
@@ -12,9 +11,6 @@ export interface TenantOidc {
   issuer: string;
   clientId: string;
   clientSecret: string;
-  roleClaim?: string;
-  operatorIdpValue?: string | null;
-  userIdpValue?: string | null;
   /**
    * The id_token claim carrying a person's groups, read at sign-in for
    * connector audience rules. Absent means groups are not read at all:
@@ -24,11 +20,8 @@ export interface TenantOidc {
   groupsClaim?: string | null;
 }
 
-/** The claim-mapping half of the OIDC config: editable without the client secret. */
+/** The claim half of the OIDC config: editable without the client secret. */
 export interface TenantOidcClaims {
-  roleClaim?: string | null;
-  operatorIdpValue?: string | null;
-  userIdpValue?: string | null;
   groupsClaim?: string | null;
 }
 
@@ -38,9 +31,6 @@ function configInput(oidc: TenantOidc, sealedSecret: string): OidcConfigInput {
     issuer: oidc.issuer,
     clientId: oidc.clientId,
     clientSecret: sealedSecret,
-    roleClaim: oidc.roleClaim,
-    operatorIdpValue: oidc.operatorIdpValue || null,
-    userIdpValue: oidc.userIdpValue || null,
     // Persisted on first-run setup too: with it left NULL nobody would be
     // in any group until an operator re-saved the mapping.
     groupsClaim: oidc.groupsClaim || null,
@@ -86,35 +76,6 @@ export async function setTenantOidc(
 }
 
 /**
- * Store OIDC role mapping (IDP role -> renkei role).
- */
-export async function setOidcRoleMapping(
-  idpRole: string,
-  renkeiRole: string
-): Promise<Result<void, 'DB_ERROR'>> {
-  const result = await wrapAsync(
-    () => getDataStore().oidcConfig.setRoleMapping({ id: randomUUID(), idpRole, renkeiRole }),
-    'DB_ERROR' as const
-  );
-  if (!result.ok) return result;
-  return ok();
-}
-
-/**
- * Get renkei role for an IDP role.
- */
-export async function getOidcRoleMapping(
-  idpRole: string
-): Promise<Result<string | null, 'DB_ERROR'>> {
-  const rowResult = await wrapAsync(
-    () => getDataStore().oidcConfig.getRoleMapping(idpRole),
-    'DB_ERROR' as const
-  );
-  if (!rowResult.ok) return rowResult;
-  return ok(rowResult.val || null);
-}
-
-/**
  * The identity provider configuration, client secret decrypted.
  */
 export async function getTenantOidc(): Promise<
@@ -137,9 +98,6 @@ export async function getTenantOidc(): Promise<
     issuer: row.issuer,
     clientId: row.clientId,
     clientSecret: decryptedSecretResult.val,
-    roleClaim: row.roleClaim || undefined,
-    operatorIdpValue: row.operatorIdpValue || undefined,
-    userIdpValue: row.userIdpValue || undefined,
     groupsClaim: row.groupsClaim || undefined,
   });
 }
@@ -156,9 +114,6 @@ export async function getTenantOidcClaims(): Promise<Result<TenantOidcClaims | n
   const row = rowResult.val;
   if (!row) return ok(null);
   return ok({
-    roleClaim: row.roleClaim,
-    operatorIdpValue: row.operatorIdpValue,
-    userIdpValue: row.userIdpValue,
     groupsClaim: row.groupsClaim,
   });
 }
@@ -176,9 +131,6 @@ export async function getTenantOidcSummary(): Promise<
   if (!row) return ok(null);
   return ok({
     issuer: row.issuer,
-    roleClaim: row.roleClaim,
-    operatorIdpValue: row.operatorIdpValue,
-    userIdpValue: row.userIdpValue,
     groupsClaim: row.groupsClaim,
   });
 }
@@ -190,9 +142,6 @@ export async function setTenantOidcClaims(
   return wrapAsync(
     () =>
       getDataStore().oidcConfig.updateClaims({
-        roleClaim: claims.roleClaim || null,
-        operatorIdpValue: claims.operatorIdpValue || null,
-        userIdpValue: claims.userIdpValue || null,
         groupsClaim: claims.groupsClaim || null,
       }),
     'DB_ERROR' as const

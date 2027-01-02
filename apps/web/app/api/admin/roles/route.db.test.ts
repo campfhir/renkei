@@ -60,13 +60,20 @@ beforeEach(() => {
   requirePermissions.mockResolvedValue(administrator());
 });
 
+const holding = (permissions: string[]) => ({ ...administrator(), permissions });
+
+async function named(name: string, permissions: string[]): Promise<string> {
+  const response = await post({ name, permissions });
+  return (await response.json()).role.id;
+}
+
 async function guestRole(): Promise<string> {
   const response = await post({ name: 'Project guest', permissions: ['projects.use'] });
   return (await response.json()).role.id;
 }
 
 describe('the organization’s roles', () => {
-  it('lists the built-in roles, then the others, with how many people hold each', async () => {
+  it('lists Administrator, then the others by name, with how many people hold each', async () => {
     const guest = await guestRole();
     await give('bob', { roleIds: [guest], external: false });
     const { roles } = await (await GET()).json();
@@ -75,14 +82,14 @@ describe('the organization’s roles', () => {
     ).toEqual([
       ['Administrator', 0],
       ['Guest', 0],
-      ['User', 0],
       ['Project guest', 1],
+      ['User', 0],
     ]);
   });
 
-  it('asks for the permission to manage the organization', async () => {
+  it('asks for the permission to look after people and roles', async () => {
     await GET();
-    expect(requirePermissions).toHaveBeenCalledWith(['organization.manage']);
+    expect(requirePermissions).toHaveBeenCalledWith(['organization.people']);
     requirePermissions.mockResolvedValue(null);
     expect((await GET()).status).toBe(401);
     expect((await post({ name: 'x', permissions: [] })).status).toBe(401);
@@ -112,16 +119,16 @@ describe('the organization’s roles', () => {
       permissions: ['projects.use', 'library.use'],
     });
     expect((await changed.json()).role).toMatchObject({ name: 'Visitor' });
-    const admin = (await getDataStore().roles.builtin('administrator'))!;
+    const admin = (await getDataStore().roles.administrator())!;
     expect((await put(admin.id, { name: 'Administrator', permissions: [] })).status).toBe(400);
   });
 
-  it('removes a role someone made, and keeps a built-in one', async () => {
+  it('removes a role, but never Administrator', async () => {
     const guest = await guestRole();
     expect((await remove(guest)).status).toBe(200);
     expect(await getDataStore().roles.get(guest)).toBeNull();
-    const user = (await getDataStore().roles.builtin('user'))!;
-    expect((await remove(user.id)).status).toBe(400);
+    const admin = (await getDataStore().roles.administrator())!;
+    expect((await remove(admin.id)).status).toBe(400);
     expect((await remove('00000000-0000-4000-8000-00000000dead')).status).toBe(404);
   });
 
@@ -144,16 +151,40 @@ describe('the organization’s roles', () => {
 describe('a person’s roles', () => {
   it('gives the roles named, in place of the ones given before, and audits it', async () => {
     const guest = await guestRole();
-    const user = (await getDataStore().roles.builtin('user'))!;
-    await give('bob', { roleIds: [user.id], external: false });
+    const reader = await named('Reader', ['library.use']);
+    await give('bob', { roleIds: [reader], external: false });
     expect((await give('bob', { roleIds: [guest], external: false })).status).toBe(200);
     expect(await getDataStore().roles.permissionsOf('bob')).toEqual(['projects.use']);
     expect(recordAuditEvent).toHaveBeenLastCalledWith(
       expect.objectContaining({
         action: 'access.changed',
-        details: { subject: 'bob', roles: ['Project guest'], external: false },
+        details: { subject: 'bob', roles: ['Project guest'], permissions: [], external: false },
       })
     );
+  });
+
+  it('gives permissions of the person’s own, added to their roles; left out, they stay', async () => {
+    const guest = await guestRole();
+    const roles = getDataStore().roles;
+    const given = await give('bob', {
+      roleIds: [guest],
+      permissions: ['project.risks', 'chat.use'],
+      external: false,
+    });
+    expect(given.status).toBe(200);
+    expect(await roles.personPermissions('bob')).toEqual(['chat.use', 'project.risks']);
+    expect(await roles.permissionsOf('bob')).toEqual(['chat.use', 'project.risks', 'projects.use']);
+    await give('bob', { roleIds: [], external: false });
+    expect(await roles.permissionsOf('bob')).toEqual(['chat.use', 'project.risks']);
+    await give('bob', { roleIds: [], permissions: [], external: false });
+    expect(await roles.permissionsOf('bob')).toEqual([]);
+  });
+
+  it('refuses a permission there is not, and everything at once', async () => {
+    for (const permissions of [['projects.delete'], ['*'], 'chat.use']) {
+      expect((await give('bob', { roleIds: [], permissions, external: false })).status).toBe(400);
+    }
+    expect(await getDataStore().roles.personPermissions('bob')).toEqual([]);
   });
 
   it('marks a person as external, which gives them nothing', async () => {
@@ -180,6 +211,68 @@ describe('a person’s roles', () => {
 
   it('is never one’s own to change', async () => {
     expect((await give('root', { roleIds: [], external: false })).status).toBe(400);
+  });
+});
+
+describe('someone who looks after people but is no administrator', () => {
+  const keeper = ['organization.people', 'projects.use', 'project.risks'];
+  beforeEach(() => requirePermissions.mockResolvedValue(holding(keeper)));
+
+  it('gives and takes what they hold themselves', async () => {
+    const guest = await guestRole();
+    expect((await give('bob', { roleIds: [guest], external: false })).status).toBe(200);
+    const own = await give('bob', {
+      roleIds: [guest],
+      permissions: ['project.risks'],
+      external: false,
+    });
+    expect(own.status).toBe(200);
+    expect((await give('bob', { roleIds: [], permissions: [], external: false })).status).toBe(200);
+  });
+
+  it('cannot make an administrator, or give a role or permission beyond their own', async () => {
+    const admin = (await getDataStore().roles.administrator())!;
+    requirePermissions.mockResolvedValue(administrator());
+    const reader = await named('Reader', ['library.use']);
+    requirePermissions.mockResolvedValue(holding(keeper));
+    for (const body of [
+      { roleIds: [admin.id], external: false },
+      { roleIds: [reader], external: false },
+      { roleIds: [], permissions: ['chat.use'], external: false },
+    ]) {
+      expect((await give('bob', body)).status).toBe(403);
+    }
+    expect(await getDataStore().roles.permissionsOf('bob')).toEqual([]);
+    expect((await post({ name: 'More', permissions: ['chat.use'] })).status).toBe(403);
+    expect((await put(reader, { name: 'Reader', permissions: [] })).status).toBe(403);
+    expect((await remove(reader)).status).toBe(403);
+  });
+
+  it('cannot take from someone what is beyond their own, but leaves it where it is', async () => {
+    requirePermissions.mockResolvedValue(administrator());
+    const reader = await named('Reader', ['library.use']);
+    const guest = await guestRole();
+    await give('bob', { roleIds: [reader], external: false });
+    requirePermissions.mockResolvedValue(holding(keeper));
+    expect((await give('bob', { roleIds: [], external: false })).status).toBe(403);
+    expect((await give('bob', { roleIds: [reader, guest], external: false })).status).toBe(200);
+    expect(await getDataStore().roles.permissionsOf('bob')).toEqual([
+      'library.use',
+      'projects.use',
+    ]);
+  });
+});
+
+describe('the last administrator', () => {
+  it('keeps the role until another holds it', async () => {
+    const roles = getDataStore().roles;
+    const admin = (await roles.administrator())!;
+    await give('ann', { roleIds: [admin.id], external: false });
+    expect((await give('ann', { roleIds: [], external: false })).status).toBe(409);
+    expect(await roles.holders(admin.id)).toEqual(['ann']);
+    await give('bob', { roleIds: [admin.id], external: false });
+    expect((await give('ann', { roleIds: [], external: false })).status).toBe(200);
+    expect(await roles.holders(admin.id)).toEqual(['bob']);
   });
 });
 

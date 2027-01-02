@@ -10,7 +10,7 @@
  */
 
 jest.mock('@/lib/access', () => ({
-  checkAccess: jest.fn(),
+  requirePermissions: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',
 }));
 
@@ -22,9 +22,9 @@ import { loadKeyring } from '@renkei/crypto';
 import { DELETE, GET, PUT } from './route';
 import * as admin from '../salesforce-admin/route';
 
-const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mock }>(
-  '@/lib/access'
-);
+const { requirePermissions: mockRequirePermissions } = jest.requireMock<{
+  requirePermissions: jest.Mock;
+}>('@/lib/access');
 
 const URL_CRM = 'http://test.local/api/admin/connectors/salesforce';
 const URL_ADMIN = 'http://test.local/api/admin/connectors/salesforce-admin';
@@ -74,11 +74,11 @@ useTestDataStore();
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
-  mockCheckAccess.mockResolvedValue({ subject: 'ops@example.com' });
+  mockRequirePermissions.mockResolvedValue({ subject: 'ops@example.com' });
 });
 
 it('refuses anyone but an operator', async () => {
-  mockCheckAccess.mockResolvedValue(null);
+  mockRequirePermissions.mockResolvedValue(null);
   expect((await GET(getReq())).status).toBe(401);
   expect((await PUT(put(production))).status).toBe(401);
 });

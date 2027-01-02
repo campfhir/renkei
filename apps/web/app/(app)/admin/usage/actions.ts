@@ -173,7 +173,7 @@ export async function getOrgUsageReport(
     selectedImageUser: null,
   };
 
-  const session = await getSessionWith('organization.manage');
+  const session = await getSessionWith('organization.usage');
   if (!session) return { ...empty, error: 'Sign in to see organization usage', signedOut: true };
   if (!session.roles.includes(ROLE_OPERATOR)) {
     return { ...empty, error: 'Operator access required', forbidden: true };

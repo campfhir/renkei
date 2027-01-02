@@ -28,10 +28,7 @@ export interface IdpChange {
   clientId?: string;
   /** The new client secret, in the clear; sealed before it is stored. */
   clientSecret?: string;
-  /** null clears a claim field. */
-  roleClaim?: string | null;
-  operatorIdpValue?: string | null;
-  userIdpValue?: string | null;
+  /** null clears the claim. */
   groupsClaim?: string | null;
 }
 
@@ -57,11 +54,8 @@ Options for set:
   --client-id <id>         Replace the client id.
   --issuer <https url>     Replace the issuer (the "issuer" of the provider's
                            discovery document, exactly).
-  --role-claim <claim>     The id_token claim that carries roles.
-  --operator-value <v>     The claim value that makes someone an operator.
-  --user-value <v>         The claim value that makes someone a user.
   --groups-claim <claim>   The id_token claim that carries groups.
-                           An empty value ("") clears any of these four.
+                           An empty value ("") clears it.
 
 Environment: DATABASE_URL, and TOKEN_ENCRYPTION_KEY (or TOKEN_ENCRYPTION_KEYS)
 as the web app has them. admin needs DATABASE_URL alone.`;
@@ -69,18 +63,10 @@ as the web app has them. admin needs DATABASE_URL alone.`;
 const VALUE_FLAGS = {
   '--client-id': 'clientId',
   '--issuer': 'issuer',
-  '--role-claim': 'roleClaim',
-  '--operator-value': 'operatorIdpValue',
-  '--user-value': 'userIdpValue',
   '--groups-claim': 'groupsClaim',
 } as const;
 type ValueFlag = keyof typeof VALUE_FLAGS;
-const CLEARABLE: ReadonlySet<string> = new Set([
-  'roleClaim',
-  'operatorIdpValue',
-  'userIdpValue',
-  'groupsClaim',
-]);
+const CLEARABLE: ReadonlySet<string> = new Set(['groupsClaim']);
 
 function isValueFlag(flag: string): flag is ValueFlag {
   return Object.hasOwn(VALUE_FLAGS, flag);
@@ -201,20 +187,7 @@ export async function applyChange(
   for (const key of ['issuer', 'clientId', 'clientSecret'] as const) {
     if (change[key] !== undefined) changed.push(key);
   }
-  const claims = {
-    roleClaim: existing.roleClaim,
-    operatorIdpValue: existing.operatorIdpValue,
-    userIdpValue: existing.userIdpValue,
-    groupsClaim: existing.groupsClaim,
-  };
-  let claimsChanged = false;
-  for (const key of ['roleClaim', 'operatorIdpValue', 'userIdpValue', 'groupsClaim'] as const) {
-    const value = change[key];
-    if (value === undefined) continue;
-    claims[key] = value;
-    claimsChanged = true;
-    changed.push(key);
-  }
+  if (change.groupsClaim !== undefined) changed.push('groupsClaim');
 
   if (changed.some((key) => key === 'issuer' || key === 'clientId' || key === 'clientSecret')) {
     await store.oidcConfig.save({
@@ -225,12 +198,12 @@ export async function applyChange(
         change.clientSecret !== undefined
           ? encrypt(change.clientSecret, keyring, OIDC_SECRET_AAD)
           : existing.clientSecret,
-      operatorIdpValue: existing.operatorIdpValue,
-      userIdpValue: existing.userIdpValue,
       groupsClaim: existing.groupsClaim,
     });
   }
-  if (claimsChanged) await store.oidcConfig.updateClaims(claims);
+  if (change.groupsClaim !== undefined) {
+    await store.oidcConfig.updateClaims({ groupsClaim: change.groupsClaim });
+  }
 
   const summary = await showIdp(store, keyring);
   if (!summary) return { ok: false, reason: 'not-configured' };
@@ -244,9 +217,6 @@ export function summaryLines(summary: IdpSummary): string[] {
     `issuer:          ${summary.issuer}`,
     `client id:       ${summary.clientId}`,
     `client secret:   ${summary.clientSecret}`,
-    `role claim:      ${or(summary.roleClaim, 'none: everyone who signs in is a user')}`,
-    `operator value:  ${or(summary.operatorIdpValue, 'none')}`,
-    `user value:      ${or(summary.userIdpValue, 'none')}`,
     `groups claim:    ${or(summary.groupsClaim, 'none: nobody is in any group')}`,
   ];
 }

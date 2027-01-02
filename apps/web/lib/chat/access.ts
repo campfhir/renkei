@@ -23,7 +23,9 @@
 
 import { isDeactivated } from '@/lib/people/deactivation';
 import { getDataStore } from '@renkei/db';
+import { heldBy } from '@/lib/held';
 import { isUuid } from '@/lib/uuid';
+import { mayShareSpace, missingForSpace, spaceRoleWithin } from './space-ceiling';
 import { getChatRow, type ChatRow } from './store';
 import { cipherFor } from './chat-keys';
 import type { ContentCipher } from './content-crypto';
@@ -117,8 +119,10 @@ export async function resolveResourceAccess(
     return { role: 'owner', ownerSubject: found.ownerSubject, via: 'owner' };
   }
   const granted = await activeGrant(kind, resourceId, viewerSubject);
-  if (granted) return { role: granted, ownerSubject: found.ownerSubject, via: 'grant' };
-  return null;
+  if (!granted) return null;
+  // The organization says how far a person's role in a shared space can go.
+  const role = kind === 'space' ? spaceRoleWithin(granted, await heldBy(viewerSubject)) : granted;
+  return role ? { role, ownerSubject: found.ownerSubject, via: 'grant' } : null;
 }
 
 /** A space, with the cipher its content opens under (chat-keys.ts). */
@@ -195,7 +199,7 @@ export async function grantResourceAccess(
   kind: ResourceKind,
   resourceId: string,
   input: { granteeSubject: string; role: GrantRole; expiresAt: Date | null }
-): Promise<'OK' | 'NOT_FOUND' | 'SELF' | 'INVALID_ROLE'> {
+): Promise<'OK' | 'NOT_FOUND' | 'SELF' | 'INVALID_ROLE' | 'NOT_ALLOWED' | 'CEILING'> {
   if (input.granteeSubject === ownerSubject) return 'SELF';
   // A chat is shared to read; an artifact to use. Neither is ever shared to edit.
   if ((kind === 'chat' || kind === 'artifact') && input.role !== 'viewer') return 'INVALID_ROLE';
@@ -203,6 +207,14 @@ export async function grantResourceAccess(
   if (!found || found.ownerSubject !== ownerSubject) return 'NOT_FOUND';
   // Nothing is shared with someone deactivated; no list offers them.
   if (await isDeactivated(input.granteeSubject)) return 'NOT_FOUND';
+  if (kind === 'space') {
+    if (!mayShareSpace(await heldBy(ownerSubject))) return 'NOT_ALLOWED';
+    // A team's people are held to their own ceilings as each opens the space.
+    const person = await getDataStore().identities.get(input.granteeSubject);
+    if (person && missingForSpace(input.role, await heldBy(input.granteeSubject)).length > 0) {
+      return 'CEILING';
+    }
+  }
   await getDataStore().resourceGrants.upsert({
     resourceKind: kind,
     resourceId,

@@ -68,7 +68,7 @@ import {
 import { getServer, serverIdOfOrgPending, serverIdOfProvider } from '@renkei/connector-mcp';
 import { connectedRedirect } from '@/lib/connectors/connected-redirect';
 import { CONNECT_RETURN_COOKIE, offeredReturn } from '@/lib/connectors/connect-return';
-import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
+import { requirePermissions } from '@/lib/access';
 import { refreshToolList } from '@/lib/mcp-servers/remote';
 import { ensureWatching } from '@/lib/mcp-servers/watch';
 import { getGitHubApp } from '@/lib/github-app';
@@ -2737,7 +2737,7 @@ async function handleMcpOrgCallback(
   }
   // Asked again here, not only where the sign-in started: storing a
   // credential for everybody is an operator's act at the moment it happens.
-  const operator = await checkAccess([ROLE_OPERATOR]);
+  const operator = await requirePermissions(['organization.connectors']);
   if (!operator || operator.subject !== subject) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

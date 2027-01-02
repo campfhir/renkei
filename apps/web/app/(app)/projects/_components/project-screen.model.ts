@@ -193,10 +193,18 @@ export interface ScreenState {
   form: Form | null;
   /** The organization's people, to add from; empty until they are loaded. */
   people: Person[];
+  /**
+   * The roles each person not on the project yet may be given, as their
+   * permissions in the organization allow (lib/projects/ceiling.ts),
+   * once asked for; people on it carry theirs (`MemberView.allows`).
+   */
+  ceilings: Record<string, ProjectRole[]>;
   /** This person's own bots, to bring in from; null until they are loaded. */
   myBots: MyBot[] | null;
   busy: boolean;
   error: string | null;
+  /** What the last call left to say (`Call.done`), until the next thing is opened or sent. */
+  notice: string | null;
 }
 
 export type ScreenAction =
@@ -210,12 +218,13 @@ export type ScreenAction =
   | { type: 'sponsorsChosen'; subjects: string[] }
   | { type: 'ruleChanged'; rule: ApprovalRule }
   | { type: 'peopleLoaded'; people: Person[] }
+  | { type: 'ceilingLoaded'; subject: string; allows: ProjectRole[] }
   | { type: 'botsLoaded'; bots: MyBot[] }
   | { type: 'botChosen'; agentId: string }
   /** A change went out. */
   | { type: 'sent' }
   /** It was made: the project as it is now. */
-  | { type: 'saved'; project: ProjectView }
+  | { type: 'saved'; project: ProjectView; notice?: string }
   | { type: 'failed'; error: string };
 
 export function initScreen(props: { project: ProjectView; me: string }): ScreenState {
@@ -224,16 +233,18 @@ export function initScreen(props: { project: ProjectView; me: string }): ScreenS
     me: props.me,
     form: null,
     people: [],
+    ceilings: {},
     myBots: null,
     busy: false,
     error: null,
+    notice: null,
   };
 }
 
 export function screenReducer(state: ScreenState, action: ScreenAction): ScreenState {
   switch (action.type) {
     case 'opened':
-      return { ...state, form: action.form, error: null };
+      return { ...state, form: action.form, error: null, notice: null };
     case 'closed':
       return { ...state, form: null, error: null };
     case 'fieldChanged':
@@ -262,6 +273,8 @@ export function screenReducer(state: ScreenState, action: ScreenAction): ScreenS
       return { ...state, form: { ...state.form, rule: action.rule } };
     case 'peopleLoaded':
       return { ...state, people: action.people };
+    case 'ceilingLoaded':
+      return { ...state, ceilings: { ...state.ceilings, [action.subject]: action.allows } };
     case 'botsLoaded':
       return { ...state, myBots: action.bots };
     case 'botChosen':
@@ -270,7 +283,14 @@ export function screenReducer(state: ScreenState, action: ScreenAction): ScreenS
     case 'sent':
       return { ...state, busy: true, error: null };
     case 'saved':
-      return { ...state, project: action.project, form: null, busy: false, error: null };
+      return {
+        ...state,
+        project: action.project,
+        form: null,
+        busy: false,
+        error: null,
+        notice: action.notice ?? null,
+      };
     case 'failed':
       return { ...state, busy: false, error: action.error };
   }
@@ -614,6 +634,44 @@ export function roleOptions(project: ProjectView, me: string, subject: string): 
   );
 }
 
+/** Whom the open form gives a role to; null when it is no such form, or nobody is chosen yet. */
+export function roleSubject(state: ScreenState): string | null {
+  const { form } = state;
+  if (form?.kind === 'person') return form.chosen?.subject ?? null;
+  return form?.kind === 'editPerson' ? form.subject : null;
+}
+
+/**
+ * The roles this person's permissions in the organization allow them
+ * here; null while that is not known, when nothing is locked and the
+ * server has the last word.
+ */
+export function allowsOf(state: ScreenState, subject: string): ProjectRole[] | null {
+  const member = state.project.members.find((each) => each.subject === subject);
+  return member?.allows ?? state.ceilings[subject] ?? null;
+}
+
+/**
+ * The roles the open form offers, each locked when it is beyond what the
+ * person may hold: the project manager sees the limit, and may ask an
+ * administrator to lift it.
+ */
+export function roleChoices(state: ScreenState): { role: ProjectRole; locked: boolean }[] {
+  const subject = roleSubject(state) ?? '';
+  const allows = allowsOf(state, subject);
+  return roleOptions(state.project, state.me, subject).map((role) => ({
+    role,
+    locked: allows !== null && !allows.includes(role),
+  }));
+}
+
+/** Whether the role chosen in the open form is beyond the person: Save asks instead of giving. */
+export function asksForMore(state: ScreenState): boolean {
+  const { form } = state;
+  if (form?.kind !== 'person' && form?.kind !== 'editPerson') return false;
+  return roleChoices(state).some((choice) => choice.role === form.role && choice.locked);
+}
+
 /** The people the add-a-person form offers: nobody already on the project. */
 export function pickableNewcomers(state: ScreenState): Person[] {
   const on = new Set(state.project.members.map((member) => member.subject));
@@ -638,7 +696,12 @@ export interface Call {
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   url: string;
   body?: unknown;
+  /** What the screen says once it is made, where the project itself shows no change. */
+  done?: string;
 }
+
+/** Said once an ask for more access is on its way. */
+export const ASKED = 'An administrator has been asked.';
 
 const day = (value: string): string | null => value || null;
 
@@ -729,12 +792,28 @@ export function formCall(state: ScreenState): Call | null {
       };
     case 'person':
       if (!form.chosen) return null;
+      if (asksForMore(state)) {
+        return {
+          method: 'POST',
+          url: `${base}/access-requests`,
+          body: { subject: form.chosen.subject, role: form.role },
+          done: ASKED,
+        };
+      }
       return {
         method: 'PUT',
         url: `${base}/members`,
         body: { subject: form.chosen.subject, role: form.role, note: form.note.trim() || null },
       };
     case 'editPerson':
+      if (asksForMore(state)) {
+        return {
+          method: 'POST',
+          url: `${base}/access-requests`,
+          body: { subject: form.subject, role: form.role },
+          done: ASKED,
+        };
+      }
       return {
         method: 'PUT',
         url: `${base}/members`,

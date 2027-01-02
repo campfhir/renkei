@@ -15,7 +15,7 @@ import { CLOSED_LABEL } from '@/lib/projects/closing';
 import { health, peopleCount, shortDay, type ProjectView } from '@/lib/projects/plan';
 import type { ComposerSetup } from '@/lib/projects/composer-setup';
 import { openDecisions } from '@/lib/projects/decisions';
-import { isTeam, readsAlong, ROLE_LABEL } from '@/lib/projects/roles';
+import { isTeam, readsAlong, ROLE_LABEL, type ProjectRole } from '@/lib/projects/roles';
 import { Badge, Button, Count, Notice } from '@renkei/ui';
 import { canAnswerRequests, openRequests } from '@/lib/projects/asking';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
@@ -36,6 +36,7 @@ import ProjectComposer from './project-composer';
 import RisksTab from './risks-tab';
 import UpdatesTab from './updates-tab';
 import {
+  allowsOf,
   asOffered,
   calls,
   closingOffers,
@@ -84,6 +85,20 @@ export function useProjectScreen(loaded: ProjectView, me: string, today: string)
     });
   }, [may.people]);
 
+  // What the person being added may be given here, asked once for each.
+  const newcomer = state.form?.kind === 'person' ? (state.form.chosen?.subject ?? null) : null;
+  const ceilingKnown = newcomer === null || allowsOf(state, newcomer) !== null;
+  useEffect(() => {
+    if (newcomer === null || ceilingKnown) return;
+    void getJson<{ allows: ProjectRole[] }>(
+      `/api/projects/${project.id}/ceilings?subject=${encodeURIComponent(newcomer)}`
+    ).then((result) => {
+      if (result.data) {
+        dispatch({ type: 'ceilingLoaded', subject: newcomer, allows: result.data.allows });
+      }
+    });
+  }, [newcomer, ceilingKnown, project.id]);
+
   const choosingBot = state.form?.kind === 'bot' && state.myBots === null;
   useEffect(() => {
     if (!choosingBot) return;
@@ -99,7 +114,7 @@ export function useProjectScreen(loaded: ProjectView, me: string, today: string)
     });
   }, [choosingBot]);
 
-  const reread = async () => {
+  const reread = async (notice?: string) => {
     const fresh = await getJson<ProjectView>(`/api/projects/${project.id}`);
     if (!fresh.data) {
       // The project is gone, or this person is no longer on it: back to the list.
@@ -107,7 +122,7 @@ export function useProjectScreen(loaded: ProjectView, me: string, today: string)
       router.refresh();
       return;
     }
-    dispatch({ type: 'saved', project: fresh.data });
+    dispatch({ type: 'saved', project: fresh.data, notice });
     router.refresh();
   };
 
@@ -119,7 +134,7 @@ export function useProjectScreen(loaded: ProjectView, me: string, today: string)
       dispatch({ type: 'failed', error: result.error });
       return false;
     }
-    await reread();
+    await reread(call.done);
     return true;
   };
 

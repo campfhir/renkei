@@ -1,6 +1,6 @@
 import type { CoachAnchor } from './anchors';
 import { has, mayUse } from '@/lib/permissions';
-import type { CoachMarkProgressView, CoachMarkTour } from './types';
+import type { CoachMarkProgressView, CoachMarkStep, CoachMarkTour } from './types';
 
 /**
  * The rules for which tour shows, and what a tour's state is called — pure,
@@ -8,23 +8,41 @@ import type { CoachMarkProgressView, CoachMarkTour } from './types';
  */
 
 /**
- * Whether a tour is this person's: they may come to the page it starts
- * on and to every page a step of it walks to, and an operator's tour is
- * an operator's alone. `held` is the permissions their session carries.
+ * A step as this person takes it: as written when they hold what it
+ * speaks of, reworded (`otherwise`) when they do not, and null, left
+ * out, when it has no other wording or walks to a page they may not open.
  */
-export function mayTake(tour: CoachMarkTour, held: readonly string[]): boolean {
-  if (tour.audience === 'operators' && !has(held, 'organization.manage')) return false;
-  return [tour.startPath, ...tour.steps.flatMap((step) => step.path ?? [])].every((path) =>
-    mayUse(held, path)
-  );
+function stepFor(step: CoachMarkStep, held: readonly string[]): CoachMarkStep | null {
+  if (step.path && !mayUse(held, step.path)) return null;
+  if ((step.needs ?? []).every((permission) => has(held, permission))) return step;
+  return step.otherwise ? { ...step, ...step.otherwise } : null;
 }
 
-/** Every tour this person may see, in registry order. */
+/**
+ * A tour as this person takes it, or null when it is not theirs: an
+ * operator's tour is an operator's alone, and they must be able to come
+ * to the page it starts on. The steps are the ones that are about
+ * something they have; a tour with none left is not shown. `held` is the
+ * permissions their session carries.
+ */
+export function tourFor(tour: CoachMarkTour, held: readonly string[]): CoachMarkTour | null {
+  if (tour.audience === 'operators' && !has(held, 'organization.manage')) return null;
+  if (!mayUse(held, tour.startPath)) return null;
+  const steps = tour.steps.flatMap((step) => stepFor(step, held) ?? []);
+  if (steps.length === 0) return null;
+  // The registry's own object while nothing was left out or reworded.
+  return steps.every((step, index) => step === tour.steps[index]) &&
+    steps.length === tour.steps.length
+    ? tour
+    : { ...tour, steps };
+}
+
+/** Every tour this person may see, as they take it, in registry order. */
 export function toursFor(
   tours: readonly CoachMarkTour[],
   held: readonly string[]
 ): CoachMarkTour[] {
-  return tours.filter((tour) => mayTake(tour, held));
+  return tours.flatMap((tour) => tourFor(tour, held) ?? []);
 }
 
 /**

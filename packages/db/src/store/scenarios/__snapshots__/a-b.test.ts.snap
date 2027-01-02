@@ -1,5 +1,103 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
+exports[`scenarios: a-b accessRequests.create: an open ask, as it was asked 1`] = `
+{
+  "createdAt": {
+    "$date": "2030-03-01T00:00:00.000Z",
+  },
+  "decidedAt": null,
+  "decidedBy": null,
+  "decision": null,
+  "id": "00000000-0000-4000-8000-0000000a0009",
+  "kind": "space",
+  "note": "For the review",
+  "permissions": [
+    "space.files",
+  ],
+  "requestedBy": "pm",
+  "resourceId": "00000000-0000-4000-8000-00000000a0b2",
+  "resourceName": "Research",
+  "subject": "guest",
+}
+`;
+
+exports[`scenarios: a-b accessRequests.decide: answers an open ask once; a decided or unknown one is false 1`] = `
+{
+  "again": false,
+  "ask": {
+    "createdAt": {
+      "$date": "2030-03-02T00:00:00.000Z",
+    },
+    "decidedAt": {
+      "$date": "2030-03-02T00:00:00.000Z",
+    },
+    "decidedBy": "admin",
+    "decision": "granted",
+    "id": "00000000-0000-4000-8000-0000000a0001",
+    "kind": "project",
+    "note": null,
+    "permissions": [
+      "project.files",
+      "project.risks",
+    ],
+    "requestedBy": "pm",
+    "resourceId": "00000000-0000-4000-8000-00000000a0b1",
+    "resourceName": "Launch",
+    "subject": "guest",
+  },
+  "decided": false,
+  "granted": true,
+  "unknown": false,
+}
+`;
+
+exports[`scenarios: a-b accessRequests.get: an ask, decided or not, and an id nothing has 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2030-03-01T00:00:00.000Z",
+    },
+    "decidedAt": {
+      "$date": "2030-03-02T00:00:00.000Z",
+    },
+    "decidedBy": "admin",
+    "decision": "declined",
+    "id": "00000000-0000-4000-8000-0000000a0004",
+    "kind": "project",
+    "note": null,
+    "permissions": [
+      "project.risks",
+    ],
+    "requestedBy": "pm",
+    "resourceId": "00000000-0000-4000-8000-00000000a0b1",
+    "resourceName": "Launch",
+    "subject": "guest",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: a-b accessRequests.listOpen: the open asks, oldest first, ties by id; a decided one is left out 1`] = `
+[
+  "00000000-0000-4000-8000-0000000a0002",
+  "00000000-0000-4000-8000-0000000a0003",
+  "00000000-0000-4000-8000-0000000a0001",
+]
+`;
+
+exports[`scenarios: a-b accessRequests.listOpenFor: the open asks of one project or space 1`] = `
+{
+  "project": [
+    "00000000-0000-4000-8000-0000000a0002",
+    "00000000-0000-4000-8000-0000000a0001",
+  ],
+  "space": [
+    "00000000-0000-4000-8000-0000000a0003",
+  ],
+  "wrongKind": [],
+}
+`;
+
 exports[`scenarios: a-b actionableItems.archive: archives as the given person 1`] = `
 {
   "archived": true,

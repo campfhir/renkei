@@ -1619,8 +1619,29 @@ export interface Roles {
   updated_by: string | null;
 }
 
+export interface AccessRequests {
+  created_at: Generated<Timestamp>;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision: string | null;
+  id: string;
+  kind: string;
+  note: string | null;
+  permissions: string[];
+  requested_by: string;
+  resource_id: string;
+  resource_name: string;
+  subject: string;
+}
+
+export interface PersonPermissions {
+  given_at: Generated<Timestamp>;
+  given_by: string | null;
+  permission: string;
+  subject: string;
+}
+
 export interface PersonRoles {
-  from_idp: Generated<boolean>;
   given_at: Generated<Timestamp>;
   given_by: string | null;
   role_id: string;
@@ -1645,18 +1666,8 @@ export interface SignInProviders {
   enabled: Generated<boolean>;
   groups_claim: string | null;
   issuer: string | null;
-  operator_idp_value: string | null;
   provider: string;
-  role_claim: string | null;
   updated_at: Generated<Timestamp>;
-  user_idp_value: string | null;
-}
-
-export interface OidcRoleMappings {
-  created_at: Generated<Timestamp>;
-  id: string;
-  idp_role: string;
-  renkei_role: string;
 }
 
 export interface OperatorSessions {
@@ -1957,6 +1968,7 @@ export interface ProjectInvites {
   revoked_at: Timestamp | null;
   revoked_by: string | null;
   role: string;
+  role_ids: Generated<string[]>;
   token_hash: string;
 }
 
@@ -2789,10 +2801,11 @@ export interface DB {
   oauth_consent_requests: OauthConsentRequests;
   oauth_refresh_tokens: OauthRefreshTokens;
   logins: Logins;
+  access_requests: AccessRequests;
+  person_permissions: PersonPermissions;
   person_roles: PersonRoles;
   roles: Roles;
   sign_in_providers: SignInProviders;
-  oidc_role_mappings: OidcRoleMappings;
   operator_sessions: OperatorSessions;
   organization_accounts: OrganizationAccounts;
   pending_oidc_signin: PendingOidcSignin;

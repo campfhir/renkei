@@ -17,7 +17,7 @@
  */
 
 import { type NextRequest, NextResponse } from 'next/server';
-import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
+import { requirePermissions } from '@/lib/access';
 import { loadKeyring } from '@renkei/crypto';
 import {
   getConnectorConfig,
@@ -40,7 +40,7 @@ async function load(
 ): Promise<
   { ok: true; key: Buffer; config: ConnectorConfig | null } | { ok: false; response: NextResponse }
 > {
-  const access = await checkAccess([ROLE_OPERATOR]);
+  const access = await requirePermissions(['organization.connectors']);
   if (!access) {
     return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
   }

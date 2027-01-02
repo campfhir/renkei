@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { permissionsAtSignIn } from '@/lib/roles';
+import { ORGANIZATION_SIGN_IN, permissionsAtSignIn } from '@/lib/roles';
 import { logger } from '@/lib/logger';
 import { getDataStore, actorFields, actorFrom, type ActorFields } from '@renkei/db';
 import { getTenantOidc } from '@/lib/tenant-operations';
@@ -291,40 +291,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return response;
     }
 
-    // Decode and mint standardized renkei roles from IDP claims
-    const userRoles = new Set<string>();
-    {
-      if (decoded && oidc.roleClaim) {
-        const idpClaim = decoded[oidc.roleClaim];
-
-        // Handle both single value string and array of values
-        const idpValues = Array.isArray(idpClaim) ? idpClaim : idpClaim ? [idpClaim] : [];
-
-        for (const value of idpValues) {
-          if (value === oidc.operatorIdpValue) {
-            userRoles.add('renkei-operator');
-          }
-          if (value === oidc.userIdpValue) {
-            userRoles.add('renkei-user');
-          }
-        }
-
-        // Require user to have at least one renkei role
-        if (userRoles.size === 0) {
-          logger.warn(
-            '{actor} was refused sign-in: no authorized role in IdP claim {roleClaim} ({claim})',
-            {
-              component: 'auth/oidc',
-              ...actor,
-              roleClaim: oidc.roleClaim,
-              claim: JSON.stringify(idpClaim),
-            }
-          );
-          return NextResponse.json({ error: 'User role not authorized' }, { status: 403 });
-        }
-      }
-    }
-
     // Which person this is. The first time the IdP vouches for someone they
     // are the subject it names; from then on they are whoever holds that
     // login (lib/sign-in/logins.ts). Fails closed: if the login cannot be
@@ -344,8 +310,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       actor = signingIn;
     }
 
-    // Recorded only now, after the role check: a sign-in refused above
-    // leaves no identity behind for an email lookup to find.
     // Record the identity spine entry (subject → email, plus the groups
     // claim for connector audiences) while the id_token is in hand — the
     // only moment the mapping is trustworthy. Non-fatal: a failed upsert
@@ -416,9 +380,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     // `expires_in` — that token is never used again after this exchange, and
     // tying our own session to its (often hour-long) lifetime made every
     // sign-in expire far sooner than anyone signing in expects.
-    // What the provider said becomes roles the person holds, beside the
-    // ones an administrator gave them in Renkei (lib/roles.ts).
-    const permissions = await permissionsAtSignIn(subject, new Date(), Array.from(userRoles));
+    // What they may do is theirs in Renkei; a first sign-in is given the
+    // organization's default roles for this way in (lib/roles.ts).
+    const permissions = await permissionsAtSignIn(subject, new Date(), ORGANIZATION_SIGN_IN);
     const sessionResult = await createSession(subject, permissions, SESSION_TTL_SECONDS);
     if (!sessionResult.ok && sessionResult.err.type === 'DEACTIVATED') {
       return NextResponse.json(
@@ -443,7 +407,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       component: 'auth/oidc',
       ...actor,
       issuer: oidc.issuer,
-      roles: Array.from(userRoles),
       redirect,
     });
 

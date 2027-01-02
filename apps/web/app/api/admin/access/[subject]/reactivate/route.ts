@@ -20,7 +20,7 @@ export async function POST(
   { params }: { params: Promise<{ subject: string }> }
 ): Promise<NextResponse> {
   const subject = decodeURIComponent((await params).subject);
-  const session = await requirePermissions(['organization.manage']);
+  const session = await requirePermissions(['organization.people']);
   if (!session) return refuse(401, 'Unauthorized');
   if (!(await reactivatePerson(subject))) return refuse(409, 'This person is not deactivated.');
 

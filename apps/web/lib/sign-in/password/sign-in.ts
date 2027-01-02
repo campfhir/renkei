@@ -15,7 +15,7 @@
 import { randomBytes, randomUUID } from 'crypto';
 import { getDataStore, type SignInAttemptRecord } from '@renkei/db';
 import { openInvite, personForInvitedAccount } from '@/lib/invites/invites';
-import { permissionsAtSignIn } from '@/lib/roles';
+import { PASSWORD_SIGN_IN, permissionsAtSignIn } from '@/lib/roles';
 import { createSession, SESSION_TTL_SECONDS } from '@/lib/session';
 import { PASSWORD_ISSUER, PASSWORD_PROVIDER } from '../providers';
 import { hashPassword, passwordMatches } from './passwords';
@@ -191,7 +191,7 @@ export async function finishSignIn(attempt: SignInAttemptRecord, now: Date): Pro
   if (attempt.stage === 'enroll' && !hasSecondStep(await secondStepsOf(attempt.subject))) {
     return { ok: false, reason: 'no-second-step' };
   }
-  const permissions = await permissionsAtSignIn(attempt.subject, now);
+  const permissions = await permissionsAtSignIn(attempt.subject, now, PASSWORD_SIGN_IN);
   const session = await createSession(attempt.subject, permissions, SESSION_TTL_SECONDS);
   if (!session.ok) {
     return { ok: false, reason: session.err.type === 'DEACTIVATED' ? 'deactivated' : 'no-session' };

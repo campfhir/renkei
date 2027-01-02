@@ -102,6 +102,15 @@ export interface OrgSettings {
    */
   connectorAudiences: Record<string, string[]>;
   /**
+   * The roles someone holds from their first sign-in, by the way they
+   * signed in: `organization` for the organization's own provider, a
+   * provider's name (`microsoft`, `google`, `github`) or `password`. A
+   * way that is absent, or maps to an empty list, gives none: the person
+   * can sign in and do nothing until an administrator gives them a role.
+   * Someone arriving by an invite gets the invite's roles instead.
+   */
+  signInDefaultRoles: Record<string, string[]>;
+  /**
    * RFC 7591 dynamic client registration on this org's OAuth server. Off
    * for an organization that never set it (migration 151 wrote the old
    * default, on, for every organization that existed before): an open
@@ -541,6 +550,7 @@ export const DEFAULT_ORG_SETTINGS: OrgSettings = {
   disabledConnectors: [],
   disabledTools: [],
   connectorAudiences: {},
+  signInDefaultRoles: {},
   enableDcr: false,
   sandboxBrowserEnabled: false,
   sandboxChartsEnabled: false,
@@ -682,9 +692,10 @@ export async function getOrgSettings(): Promise<Result<OrgSettings, 'DB_ERROR'>>
     readOnly: Boolean(coerce(stored.get('read_only'), d.readOnly)),
     disabledConnectors: coerceStringList(stored.get('disabled_connectors'), d.disabledConnectors),
     disabledTools: coerceStringList(stored.get('disabled_tools'), d.disabledTools),
-    connectorAudiences: coerceStringListRecord(
-      stored.get('connector_roles'),
-      d.connectorAudiences
+    connectorAudiences: coerceStringListRecord(stored.get('connector_roles'), d.connectorAudiences),
+    signInDefaultRoles: coerceStringListRecord(
+      stored.get('sign_in_default_roles'),
+      d.signInDefaultRoles
     ),
     enableDcr: Boolean(coerce(stored.get('enable_dcr'), d.enableDcr)),
     sandboxBrowserEnabled: Boolean(
@@ -887,6 +898,7 @@ export async function setOrgSettings(
     ['disabled_connectors', updates.disabledConnectors],
     ['disabled_tools', updates.disabledTools],
     ['connector_roles', updates.connectorAudiences],
+    ['sign_in_default_roles', updates.signInDefaultRoles],
     ['enable_dcr', updates.enableDcr],
     ['sandbox_browser_enabled', updates.sandboxBrowserEnabled],
     ['sandbox_charts_enabled', updates.sandboxChartsEnabled],

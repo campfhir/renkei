@@ -20,8 +20,7 @@
  *
  * Roles are organization-wide: the test makes one under a name of its
  * own and removes it through the page's own button. Its person is one
- * the identity provider gives no role, so what they may do is what
- * Access gives them.
+ * who holds no role, so what they may do is what Access gives them.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -40,7 +39,7 @@ test('an administrator makes a role, gives it to a person, and the app is then t
 }, testInfo) => {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const roleName = `Project guest ${tag}`;
-  // Someone the identity provider gives no role: what they may do is what Access gives.
+  // Someone who holds no role: what they may do is what Access gives.
   const guest = await createPerson(request, { displayName: `Guest ${tag}`, roles: [] });
 
   // A built app can hold a hidden copy of a page's pieces: look at the one shown.
@@ -55,7 +54,9 @@ test('an administrator makes a role, gives it to a person, and the app is then t
   const saveRole = editor.getByRole('button', { name: 'Save' });
   await expect(saveRole).toBeDisabled();
   await editor.getByLabel('Name').fill(roleName);
-  await editor.getByRole('checkbox', { name: 'Projects' }).check();
+  // One tick for the whole group.
+  await editor.getByRole('checkbox', { name: 'All of Projects' }).check();
+  await expect(editor.getByRole('checkbox', { name: 'Start projects' })).toBeChecked();
   const made = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/admin/roles') && response.request().method() === 'POST'
@@ -64,15 +65,13 @@ test('an administrator makes a role, gives it to a person, and the app is then t
   const answer = await made;
   expect(answer.request().postDataJSON()).toEqual({
     name: roleName,
-    permissions: ['projects.use'],
+    permissions: ['projects.use', 'projects.start', 'projects.public'],
   });
   const roleId: string = (await answer.json()).role.id;
   // A new role opens on its own page, at its id.
   await expect(page).toHaveURL(new RegExp(`/admin/roles/${roleId}$`));
   await expect(main.getByRole('heading', { name: roleName })).toBeVisible();
-  await expect(
-    main.getByRole('region', { name: 'Permissions' }).getByText('Projects', { exact: true })
-  ).toBeVisible();
+  await expect(main.getByRole('region', { name: 'Permissions' })).toContainText('Start projects');
 
   try {
     // ── The person: the role ticked on Access, and marked external ──
@@ -90,8 +89,11 @@ test('an administrator makes a role, gives it to a person, and the app is then t
     // Their page says what they have used against their limits.
     await expect(main.getByRole('region', { name: 'Token limits' })).toContainText('This week');
     await main.getByTestId(`person-roles-${guest.subject}`).click();
-    const dialog = page.getByRole('dialog', { name: 'Roles' });
+    const dialog = page.getByRole('dialog', { name: 'Access' });
     await dialog.getByRole('checkbox', { name: roleName }).check();
+    // What the role gives is ticked and held; one more is theirs alone.
+    await expect(dialog.getByRole('checkbox', { name: 'Start projects' })).toBeDisabled();
+    await dialog.getByRole('checkbox', { name: 'Make teams' }).check();
     await dialog.getByRole('checkbox', { name: 'External' }).check();
     const given = page.waitForResponse(
       (response) =>
@@ -100,7 +102,11 @@ test('an administrator makes a role, gives it to a person, and the app is then t
     await dialog.getByRole('button', { name: 'Save' }).click();
     const gave = await given;
     expect(gave.status()).toBe(200);
-    expect(gave.request().postDataJSON()).toEqual({ roleIds: [roleId], external: true });
+    expect(gave.request().postDataJSON()).toEqual({
+      roleIds: [roleId],
+      permissions: ['directory.teams'],
+      external: true,
+    });
     await expect(dialog).toBeHidden();
     const theirRoles = main.getByRole('region', { name: 'Roles' });
     await expect(theirRoles.getByText(roleName)).toBeVisible();

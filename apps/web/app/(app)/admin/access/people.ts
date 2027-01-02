@@ -23,9 +23,10 @@ export interface AccessPerson {
   name: string;
   email: string | null;
   lastActive: Date | null;
-  /** The roles an administrator gave them, and the ones the identity provider gives, by id. */
+  /** The roles they hold, by id. */
   given: string[];
-  fromIdp: string[];
+  /** The permissions given to them alone, beside their roles'. */
+  permissions: string[];
   external: boolean;
   /** Their email is not proven theirs: they reach only their preferences. */
   unverified: boolean;
@@ -41,7 +42,7 @@ export interface AccessPerson {
 
 export interface AccessPeople {
   people: AccessPerson[];
-  roles: { id: string; name: string }[];
+  roles: { id: string; name: string; permissions: string[] }[];
 }
 
 /** Everyone, by name, and every role in the order Organization › Roles lists them. */
@@ -54,6 +55,7 @@ export async function loadAccessPeople(now: Date): Promise<AccessPeople> {
     keyRows,
     roles,
     personRoles,
+    own,
     externals,
     passwords,
     unproven,
@@ -67,6 +69,7 @@ export async function loadAccessPeople(now: Date): Promise<AccessPeople> {
     store.orgAccess.listKeyHolders(),
     store.roles.list(),
     store.roles.listPeople(),
+    store.roles.listPersonPermissions(),
     store.identities.externalSubjects(),
     store.passwordLogins.subjectsWithPassword(),
     store.identities.unverifiedSubjects(),
@@ -91,7 +94,7 @@ export async function loadAccessPeople(now: Date): Promise<AccessPeople> {
         email: null,
         lastActive: null,
         given: [],
-        fromIdp: [],
+        permissions: [],
         external: external.has(subject),
         unverified: unverified.has(subject),
         deactivated: gone.has(subject),
@@ -135,12 +138,15 @@ export async function loadAccessPeople(now: Date): Promise<AccessPeople> {
   }
   for (const row of personRoles) {
     const person = people.get(row.subject);
-    if (person) (row.fromIdp ? person.fromIdp : person.given).push(row.roleId);
+    if (person) person.given.push(row.roleId);
+  }
+  for (const row of own) {
+    people.get(row.subject)?.permissions.push(row.permission);
   }
   return {
     people: [...people.values()].sort(
       (a, b) => a.name.localeCompare(b.name) || a.subject.localeCompare(b.subject)
     ),
-    roles: roles.map(({ id, name }) => ({ id, name })),
+    roles: roles.map(({ id, name, permissions }) => ({ id, name, permissions })),
   };
 }

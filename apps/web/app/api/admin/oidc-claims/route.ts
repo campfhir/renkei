@@ -1,7 +1,7 @@
 /**
- * The claim mappings of the org's sign-in: which id_token claim carries
- * roles, which values make an operator or a user, and which claim carries
- * groups. Operator-only, and deliberately not the full OIDC config —
+ * The claim mapping of the org's sign-in: which id_token claim carries
+ * groups. Roles are given in Renkei, never read from a token. For whoever
+ * looks after sign-in, and deliberately not the full OIDC config —
  * changing a claim name should not require re-entering the client secret,
  * which is what POST /api/oidc demands.
  *
@@ -55,9 +55,6 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   }
   const record: Record<string, unknown> = { ...body };
   const fields = {
-    roleClaim: optionalString(record.roleClaim, 'roleClaim'),
-    operatorIdpValue: optionalString(record.operatorIdpValue, 'operatorIdpValue'),
-    userIdpValue: optionalString(record.userIdpValue, 'userIdpValue'),
     groupsClaim: optionalString(record.groupsClaim, 'groupsClaim'),
   };
   for (const value of Object.values(fields)) {
@@ -66,25 +63,22 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     }
   }
   const claims = {
-    roleClaim: typeof fields.roleClaim === 'string' ? fields.roleClaim : null,
-    operatorIdpValue: typeof fields.operatorIdpValue === 'string' ? fields.operatorIdpValue : null,
-    userIdpValue: typeof fields.userIdpValue === 'string' ? fields.userIdpValue : null,
     groupsClaim: typeof fields.groupsClaim === 'string' ? fields.groupsClaim : null,
   };
-  for (const name of [claims.roleClaim, claims.groupsClaim]) {
-    if (name !== null && !CLAIM_NAME.test(name)) {
-      return NextResponse.json({ error: `Claim name "${name}" is not valid` }, { status: 400 });
-    }
+  if (claims.groupsClaim !== null && !CLAIM_NAME.test(claims.groupsClaim)) {
+    return NextResponse.json(
+      { error: `Claim name "${claims.groupsClaim}" is not valid` },
+      { status: 400 }
+    );
   }
 
   const saved = await setTenantOidcClaims(claims);
   if (!saved.ok) {
     logger.error(
-      '{actor} saved the sign-in claim mappings (roles from {roleClaim}, groups from {groupsClaim}), but they were not saved: {error}',
+      '{actor} set the sign-in groups claim to {groupsClaim}, but it was not saved: {error}',
       {
         component: 'api/admin/oidc-claims',
         ...who(session),
-        roleClaim: claims.roleClaim ?? '(no claim)',
         groupsClaim: claims.groupsClaim ?? '(no claim)',
         error: saved.err.message ?? saved.err.type,
       }

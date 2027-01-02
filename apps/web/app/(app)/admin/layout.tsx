@@ -10,8 +10,8 @@ import AdminFrame from './admin-nav';
  * on a client-side navigation, so every page keeps its own guard.
  */
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  if (!(await checkAccess([ROLE_OPERATOR]))) {
-    return <div className="mx-auto max-w-4xl">{children}</div>;
-  }
-  return <AdminFrame>{children}</AdminFrame>;
+  const session = await checkAccess([ROLE_OPERATOR]);
+  if (!session) return <div className="mx-auto max-w-4xl">{children}</div>;
+  // The sidebar lists the areas this person runs, not the ones they would be turned away from.
+  return <AdminFrame held={session.permissions}>{children}</AdminFrame>;
 }

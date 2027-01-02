@@ -17,6 +17,8 @@ jest.mock('@/lib/code/access', () => ({
   ...jest.requireActual('@/lib/code/access'),
   grantScopes: jest.fn(),
 }));
+// The people here hold every permission: what a space's role allows is what is tested.
+jest.mock('@/lib/held', () => ({ heldBy: async () => ['*'] }));
 jest.mock('@/lib/code/github-browse', () => ({ githubAuthFor: jest.fn(async () => ({})) }));
 jest.mock('@/lib/code/bitbucket-browse', () => ({ bitbucketAuthFor: jest.fn(async () => ({})) }));
 jest.mock('@/lib/code/host-variables', () => ({

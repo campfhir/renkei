@@ -8,6 +8,9 @@
  * and no bot actually started.
  */
 
+// The ceiling a person's roles put on projects and spaces is its own test (lib/ceilings.db.test.ts).
+jest.mock('@/lib/held', () => ({ heldBy: async () => ['*'] }));
+
 import type { McpServer } from '@modelcontextprotocol/server';
 import { PROJECT_PERSON_TOOLS, PROJECT_TOOLS } from '@renkei/agents';
 import { useTestDataStore } from '@renkei/db/testing';

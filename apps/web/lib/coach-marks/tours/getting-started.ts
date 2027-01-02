@@ -30,6 +30,8 @@ export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
         title: 'Where you work',
         target: 'nav-workspace',
         placement: 'right',
+        needs: ['bots.use', 'library.use'],
+        otherwise: { body: 'What you work on is here: the pages your roles open for you.' },
         body: 'Bots are step-by-step helpers you draft yourself. The Library holds what Renkei can read for you: Knowledge to search, Artifacts you upload or chats make, and Files on the shares you have connected.',
       },
       {
@@ -37,6 +39,7 @@ export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
         title: 'Your chats',
         target: 'nav-chat',
         placement: 'right',
+        needs: ['chat.use'],
         body: 'New chat starts one, and your recent chats are listed here. Spaces group chats; prompt libraries and Memory, what the assistant has learned about you, are in Preferences.',
       },
       {
@@ -44,6 +47,10 @@ export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
         title: 'Your account menu',
         target: 'nav-account',
         placement: 'bottom',
+        needs: ['connectors.use'],
+        otherwise: {
+          body: 'Notifications and Preferences live behind your avatar, along with Tutorials, where you can replay this tour or start another.',
+        },
         body: 'Notifications, Preferences, where your connectors are, and Activity, with your usage, live behind your avatar, along with Tutorials, where you can replay this tour or start another.',
       },
       {

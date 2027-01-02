@@ -14,7 +14,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon, ICONS } from '@/components/icons';
-import { adminSections } from '@/lib/admin-areas';
+import { adminSectionsFor } from '@/lib/admin-areas';
 import {
   ADMIN_PATH,
   SETTINGS_GROUPS,
@@ -26,9 +26,15 @@ import {
   settingsGroupHref,
 } from './admin-nav.model';
 
-const SECTIONS = adminSections();
-
-export default function AdminFrame({ children }: { children: ReactNode }) {
+export default function AdminFrame({
+  children,
+  held,
+}: {
+  children: ReactNode;
+  /** What the person looking holds: the areas listed are the ones they may open. */
+  held: readonly string[];
+}) {
+  const SECTIONS = adminSectionsFor(held);
   const pathname = usePathname();
   const current = currentArea(pathname);
   const atList = isAreaList(pathname);

@@ -79,6 +79,13 @@ beforeEach(async () => {
   });
 });
 
+/** Someone set the deployment up before these people arrived, and is its administrator. */
+async function administratorThere() {
+  const roles = getDataStore().roles;
+  const administrator = (await roles.administrator())!;
+  await roles.give({ subject: 'root', roleIds: [administrator.id], by: null, at: new Date() });
+}
+
 async function answer() {
   const state = randomUUID();
   await getDataStore().pendingSignins.create({
@@ -96,7 +103,18 @@ async function answer() {
 }
 
 describe("the organization's sign-in callback", () => {
+  it('makes the first person through it the administrator, while there is none', async () => {
+    idToken = await sign(idpKey, { sub: 'first-sub', email: 'first@example.test', name: 'First' });
+    expect((await answer()).status).toBe(307);
+    expect(await getDataStore().roles.permissionsOf('first-sub')).toEqual(['*']);
+
+    idToken = await sign(idpKey, { sub: 'next-sub', email: 'next@example.test', name: 'Next' });
+    expect((await answer()).status).toBe(307);
+    expect(await getDataStore().roles.permissionsOf('next-sub')).toEqual([]);
+  });
+
   it('signs in a first-time person as the subject the IdP names, and keeps that as their login', async () => {
+    await administratorThere();
     idToken = await sign(idpKey, { sub: 'ann-sub', email: 'Ann@Example.test', name: 'Ann' });
     const response = await answer();
 
@@ -116,6 +134,7 @@ describe("the organization's sign-in callback", () => {
   });
 
   it('signs in whoever holds the login, when it has been given to another person', async () => {
+    await administratorThere();
     await getDataStore().logins.createIfAbsent({
       id: randomUUID(),
       subject: 'person-1',

@@ -229,7 +229,7 @@ export async function GET(
     }
     const actor = await actorAttrs(subject);
 
-    const permissions = await permissionsAtSignIn(subject, now);
+    const permissions = await permissionsAtSignIn(subject, now, provider);
     const session = await createSession(subject, permissions, SESSION_TTL_SECONDS);
     if (!session.ok && session.err.type === 'DEACTIVATED') return backToSignIn('deactivated');
     if (!session.ok) {

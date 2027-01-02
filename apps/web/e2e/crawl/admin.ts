@@ -19,6 +19,7 @@ export const adminPages: CrawlPage[] = [
   { path: '/admin/storage', expectText: 'Storage' },
   { path: '/admin/sandboxes', expectText: 'Where sandboxes are made' },
   { path: '/admin/grants', expectText: 'Access' },
+  { path: '/admin/requests', expectText: 'Requests' },
   { path: '/admin/redaction', expectText: 'Sensitive data' },
   {
     path: '/admin/calendars',

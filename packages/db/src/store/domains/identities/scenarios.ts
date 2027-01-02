@@ -92,12 +92,16 @@ export const identityScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'identities.markSeen',
-    name: 'records the moment and lets stopped webhooks start again, but not a deactivated person’s',
+    name: 'records the moment, says whether it was the first, and lets stopped webhooks start again, but not a deactivated person’s',
     fixture: seenFixture,
     run: async (store) => {
-      await store.identities.markSeen('p-e', AT);
+      const first = await store.identities.markSeen('p-e', AT);
       await store.identities.markSeen('p-d', AT);
       return {
+        first,
+        again: await store.identities.markSeen('p-e', AT),
+        seenBefore: await store.identities.markSeen('p-a', AT),
+        nobody: await store.identities.markSeen('p-z', AT),
         stopped: await store.identities.webhooksStoppedSubjects(),
         seen: await store.identities.lastSeen(),
       };

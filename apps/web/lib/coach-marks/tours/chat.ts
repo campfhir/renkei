@@ -26,6 +26,10 @@ export const CHAT_TOURS: CoachMarkTour[] = [
         title: 'Which tools it may use',
         target: 'chat-tools',
         placement: 'top',
+        needs: ['connectors.use'],
+        otherwise: {
+          body: 'The assistant works through tools. Narrow the set for a chat here; your default set is under Preferences.',
+        },
         body: 'The assistant reaches into your connectors through tools. Narrow the set for a chat here; your default set is under Preferences.',
       },
       {
@@ -165,6 +169,10 @@ export const CHAT_TOURS: CoachMarkTour[] = [
         title: 'Its settings',
         target: 'space-settings-tab',
         placement: 'auto',
+        needs: ['bots.use'],
+        otherwise: {
+          body: 'This tab holds what is set once: the description, the model new chats start on, and which tools may run without asking.',
+        },
         body: 'This tab holds what is set once: the description, the bots its chats offer first, the model new chats start on, and which tools may run without asking.',
       },
     ],

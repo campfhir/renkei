@@ -5,6 +5,9 @@
  * has moved on, and never asked for while the person has the last word.
  */
 
+// The ceiling a person's roles put on projects and spaces is its own test (lib/ceilings.db.test.ts).
+jest.mock('@/lib/held', () => ({ heldBy: async () => ['*'] }));
+
 import { randomUUID } from 'node:crypto';
 import { ok } from '@campfhir/safe-functions/helpers';
 import { getDataStore } from '@renkei/db';

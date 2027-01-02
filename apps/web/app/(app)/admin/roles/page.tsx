@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
  * Access, and with it the permissions ticked here.
  */
 export default async function RolesPage() {
-  const session = await requirePermissions(['organization.manage']);
+  const session = await requirePermissions(['organization.people']);
   if (!session) redirect('/admin');
   const store = getDataStore().roles;
   const [roles, people] = await Promise.all([store.list(), store.listPeople()]);

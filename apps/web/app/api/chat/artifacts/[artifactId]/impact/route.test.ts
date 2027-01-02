@@ -10,6 +10,8 @@
  * is replaced: access is decided before any key is opened.
  */
 
+// The ceiling a person's roles put on projects and spaces is its own test (lib/ceilings.db.test.ts).
+jest.mock('@/lib/held', () => ({ heldBy: async () => ['*'] }));
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/chat/chat-keys', () => ({
   cipherFor: jest.fn(async () => ({})),

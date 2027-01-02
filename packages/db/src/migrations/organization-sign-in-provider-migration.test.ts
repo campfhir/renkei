@@ -12,6 +12,7 @@ import { Pool } from 'pg';
 import { createTestDatabase, type TestDatabase } from '../testing/database';
 import { databaseUrl } from '../testing/template';
 import { down, up } from './277-organization-sign-in-provider';
+import { down as beforeRolesWereGivenHere } from './289-roles-are-given-in-renkei';
 
 describe("migration 277: the organization's provider becomes a sign-in provider", () => {
   let database: TestDatabase;
@@ -31,6 +32,8 @@ describe("migration 277: the organization's provider becomes a sign-in provider"
     database = await createTestDatabase({ register: false });
     pool = new Pool({ connectionString: databaseUrl(database.name), max: 2 });
     db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
+    // The role claim the provider carried then went in migration 289.
+    await beforeRolesWereGivenHere(db);
     await down(db);
 
     await sql`

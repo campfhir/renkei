@@ -10,7 +10,16 @@
 import { useReducer } from 'react';
 import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
-import { Badge, Button, Card, IconButton, MultiSelect, Switch, insetClass } from '@renkei/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  IconButton,
+  MultiSelect,
+  Notice,
+  Switch,
+  insetClass,
+} from '@renkei/ui';
 import { ORG_WIDE, ORG_WIDE_HINT, type MemberView } from '@/lib/projects/plan';
 import { ROLE_LABEL } from '@/lib/projects/roles';
 import {
@@ -42,6 +51,7 @@ export default function PeopleTab({ state, dispatch, act }: TabProps) {
 
   return (
     <div className="space-y-4">
+      {state.notice ? <Notice tone="success">{state.notice}</Notice> : null}
       <Card
         padding="lg"
         role="region"

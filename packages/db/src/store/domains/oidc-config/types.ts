@@ -1,7 +1,7 @@
 /**
  * The organization's own identity provider: the `organization` row of
  * sign_in_providers, with what only it has (the issuer it is reached at,
- * the claims that give roles and groups). The client secret is returned
+ * the claim that carries groups). The client secret is returned
  * and stored as the ciphertext the caller sealed it to. The providers the
  * organization offers beside it are domains/sign-in-providers.
  */
@@ -10,31 +10,18 @@ export interface OidcConfigRecord {
   clientId: string;
   /** Ciphertext, as stored. */
   clientSecret: string;
-  roleClaim: string | null;
-  operatorIdpValue: string | null;
-  userIdpValue: string | null;
   groupsClaim: string | null;
 }
 
-/**
- * What a save writes. `roleClaim` left undefined writes NULL on a first
- * insert and leaves the stored claim alone on a replace — the way the
- * upsert this replaced behaved.
- */
+/** What a save writes. */
 export interface OidcConfigInput {
   issuer: string;
   clientId: string;
   clientSecret: string;
-  roleClaim?: string;
-  operatorIdpValue: string | null;
-  userIdpValue: string | null;
   groupsClaim: string | null;
 }
 
 export interface OidcClaimsInput {
-  roleClaim: string | null;
-  operatorIdpValue: string | null;
-  userIdpValue: string | null;
   groupsClaim: string | null;
 }
 
@@ -45,10 +32,6 @@ export interface OidcConfigStore {
   createIfAbsent(config: OidcConfigInput): Promise<boolean>;
   /** Insert, or replace the existing configuration's fields. */
   save(config: OidcConfigInput): Promise<void>;
-  /** Replace only the claim mappings; false when there is no configuration. */
+  /** Replace only the groups claim; false when there is no configuration. */
   updateClaims(claims: OidcClaimsInput): Promise<boolean>;
-  /** The Renkei role an IdP role maps to, or null. */
-  getRoleMapping(idpRole: string): Promise<string | null>;
-  /** Map an IdP role, replacing an existing mapping of the same role. */
-  setRoleMapping(mapping: { id: string; idpRole: string; renkeiRole: string }): Promise<void>;
 }

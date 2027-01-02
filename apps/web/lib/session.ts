@@ -16,8 +16,8 @@ import { DEFAULT_ORG_SETTINGS, getOrgSettings } from '@renkei/settings';
 import { ok, err, wrapAsync } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import { logger } from '@/lib/logger';
-import { EVERYTHING, has, legacyRoles, mayUse, type Permission } from '@/lib/permissions';
-import { PATHNAME_HEADER } from '@/lib/return-path';
+import { EVERYTHING, has, legacyRoles, mayUse, type Asked } from '@/lib/permissions';
+import { METHOD_HEADER, PATHNAME_HEADER } from '@/lib/return-path';
 
 const COOKIE_NAME = 'renkei_session';
 
@@ -185,8 +185,12 @@ export async function getSessionById(sessionId: string): Promise<Session | null>
  * a permission they do not hold, as for no session at all, so every
  * guard fails closed the way it already does.
  */
-async function where(session: Session | null, pathname: string | null): Promise<Session | null> {
-  if (!session || mayUse(session.permissions, pathname)) return session;
+async function where(
+  session: Session | null,
+  pathname: string | null,
+  method: string
+): Promise<Session | null> {
+  if (!session || mayUse(session.permissions, pathname, method)) return session;
   logger.debug('{actor} asked for {pathname} without the permission it needs; refused', {
     component: 'auth/session',
     ...actorFields(session.actor),
@@ -200,7 +204,7 @@ async function where(session: Session | null, pathname: string | null): Promise<
 export async function getSessionFromRequest(request: NextRequest): Promise<Session | null> {
   const sessionId = request.cookies.get(sessionCookieName())?.value;
   if (!sessionId) return null;
-  return where(await getSessionById(sessionId), request.nextUrl.pathname);
+  return where(await getSessionById(sessionId), request.nextUrl.pathname, request.method);
 }
 
 /**
@@ -221,7 +225,7 @@ export const getSessionAnywhere = cache(async (): Promise<Session | null> => {
  * and so cannot be placed by its address: the action names the
  * permission it needs.
  */
-export async function getSessionWith(permission: Permission): Promise<Session | null> {
+export async function getSessionWith(permission: Asked): Promise<Session | null> {
   const session = await getSessionAnywhere();
   return session && has(session.permissions, permission) ? session : null;
 }
@@ -239,8 +243,8 @@ export const getSessionFromCookies = cache(async (): Promise<Session | null> => 
   // The address is the proxy's header (proxy.ts), which a client cannot
   // set. An administrator may be anywhere, so theirs is not read.
   if (!session || session.permissions.includes(EVERYTHING)) return session;
-  const requested = (await headers()).get(PATHNAME_HEADER);
-  return where(session, requested);
+  const asked = await headers();
+  return where(session, asked.get(PATHNAME_HEADER), asked.get(METHOD_HEADER) ?? 'GET');
 });
 
 export async function destroySession(sessionId: string): Promise<void> {

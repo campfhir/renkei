@@ -2,7 +2,10 @@ import { NOT_HANDED_IN, type DeliverableView, type ProjectView } from '@/lib/pro
 import type { ProjectRole } from '@/lib/projects/roles';
 import type { CharterView } from '@/lib/projects/charter';
 import {
+  ASKED,
+  allowsOf,
   approvalLine,
+  asksForMore,
   asOffered,
   closingOffers,
   bringable,
@@ -14,6 +17,7 @@ import {
   findDeliverable,
   formCall,
   helperOffers,
+  roleChoices,
   initScreen,
   leadOffers,
   mayBringBot,
@@ -383,6 +387,67 @@ describe('a form', () => {
       url: '/api/projects/p1/deliverables/d2',
       body: { ownerSubject: KAT },
     });
+  });
+
+  it('a role beyond what a person may hold is locked, and Save asks an administrator instead', () => {
+    const open = [
+      { type: 'peopleLoaded', people: [HEDY] },
+      { type: 'opened', form: { kind: 'person', chosen: null, role: 'contributor', note: '' } },
+      { type: 'personChosen', subject: 'hedy' },
+    ] satisfies ScreenAction[];
+    const unknown = screen(ADA, 'manager', ...open);
+    // Until the ceiling is known nothing is locked: the server has the last word.
+    expect(roleChoices(unknown).every((choice) => !choice.locked)).toBe(true);
+    expect(asksForMore(unknown)).toBe(false);
+
+    const known = screenReducer(unknown, {
+      type: 'ceilingLoaded',
+      subject: 'hedy',
+      allows: ['stakeholder', 'follower'],
+    });
+    expect(
+      roleChoices(known)
+        .filter((choice) => choice.locked)
+        .map((choice) => choice.role)
+    ).toEqual(['manager', 'product_owner', 'contributor']);
+    expect(asksForMore(known)).toBe(true);
+    expect(formCall(known)).toEqual({
+      method: 'POST',
+      url: '/api/projects/p1/access-requests',
+      body: { subject: 'hedy', role: 'contributor' },
+      done: ASKED,
+    });
+    const within = screenReducer(known, { type: 'roleChanged', role: 'stakeholder' });
+    expect(asksForMore(within)).toBe(false);
+    expect(formCall(within)).toMatchObject({ method: 'PUT', url: '/api/projects/p1/members' });
+  });
+
+  it('someone on the project carries their own ceiling, and an ask that went says so', () => {
+    const project = portal();
+    const kat = project.members.find((member) => member.subject === KAT)!;
+    const state = screenReducer(
+      initScreen({
+        project: {
+          ...project,
+          members: project.members.map((member) =>
+            member.subject === KAT ? { ...member, allows: ['contributor', 'follower'] } : member
+          ),
+        },
+        me: ADA,
+      }),
+      {
+        type: 'opened',
+        form: { kind: 'editPerson', subject: KAT, name: kat.name, role: 'product_owner', note: '' },
+      }
+    );
+    expect(allowsOf(state, KAT)).toEqual(['contributor', 'follower']);
+    expect(formCall(state)).toMatchObject({ url: '/api/projects/p1/access-requests' });
+    const sent = screenReducer(state, { type: 'saved', project: state.project, notice: ASKED });
+    expect(sent.form).toBeNull();
+    expect(sent.notice).toBe(ASKED);
+    expect(
+      screenReducer(sent, { type: 'opened', form: { kind: 'deleteProject' } }).notice
+    ).toBeNull();
   });
 
   it('adding a person waits for one to be chosen, then sends them with their role', () => {

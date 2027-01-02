@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Badge, Button, Notice } from '@renkei/ui';
+import { Button, Notice } from '@renkei/ui';
 import Modal from '@/components/modal';
 import { useNotifications } from '@/components/notification-center';
 import { PeopleCombobox } from '@/components/person-combobox';
@@ -20,15 +20,6 @@ import {
 } from './role-members.model';
 
 export type { Member };
-
-function Source({ member }: { member: Member }) {
-  return (
-    <span className="flex flex-wrap gap-1">
-      {member.given && <Badge tone="blue">Given</Badge>}
-      {member.fromProvider && <Badge tone="neutral">From your provider</Badge>}
-    </span>
-  );
-}
 
 function Name({ member }: { member: Member }) {
   return (
@@ -103,7 +94,6 @@ export default function RoleMembers({
   const columns: RecordColumn<Member>[] = [
     { head: 'Name', cell: (member) => <Name member={member} /> },
     { head: 'Email', cell: (member) => member.email ?? '' },
-    { head: 'Source', className: 'w-44', cell: (member) => <Source member={member} /> },
     { head: '', className: 'w-24 text-right', cell: remove },
   ];
 
@@ -173,9 +163,6 @@ export default function RoleMembers({
             {member.email && (
               <p className="truncate text-gray-600 dark:text-gray-400">{member.email}</p>
             )}
-            <div className="mt-1.5">
-              <Source member={member} />
-            </div>
           </>
         )}
       />

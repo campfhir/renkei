@@ -126,7 +126,6 @@ export interface ConfigureIdpView {
   values: {
     issuer: string;
     clientId: string;
-    roleClaim: string;
     requiredRole: string;
   };
 }
@@ -198,16 +197,6 @@ export function configureIdpPage(view: ConfigureIdpView): ReactNode {
               style={{ width: '100%' }}
             />
             <p className="muted">Stored encrypted, and never shown again.</p>
-
-            <label htmlFor="roleClaim">Role claim</label>
-            <input
-              id="roleClaim"
-              name="roleClaim"
-              defaultValue={view.values.roleClaim}
-              placeholder="roles"
-              style={{ width: '100%' }}
-            />
-            <p className="muted">Which claim in the ID token carries role membership.</p>
 
             <label htmlFor="requiredRole">Operator role</label>
             <input

@@ -46,7 +46,8 @@ import {
   ownerOptions,
   pickableMembers,
   pickableNewcomers,
-  roleOptions,
+  roleChoices,
+  asksForMore,
   type Form,
   type FormField,
   closingOffers,
@@ -314,7 +315,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
           <RoleFields
             role={form.role}
             note={form.note}
-            roles={roleOptions(project, me, form.chosen?.subject ?? '')}
+            roles={roleChoices(state)}
             onRole={(role) => dispatch({ type: 'roleChanged', role })}
             onNote={set('note')}
           />
@@ -326,7 +327,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
         <RoleFields
           role={form.role}
           note={form.note}
-          roles={roleOptions(project, me, form.subject)}
+          roles={roleChoices(state)}
           onRole={(role) => dispatch({ type: 'roleChanged', role })}
           onNote={set('note')}
         />
@@ -643,7 +644,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
           }
           busy={busy}
           error={state.error}
-          label={leaving ? 'Leave' : SAVE[form.kind]}
+          label={leaving ? 'Leave' : asksForMore(state) ? 'Ask an admin' : SAVE[form.kind]}
           danger={danger}
           onCancel={close}
         />
@@ -720,7 +721,7 @@ function RoleFields({
 }: {
   role: ProjectRole;
   note: string;
-  roles: ProjectRole[];
+  roles: { role: ProjectRole; locked: boolean }[];
   onRole: (role: ProjectRole) => void;
   onNote: (event: { target: { value: string } }) => void;
 }) {
@@ -735,9 +736,9 @@ function RoleFields({
               if (isProjectRole(event.target.value)) onRole(event.target.value);
             }}
           >
-            {roles.map((option) => (
+            {roles.map(({ role: option, locked }) => (
               <option key={option} value={option}>
-                {ROLE_LABEL[option]}
+                {locked ? `${ROLE_LABEL[option]} (not allowed)` : ROLE_LABEL[option]}
               </option>
             ))}
           </Select>

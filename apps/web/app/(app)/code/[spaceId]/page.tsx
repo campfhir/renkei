@@ -22,7 +22,7 @@ import LocalStrip from '../_components/local-strip';
 import LocalFiles from '../_components/local-files';
 import { DEFAULT_CODE_INSTRUCTIONS } from '@/lib/code/default-instructions';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
-import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
+import { requirePermissions } from '@/lib/access';
 import EnvironmentsPage from '../_components/environments-page';
 import { readTab, type Selection } from '../_components/environments-page.model';
 import type { VariableAsk } from '../_components/variables-editor';
@@ -126,7 +126,9 @@ export default async function CodeSpacePage({
         ? 'bitbucket'
         : null;
   const environments = host ? environmentsPicked(query) : null;
-  const operator = environments ? (await checkAccess([ROLE_OPERATOR])) !== null : false;
+  const operator = environments
+    ? (await requirePermissions(['organization.settings'])) !== null
+    : false;
   // The elements handed to the client view carry keys: React checks
   // server-made elements it finds among siblings on the client the way it
   // checks a list, and a key is what satisfies it.

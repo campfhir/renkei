@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * The sign-in claim mappings, editable in place: which claim carries
- * roles, which values make an operator or a user, and — for connector
- * audiences — which claim carries groups. Nothing here touches the client
- * secret or the issuer; those were set when the organization was created.
+ * The claim that carries a person's groups, editable in place. Nothing
+ * here touches the client secret or the issuer; those were set when the
+ * organization was created. Roles are given in Renkei (Organization ›
+ * Roles), not read from the provider.
  */
 
 import { useState, type FormEvent } from 'react';
@@ -12,9 +12,6 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { buttonClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
 export interface IdentityClaimsValues {
-  roleClaim: string;
-  operatorIdpValue: string;
-  userIdpValue: string;
   groupsClaim: string;
 }
 
@@ -70,19 +67,6 @@ export default function IdentityForm({
     <form onSubmit={(event) => void submit(event)} className="mt-3 space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className={labelClass} htmlFor="roleClaim">
-            Role claim
-          </label>
-          <input
-            id="roleClaim"
-            className={inputClass}
-            value={values.roleClaim}
-            onChange={(event) => update('roleClaim', event.target.value)}
-            placeholder="roles"
-          />
-          <p className={hintClass}>The id_token claim whose values decide operator and user.</p>
-        </div>
-        <div>
           <label className={labelClass} htmlFor="groupsClaim">
             Groups claim
           </label>
@@ -100,32 +84,6 @@ export default function IdentityForm({
             for people in more than ~200 groups; they then count as in no group.
           </p>
         </div>
-        <div>
-          <label className={labelClass} htmlFor="operatorIdpValue">
-            Operator value
-          </label>
-          <input
-            id="operatorIdpValue"
-            className={inputClass}
-            value={values.operatorIdpValue}
-            onChange={(event) => update('operatorIdpValue', event.target.value)}
-            placeholder="e.g. platform-admin"
-          />
-          <p className={hintClass}>A role-claim value that grants renkei-operator.</p>
-        </div>
-        <div>
-          <label className={labelClass} htmlFor="userIdpValue">
-            User value
-          </label>
-          <input
-            id="userIdpValue"
-            className={inputClass}
-            value={values.userIdpValue}
-            onChange={(event) => update('userIdpValue', event.target.value)}
-            placeholder="e.g. member"
-          />
-          <p className={hintClass}>A role-claim value that grants renkei-user.</p>
-        </div>
       </div>
       <div className="flex items-center gap-3">
         <button
@@ -133,7 +91,7 @@ export default function IdentityForm({
           disabled={busy}
           className={`${buttonClass('secondary')} bg-white dark:bg-gray-900`}
         >
-          {busy ? 'Saving…' : 'Save claims'}
+          {busy ? 'Saving…' : 'Save'}
         </button>
         {notice && <span className="text-sm text-green-700 dark:text-green-400">{notice}</span>}
         {error && <span className="text-sm text-red-700 dark:text-red-400">{error}</span>}

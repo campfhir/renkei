@@ -87,6 +87,7 @@ import {
   MAX_DELIVERABLES_PER_MILESTONE,
 } from './requests';
 import {
+  ROLE_LABEL,
   canChangePlan,
   canManagePeople,
   deliverableChangeRefusal,
@@ -127,7 +128,10 @@ import {
   updateFacts,
   updatePeriod,
 } from './updates';
+import { missingFor, permissionLabels } from './ceiling';
 import { canCloseProject, closedRefusal, isClosedAs, readClosing } from './closing';
+import { heldBy } from '@/lib/held';
+import { has } from '@/lib/permissions';
 import { canChangeRisks, readRisk, readRiskChange, riskLevel } from './risks';
 
 /** Who is acting on a project: a person on it, or one of their bots for them. */
@@ -329,6 +333,9 @@ export async function changeProject(actor: ProjectActor, body: unknown): Promise
       'read-only',
       'Only the project manager says who can find the project and how it decides.'
     );
+  // Opening a project to the whole organization is its own permission.
+  if (change.visibility === 'public' && !has(await heldBy(actor.subject), 'projects.public'))
+    return refuse(403, 'refused', 'Your roles do not allow opening a project to everyone.');
   const store = getDataStore();
   const projectId = actor.project.id;
   if (sponsors !== undefined) {
@@ -458,6 +465,14 @@ export async function putMember(
   // Someone deactivated stays on the projects they were on; they are not put on new ones.
   const onIt = (await membersOf(projectId)).some((one) => one.subject === member.subject);
   if (!onIt && (await isDeactivated(member.subject))) return invalid(DEACTIVATED_REFUSAL);
+  // The organization says how far a person's role on a project can go.
+  const missing = missingFor(member.role, await heldBy(member.subject));
+  if (missing.length > 0)
+    return refuse(
+      403,
+      'ceiling',
+      `Their roles do not allow ${ROLE_LABEL[member.role]} (${permissionLabels(missing)}). Ask an administrator.`
+    );
   await store.projects.putMember(projectId, { ...member, addedBy: actor.subject });
   await shareProjectKey(actor.project, actor.subject, member.subject);
   return { ok: true, subject: member.subject, role: member.role };
