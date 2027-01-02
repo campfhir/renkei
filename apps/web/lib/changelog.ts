@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'fixed',
+        title: 'Tutorials and Preferences show only what is yours',
+        detail:
+          'Someone invited onto a project no longer sees tutorials, Preferences sections or a project Chat tab for parts of Renkei they cannot use. Each follows the permissions your roles give you. Tutorials also wait until your encryption key has been handed to you, so the first one no longer opens over that step.',
+      },
+      {
+        kind: 'fixed',
         title: 'The sign-in page shows when a password is the only other way in',
         detail:
           "With password sign-in switched on and no other provider, a signed-out visitor was sent straight to the organization's sign-in. They now get the sign-in page, with both.",

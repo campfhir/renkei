@@ -108,6 +108,22 @@ test('a manager invites someone by link, they join with one press, and an admini
     await expect(signedOut.getByRole('heading', { name: projectName }).first()).toBeVisible();
     // What the invite gave: Projects, and nothing else.
     expect((await signedOut.request.get('/api/chat/chats')).status()).toBe(401);
+    // So nothing of chat, bots or connectors is offered to them: no Chat tab
+    // on the project, no such section in Preferences, no such tutorial.
+    const theirs = signedOut.getByRole('main');
+    await expect(theirs.getByRole('link', { name: 'Plan', exact: true }).first()).toBeVisible();
+    await expect(theirs.getByRole('link', { name: 'Chat', exact: true })).toHaveCount(0);
+    await signedOut.goto('/preferences');
+    await expect(theirs.getByRole('link', { name: /Security/ }).first()).toBeVisible();
+    await expect(theirs.getByRole('link', { name: /Connectors/ })).toHaveCount(0);
+    await expect(theirs.getByRole('link', { name: /Bots/ })).toHaveCount(0);
+    await signedOut.goto('/preferences/connectors');
+    await expect(signedOut).toHaveURL(/\/projects$/);
+    await signedOut.goto('/tutorials');
+    await expect(theirs.getByRole('list', { name: 'Workspace tours' })).toBeVisible();
+    await expect(theirs.getByRole('list', { name: 'Connectors tours' })).toHaveCount(0);
+    await expect(theirs.getByRole('list', { name: 'Chat tours' })).toHaveCount(0);
+    await expect(theirs.getByRole('list', { name: 'Organization tours' })).toHaveCount(0);
 
     // The link worked once.
     await signedOut.goto(first);

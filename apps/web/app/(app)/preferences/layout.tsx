@@ -22,7 +22,11 @@ export default async function PreferencesLayout({ children }: { children: ReactN
         .catch(() => true)
     : true;
   return (
-    <PreferencesFrame hasCodeHost={codeHost} emailVerified={verified}>
+    <PreferencesFrame
+      hasCodeHost={codeHost}
+      permissions={session?.permissions ?? []}
+      emailVerified={verified}
+    >
       {children}
     </PreferencesFrame>
   );

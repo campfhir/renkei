@@ -51,8 +51,11 @@ import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 export default function EncryptionKeySection({
   initial,
   account = null,
+  bots,
 }: {
   initial: KeyStatusView;
+  /** The person may have bots: how long those run on this key is theirs to set. */
+  bots: boolean;
   /** Whose key it is, as the downloaded file names them. */
   account?: string | null;
 }) {
@@ -166,41 +169,43 @@ export default function EncryptionKeySection({
             nothing of yours opens without it.
           </p>
 
-          <div className="mt-4 space-y-1 text-sm" data-testid="encryption-key-automation">
-            <p className="font-medium">Your bots</p>
-            <p className="text-gray-600 dark:text-gray-400" data-testid="encryption-key-state">
-              {automationText(status)}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="text-gray-600 dark:text-gray-400" htmlFor="automation-days">
-                Let them run for
-              </label>
-              <select
-                id="automation-days"
-                className={fieldClass('sm', true)}
-                value={status.automationDays}
-                disabled={!canChangeWindow(state)}
-                onChange={(event) => void setWindow(Number(event.target.value))}
-              >
-                {AUTOMATION_WINDOW_DAYS.map((days) => (
-                  <option key={days} value={days}>
-                    {days} days after each sign-in
-                  </option>
-                ))}
-              </select>
-              {automationOn ? (
-                <button
-                  type="button"
-                  className={button}
-                  disabled={busy}
-                  data-testid="encryption-key-pause"
-                  onClick={() => void pauseAutomation()}
+          {bots ? (
+            <div className="mt-4 space-y-1 text-sm" data-testid="encryption-key-automation">
+              <p className="font-medium">Your bots</p>
+              <p className="text-gray-600 dark:text-gray-400" data-testid="encryption-key-state">
+                {automationText(status)}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="text-gray-600 dark:text-gray-400" htmlFor="automation-days">
+                  Let them run for
+                </label>
+                <select
+                  id="automation-days"
+                  className={fieldClass('sm', true)}
+                  value={status.automationDays}
+                  disabled={!canChangeWindow(state)}
+                  onChange={(event) => void setWindow(Number(event.target.value))}
                 >
-                  Pause my bots now
-                </button>
-              ) : null}
+                  {AUTOMATION_WINDOW_DAYS.map((days) => (
+                    <option key={days} value={days}>
+                      {days} days after each sign-in
+                    </option>
+                  ))}
+                </select>
+                {automationOn ? (
+                  <button
+                    type="button"
+                    className={button}
+                    disabled={busy}
+                    data-testid="encryption-key-pause"
+                    onClick={() => void pauseAutomation()}
+                  >
+                    Pause my bots now
+                  </button>
+                ) : null}
+              </div>
             </div>
-          </div>
+          ) : null}
 
           <div className="mt-4 space-y-1 text-sm" data-testid="encryption-key-device">
             <p className="font-medium">This device</p>

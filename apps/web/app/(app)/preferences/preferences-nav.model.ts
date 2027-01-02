@@ -14,6 +14,8 @@
  * connected: without one there is no code space for it to be about.
  */
 
+import { mayUse } from '@/lib/permissions';
+
 export const PREFERENCES_PATH = '/preferences';
 
 export type PreferencesSectionId =
@@ -156,10 +158,17 @@ export const PREFERENCES_SECTIONS: readonly PreferencesSection[] = PREFERENCES_G
 export interface PreferencesFacts {
   /** The person has Bitbucket or GitHub connected (lib/code/access.ts `hasCodeHost`). */
   hasCodeHost: boolean;
+  /** The permissions their session carries. */
+  permissions: readonly string[];
 }
 
-/** Whether this person is offered a section: all of them but Code spaces without a code host. */
+/**
+ * Whether this person is offered a section: one about a part of the app
+ * they may use (lib/permissions.ts says which part a section is about),
+ * and Code spaces only with a code host.
+ */
 export function offersSection(id: PreferencesSectionId, facts: PreferencesFacts): boolean {
+  if (!mayUse(facts.permissions, sectionHref(id))) return false;
   return id !== 'code' || facts.hasCodeHost;
 }
 
@@ -168,7 +177,7 @@ export function preferencesGroups(facts: PreferencesFacts): PreferencesGroup[] {
   return PREFERENCES_GROUPS.map((group) => ({
     ...group,
     sections: group.sections.filter((section) => offersSection(section.id, facts)),
-  }));
+  })).filter((group) => group.sections.length > 0);
 }
 
 /** A section's page. */

@@ -87,9 +87,16 @@ export const tabOf = (value: string | undefined): ProjectTab =>
 /** Risks, the charter and the files are not a follower's to read. */
 const INSIDE_TABS: readonly ProjectTab[] = ['risks', 'charter', 'files'];
 
-/** The tabs this person has on the project. */
-export const tabsFor = (project: Pick<ProjectView, 'myRole'>): typeof PROJECT_TABS =>
-  PROJECT_TABS.filter((tab) => seesInside(project.myRole) || !INSIDE_TABS.includes(tab.id));
+/**
+ * The tabs this person has on the project. Chat is the app's chat, about
+ * the project: someone who may not use chat (`chats` false) has no tab
+ * for it.
+ */
+export const tabsFor = (project: Pick<ProjectView, 'myRole'>, chats = true): typeof PROJECT_TABS =>
+  PROJECT_TABS.filter(
+    (tab) =>
+      (seesInside(project.myRole) || !INSIDE_TABS.includes(tab.id)) && (chats || tab.id !== 'chat')
+  );
 
 /** The one form open on the screen. Dates are as a date field holds them: a day, or empty. */
 export type Form =

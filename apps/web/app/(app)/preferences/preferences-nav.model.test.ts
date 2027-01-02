@@ -1,3 +1,4 @@
+import { PERMISSION_OF_PREFERENCES } from '@/lib/permissions';
 import {
   NOTIFICATION_CARDS,
   PREFERENCES_GROUPS,
@@ -37,15 +38,47 @@ describe('Preferences’ sections', () => {
 
   it('offers Code spaces only to someone with Bitbucket or GitHub connected', () => {
     const offered = (hasCodeHost: boolean) =>
-      preferencesGroups({ hasCodeHost }).flatMap((group) =>
+      preferencesGroups({ hasCodeHost, permissions: ['*'] }).flatMap((group) =>
         group.sections.map((section) => section.id)
       );
     expect(offered(true)).toContain('code');
     expect(offered(false)).not.toContain('code');
     expect(offered(false)).toHaveLength(offered(true).length - 1);
-    expect(preferencesGroups({ hasCodeHost: false }).map((group) => group.label)).toEqual(
-      PREFERENCES_GROUPS.map((group) => group.label)
-    );
+    expect(
+      preferencesGroups({ hasCodeHost: false, permissions: ['*'] }).map((group) => group.label)
+    ).toEqual(PREFERENCES_GROUPS.map((group) => group.label));
+  });
+
+  it('someone invited onto a project is offered only what is theirs: no chat, bots or connectors', () => {
+    const offered = preferencesGroups({ hasCodeHost: false, permissions: ['projects.use'] });
+    expect(offered.flatMap((group) => group.sections.map((section) => section.id))).toEqual([
+      'appearance',
+      'notifications',
+      'profile',
+      'time-zone',
+      'security',
+      'data',
+    ]);
+    // A group with nothing left in it is not drawn.
+    expect(offered.map((group) => group.label)).toEqual(['General', 'Notifications', 'Account']);
+  });
+
+  it('every section said to be about a part of the app is a section there is', () => {
+    const ids = new Set<string>(PREFERENCES_SECTIONS.map((section) => section.id));
+    expect(Object.keys(PERMISSION_OF_PREFERENCES).filter((id) => !ids.has(id))).toEqual([]);
+  });
+
+  it('a section follows the part of the app it is about', () => {
+    const ids = (permissions: string[]) =>
+      preferencesGroups({ hasCodeHost: true, permissions }).flatMap((group) =>
+        group.sections.map((section) => section.id)
+      );
+    expect(ids(['chat.use'])).toEqual(expect.arrayContaining(['models', 'chats', 'memory']));
+    expect(ids(['chat.use'])).not.toContain('connectors');
+    expect(ids(['connectors.use'])).toContain('connectors');
+    expect(ids(['bots.use'])).toContain('agents');
+    expect(ids(['code.use'])).toContain('code');
+    expect(ids(['directory.use'])).toContain('teams');
   });
 
   it('knows which section a path is in, including a page under a section', () => {

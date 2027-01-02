@@ -164,12 +164,34 @@ const PERMISSION_OF_ADDRESS: Record<string, Place> = {
   '/api/logs/client': 'any',
 };
 
+/**
+ * Preferences is everyone's, but a section that is about one part of the
+ * app asks for that part: someone with no chat has no chat models to
+ * pick. A section not named here (appearance, profile, security) is
+ * open to whoever is signed in.
+ */
+export const PERMISSION_OF_PREFERENCES: Record<string, Permission> = {
+  briefing: 'chat.use',
+  voice: 'chat.use',
+  models: 'chat.use',
+  chats: 'chat.use',
+  prompts: 'chat.use',
+  permissions: 'chat.use',
+  memory: 'chat.use',
+  connectors: 'connectors.use',
+  agents: 'bots.use',
+  code: 'code.use',
+  teams: 'directory.use',
+};
+
 /** What an address asks for, or null for one nothing here names. */
 export function permissionOfPath(pathname: string): Place | null {
   const address = pathname.split('?')[0]!;
   if (Object.hasOwn(PERMISSION_OF_ADDRESS, address)) return PERMISSION_OF_ADDRESS[address]!;
   const segments = address.split('/').filter(Boolean);
   const api = segments[0] === 'api';
+  if (segments[0] === 'preferences' && Object.hasOwn(PERMISSION_OF_PREFERENCES, segments[1] ?? ''))
+    return PERMISSION_OF_PREFERENCES[segments[1]!]!;
   // `/api` alone is no address of anything; `/` alone is home.
   if (api && segments.length === 1) return null;
   const segment = (api ? segments[1] : segments[0]) ?? '';

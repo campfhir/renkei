@@ -24,7 +24,7 @@
  * that read as "key not connected" comes back without a reload.
  */
 
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   LOST_KEY_PARAM,
@@ -74,7 +74,9 @@ import {
   statusUsable,
   type EnrollAnswer,
   type FlowAnswer,
+  settingUp,
 } from './key-guard.model';
+import { setAccountSetup } from '@/lib/account-setup';
 import { buttonClass } from '@renkei/ui';
 
 const CHECK_MS = 60_000;
@@ -91,6 +93,13 @@ export default function KeyGuard({ account = null }: { account?: string | null }
   // banner with a way back; the shown-once key cannot be dismissed, only
   // confirmed written down. The rules are key-guard.model.ts's.
   const [state, dispatch] = useReducer(keyGuardReducer, initialKeyGuard);
+  // Whether the first look at the key's status has ended, however it ended.
+  const [looked, setLooked] = useState(false);
+  const stillSettingUp = settingUp(state, looked);
+  useEffect(() => {
+    setAccountSetup(stillSettingUp);
+    return () => setAccountSetup(true);
+  }, [stillSettingUp]);
   const { banner, busy, failure, typed, passphrase, ask } = state;
   const lost = lostStep(state);
   const statusRef = useRef<KeyStatusView | null>(null);
@@ -159,6 +168,7 @@ export default function KeyGuard({ account = null }: { account?: string | null }
       });
     } finally {
       checking.current = false;
+      setLooked(true);
     }
   }, [settle]);
 

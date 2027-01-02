@@ -5,7 +5,6 @@ import { getCoachMarkPrefs } from '@renkei/user-prefs';
 import { getOrgSettings } from '@renkei/settings';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
-import { ROLE_OPERATOR } from '@/lib/access';
 import { COACH_MARK_TOURS } from '@/lib/coach-marks/tours';
 import { toursFor } from '@/lib/coach-marks/select';
 import { listCoachMarkProgress } from '@/lib/coach-marks/store';
@@ -23,7 +22,6 @@ import TutorialsList from './tutorials-list';
 export default async function TutorialsPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/tutorials`));
-  const isOperator = session.roles.includes(ROLE_OPERATOR);
 
   const [prefs, progress, orgSettings] = await Promise.all([
     getCoachMarkPrefs(session.subject, { fresh: true }),
@@ -49,7 +47,7 @@ export default async function TutorialsPage(): Promise<React.ReactNode> {
 
   // Functions do not cross to the client; the list gets the data of each tour.
   const seesBatchJobs = await canSeeBatchJobs(session);
-  const tours = toursFor(COACH_MARK_TOURS, isOperator)
+  const tours = toursFor(COACH_MARK_TOURS, session.permissions)
     .filter((tour) => tour.id !== 'batch-jobs' || seesBatchJobs)
     .map((tour) => ({
       id: tour.id,

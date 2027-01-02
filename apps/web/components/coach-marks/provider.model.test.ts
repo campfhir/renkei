@@ -233,6 +233,8 @@ describe('"Don\'t show tutorials" and the switch', () => {
   });
 });
 
+const USER = ['chat.use', 'bots.use', 'projects.use', 'connectors.use'];
+
 describe('when a tour starts unasked', () => {
   const decide = (state: CoachMarksState, over: Partial<Parameters<typeof decideStart>[0]> = {}) =>
     decideStart({
@@ -241,7 +243,7 @@ describe('when a tour starts unasked', () => {
       state,
       path: '/',
       mounted: onScreen(),
-      isOperator: false,
+      held: USER,
       pending: null,
       ...over,
     });
@@ -309,10 +311,19 @@ describe('when a tour starts unasked', () => {
     expect(decide(seen, { path: '/agents', mounted: onScreen('agents-new') }).kind).toBe('auto');
   });
 
+  it('nothing starts while the person is still being handed their key', () => {
+    expect(decide(fresh(), { holding: true })).toEqual({ kind: 'none', clearPending: false });
+    expect(decide(fresh(), { holding: false }).kind).toBe('auto');
+  });
+
+  it('a tour of a page the person cannot open never starts', () => {
+    expect(decide(fresh(), { held: ['projects.use'] }).kind).toBe('none');
+  });
+
   it("an operator's tour starts only for an operator", () => {
     const seen = fresh({ progress: [settled('welcome'), settled('agents')] });
     expect(decide(seen, { mounted: onScreen('agents-list') }).kind).toBe('none');
-    expect(decide(seen, { mounted: onScreen('agents-list'), isOperator: true })).toMatchObject({
+    expect(decide(seen, { mounted: onScreen('agents-list'), held: ['*'] })).toMatchObject({
       kind: 'auto',
       tour: admin,
     });
@@ -327,7 +338,7 @@ describe('a tour asked for', () => {
       state: fresh({ autoStart: false }),
       path: '/',
       mounted: onScreen(),
-      isOperator: false,
+      held: USER,
       pending: null,
       ...over,
     });

@@ -60,45 +60,47 @@ export default async function PreferencesPage(): Promise<React.ReactNode> {
 
   return (
     <CoachTarget name="prefs-sections" className="space-y-4">
-      {preferencesGroups({ hasCodeHost: codeHost }).map((group) => (
-        <section
-          key={group.label}
-          aria-labelledby={`prefs-group-${group.label}`}
-          className={`${cardClass('none')} overflow-hidden`}
-        >
-          <h2
-            id={`prefs-group-${group.label}`}
-            className="border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:border-gray-800 dark:bg-gray-900"
+      {preferencesGroups({ hasCodeHost: codeHost, permissions: session.permissions }).map(
+        (group) => (
+          <section
+            key={group.label}
+            aria-labelledby={`prefs-group-${group.label}`}
+            className={`${cardClass('none')} overflow-hidden`}
           >
-            {group.label}
-          </h2>
-          <ul>
-            {group.sections.map((section, index) => (
-              <li
-                key={section.id}
-                className={index > 0 ? 'border-t border-gray-100 dark:border-gray-900' : ''}
-              >
-                <Link
-                  href={sectionHref(section.id)}
-                  className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-900"
+            <h2
+              id={`prefs-group-${group.label}`}
+              className="border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:border-gray-800 dark:bg-gray-900"
+            >
+              {group.label}
+            </h2>
+            <ul>
+              {group.sections.map((section, index) => (
+                <li
+                  key={section.id}
+                  className={index > 0 ? 'border-t border-gray-100 dark:border-gray-900' : ''}
                 >
-                  <Icon
-                    path={ICONS[section.icon]}
-                    className="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium">{section.label}</span>
-                    <span className="block truncate text-sm text-gray-500 dark:text-gray-400">
-                      {summaries[section.id]}
+                  <Link
+                    href={sectionHref(section.id)}
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-900"
+                  >
+                    <Icon
+                      path={ICONS[section.icon]}
+                      className="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{section.label}</span>
+                      <span className="block truncate text-sm text-gray-500 dark:text-gray-400">
+                        {summaries[section.id]}
+                      </span>
                     </span>
-                  </span>
-                  <Icon path={ICONS.chevron} className="h-4 w-4 shrink-0 text-gray-400" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+                    <Icon path={ICONS.chevron} className="h-4 w-4 shrink-0 text-gray-400" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      )}
     </CoachTarget>
   );
 }

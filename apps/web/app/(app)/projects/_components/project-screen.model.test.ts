@@ -144,6 +144,13 @@ describe('the tabs', () => {
     expect(tabOf('requests')).toBe('asks');
   });
 
+  it('someone who may not use chat has no Chat tab, whatever their role', () => {
+    const ids = tabsFor({ myRole: 'contributor' }, false).map((tab) => tab.id);
+    expect(ids).not.toContain('chat');
+    expect(ids).toContain('asks');
+    expect(tabsFor({ myRole: 'contributor' }, true).map((tab) => tab.id)).toContain('chat');
+  });
+
   it('a follower has no Risks, Charter or Files; everyone else has every tab', () => {
     const ids = (role: ProjectRole) => tabsFor({ myRole: role }).map((tab) => tab.id);
     expect(ids('follower')).toEqual([

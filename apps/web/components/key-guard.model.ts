@@ -52,6 +52,15 @@ export interface KeyGuardState {
   lost: { step: 'confirm' | 'sign-in'; busy: boolean } | null;
 }
 
+/**
+ * Whether the person is still being set up: the guard has not looked
+ * yet, or it is showing a key to write down or asking for the passphrase
+ * an old key was kept under. Tutorials wait for this to end.
+ */
+export function settingUp(state: KeyGuardState, looked: boolean): boolean {
+  return !looked || state.banner.kind === 'write-down' || state.banner.kind === 'passphrase';
+}
+
 export const initialKeyGuard: KeyGuardState = {
   banner: { kind: 'none' },
   dismissed: null,
