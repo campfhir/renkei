@@ -46,6 +46,71 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2027-01-02',
+    entries: [
+      {
+        kind: 'added',
+        title: "A person's token usage on their page",
+        detail:
+          "Under Access, a person's page shows what they have used this week and this month against the limits that apply to them, boosts included, with a press through to Token limits.",
+      },
+      {
+        kind: 'changed',
+        title: 'Organization accounts are opened by role',
+        detail:
+          "An organization's connector account is opened to people and to roles, chosen on the account, in place of identity provider groups. An account that was opened by group is opened to nobody through it until a role is chosen.",
+      },
+      {
+        kind: 'added',
+        title: 'Token limits by role',
+        detail:
+          "A role's page sets a weekly and a monthly token limit for whoever holds it. A person's limit is the highest any of their roles sets, and the organization's where none does. Exemptions and boosts for one person work as before, and Token limits shows each person against their own limit.",
+      },
+      {
+        kind: 'changed',
+        title: "Access shows each person's roles, and each person has a page",
+        detail:
+          "Organization › Access lists everyone with the roles they hold, under a search and a filter by role. A name opens that person's page: their roles, connectors, account actions and a link to their usage. A role's page has an Add people button that adds several people at once, and a Remove on each; a connector's page lists the roles with access to it.",
+      },
+      {
+        kind: 'added',
+        title: 'Each role has its own page',
+        detail:
+          'Organization › Roles opens a page per role: what it may do, the connectors it is offered, and a searchable list of the people who hold it.',
+      },
+      {
+        kind: 'changed',
+        title: 'Connectors and organization bots are restricted by role',
+        detail:
+          "Who a connector is for, and who may ask one of the organization's bots, is now a list of Renkei roles instead of groups from your identity provider, so it holds however a person signs in. Every connector starts open to everyone; bots opened by group need their roles chosen again.",
+      },
+      {
+        kind: 'fixed',
+        title: 'Tutorials and Preferences show only what is yours',
+        detail:
+          'Someone invited onto a project no longer sees tutorials, Preferences sections or a project Chat tab for parts of Renkei they cannot use. Each follows the permissions your roles give you. Tutorials also wait until your encryption key has been handed to you, so the first one no longer opens over that step.',
+      },
+      {
+        kind: 'fixed',
+        title: 'The sign-in page shows when a password is the only other way in',
+        detail:
+          "With password sign-in switched on and no other provider, a signed-out visitor was sent straight to the organization's sign-in. They now get the sign-in page, with both.",
+      },
+      {
+        kind: 'changed',
+        title: 'Sign-in and Mail moved to People and records',
+        detail:
+          'How people sign in and the mail setup are now their own pages under Organization › People and records, no longer part of Settings › General.',
+      },
+      {
+        kind: 'added',
+        title: 'Your logo and your words on the sign-in page',
+        detail:
+          "An administrator can upload a logo for light pages and one for dark pages, and choose what the organization's sign-in button says, on Organization › Sign-in. A preview beside the form shows the sign-in page as people will see it.",
+      },
+    ],
+  },
+  {
     date: '2027-01-01',
     entries: [
       {

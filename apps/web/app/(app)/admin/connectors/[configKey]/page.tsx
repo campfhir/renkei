@@ -1,3 +1,5 @@
+import { has } from '@/lib/permissions';
+import { getDataStore } from '@renkei/db';
 import React from 'react';
 import { redirect, notFound } from 'next/navigation';
 import Link from 'next/link';
@@ -9,8 +11,6 @@ import BackLink from '@/components/back-link';
 import ConnectorIcon from '@/components/connector-icon';
 import AvailabilityToggles from '../availability-toggles';
 import AudienceControl from './audience-control';
-import { observedIdpGroups } from '@/lib/identity';
-import { getTenantOidcClaims } from '@/lib/tenant-operations';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { cardClass, Notice } from '@renkei/ui';
 import { ZOOM } from '@renkei/provider-grants';
@@ -44,13 +44,11 @@ export default async function AdminConnectorPage({
   const settings = await getOrgSettings();
   const disabledConnectors = settings.ok ? settings.val.disabledConnectors : [];
   const audiences = settings.ok ? settings.val.connectorAudiences : {};
-  const [observedGroups, oidcClaims] = await Promise.all([
-    observedIdpGroups('', 10_000),
-    getTenantOidcClaims(),
-  ]);
-  // null: no groups claim is configured, so nobody is in any group and a
-  // restricted audience closes the connector to everyone. The control says so.
-  const groupsClaim = (oidcClaims.ok ? oidcClaims.val?.groupsClaim : null) || null;
+  const roles = (await getDataStore().roles.list()).map(({ id, name, permissions }) => ({
+    id,
+    name,
+    connectors: has(permissions, 'connectors.use'),
+  }));
   // Each Salesforce org is a connector of its own, with its own audience
   // beside the one for the connector type as a whole.
   const salesforceKind = [SALESFORCE_CRM_KIND, SALESFORCE_ADMIN_KIND].find(
@@ -137,8 +135,7 @@ export default async function AdminConnectorPage({
           capabilityKey={product.capabilityKey}
           label={product.label}
           initialValues={audiences[product.capabilityKey] ?? []}
-          groupsClaim={groupsClaim}
-          observedGroups={observedGroups.length}
+          roles={roles}
         />
       ))}
 
@@ -151,8 +148,7 @@ export default async function AdminConnectorPage({
               capabilityKey={capabilityKey}
               label={`${salesforceKind.label} · ${org.name}`}
               initialValues={audiences[capabilityKey] ?? []}
-              groupsClaim={groupsClaim}
-              observedGroups={observedGroups.length}
+              roles={roles}
             />
           );
         })}

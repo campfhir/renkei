@@ -179,7 +179,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
                 {/* The coach marks wrap the nav AND the page: a tour spotlights
               both, and walks across pages without unmounting. */}
                 <CoachMarkProvider
-                  isOperator={isOperator}
+                  permissions={session.permissions}
                   enabled={coachMarksEnabled}
                   autoStart={coachMarks.autoStart}
                   progress={coachMarkProgress}

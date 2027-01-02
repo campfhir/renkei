@@ -1,3 +1,4 @@
+import { has } from '@/lib/permissions';
 import React from 'react';
 import { redirect } from 'next/navigation';
 import { getSessionFromCookies } from '@/lib/session';
@@ -34,7 +35,7 @@ export default async function SecurityPage({
   return (
     <PreferencesSectionBody
       title="Security"
-      description="How you sign in, and the key that keeps your chats and your bots’ credentials sealed."
+      description="How you sign in, and the key that keeps what is yours sealed."
     >
       <SignInMethods
         initial={methods}
@@ -45,7 +46,11 @@ export default async function SecurityPage({
         linked={typeof query.link === 'string' ? query.link : undefined}
       />
       {keyStatus ? (
-        <EncryptionKeySection initial={keyStatus} account={session.actor.email ?? null} />
+        <EncryptionKeySection
+          initial={keyStatus}
+          account={session.actor.email ?? null}
+          bots={has(session.permissions, 'bots.use')}
+        />
       ) : (
         <p className={`${cardClass()} text-sm text-gray-600 dark:text-gray-400`}>
           Your key&rsquo;s status could not be read right now. Try again in a moment.

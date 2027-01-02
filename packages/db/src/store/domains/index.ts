@@ -107,6 +107,7 @@ import { sandboxCrawls } from './sandbox-crawls';
 import { resourceKeys } from './resource-keys';
 import { delegateSigningKeys } from './delegate-signing-keys';
 import { messageSigningKeys } from './message-signing-keys';
+import { signInLogos } from './sign-in-logos';
 import { delegateAccessEvents } from './delegate-access-events';
 import { delegateGitTickets } from './delegate-git-tickets';
 import { fabricOperations } from './fabric-operations';
@@ -222,6 +223,7 @@ export const DOMAINS = {
   resourceKeys,
   delegateSigningKeys,
   messageSigningKeys,
+  signInLogos,
   delegateAccessEvents,
   delegateGitTickets,
   fabricOperations,

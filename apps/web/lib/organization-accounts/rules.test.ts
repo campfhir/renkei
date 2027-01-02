@@ -20,24 +20,24 @@ function account(patch: Partial<AccountAccess> & { id: string }): AccountAccess 
     name: patch.id,
     ceiling: 'read',
     subjects: [],
-    groups: [],
+    roleIds: [],
     provider: 'atlassian',
     providerAccountId: 'svc',
     ...patch,
   };
 }
 
-const ada = { subject: 'ada', groups: ['Support'] };
+const ada = { subject: 'ada', roleIds: ['Support'] };
 
 describe('who may use an organization account', () => {
-  it('is the people named and the members of the groups named', () => {
+  it('is the people named and whoever holds a role named', () => {
     expect(mayUse(account({ id: 'a', subjects: ['ada'] }), ada)).toBe(true);
-    expect(mayUse(account({ id: 'a', groups: ['Support'] }), ada)).toBe(true);
-    expect(mayUse(account({ id: 'a', subjects: ['grace'], groups: ['Sales'] }), ada)).toBe(false);
+    expect(mayUse(account({ id: 'a', roleIds: ['Support'] }), ada)).toBe(true);
+    expect(mayUse(account({ id: 'a', subjects: ['grace'], roleIds: ['Sales'] }), ada)).toBe(false);
   });
 
   it('is the organization’s own bot with nobody asking it, whoever is named', () => {
-    const itself: AccountUser = { subject: 'org:bots', groups: [], organization: true };
+    const itself: AccountUser = { subject: 'org:bots', roleIds: [], organization: true };
     expect(mayUse(account({ id: 'a', subjects: ['grace'] }), itself)).toBe(true);
     expect(mayUse(account({ id: 'a' }), itself)).toBe(true);
   });
@@ -49,7 +49,7 @@ describe('who may use an organization account', () => {
 
 describe('which account a person’s work goes through', () => {
   const accounts = [
-    account({ id: 'writer', name: 'Service desk', ceiling: 'write', groups: ['Support'] }),
+    account({ id: 'writer', name: 'Service desk', ceiling: 'write', roleIds: ['Support'] }),
     account({ id: 'reader', name: 'reporting', subjects: ['ada'] }),
     account({ id: 'sales', name: 'A sales account', subjects: ['grace'] }),
     account({ id: 'wiki', product: 'confluence', name: 'Wiki', subjects: ['ada'] }),
@@ -69,13 +69,13 @@ describe('which account a person’s work goes through', () => {
 
   it('is never one closed to the person, even when a bot names it', () => {
     expect(chooseAccount(accounts, 'jira', [ada], ['jira:sales'])).toBe(null);
-    expect(chooseAccount(accounts, 'jira', [{ subject: 'linus', groups: [] }])).toBe(null);
+    expect(chooseAccount(accounts, 'jira', [{ subject: 'linus', roleIds: [] }])).toBe(null);
   });
 
   it('is open to whoever asked a shared bot as well as to its owner', () => {
-    const grace = { subject: 'grace', groups: ['Support'] };
+    const grace = { subject: 'grace', roleIds: ['Support'] };
     expect(chooseAccount(accounts, 'jira', [ada, grace])?.id).toBe('writer');
-    expect(chooseAccount(accounts, 'jira', [ada, { subject: 'linus', groups: [] }])).toBe(null);
+    expect(chooseAccount(accounts, 'jira', [ada, { subject: 'linus', roleIds: [] }])).toBe(null);
   });
 
   it('is never one whose service account has not been signed in', () => {
@@ -105,16 +105,21 @@ describe('the ceiling', () => {
 
 describe('the line saying who an account is open to', () => {
   const name = (subject: string) => subject.toUpperCase();
+  const role = (roleId: string) => (roleId === 'gone' ? undefined : roleId);
 
-  it('names people and groups, and says so when there is nobody', () => {
-    expect(audienceLine({ subjects: [], groups: [] }, name)).toBe('Nobody yet');
-    expect(audienceLine({ subjects: ['ada'], groups: ['Support'] }, name)).toBe(
-      'ADA, everyone in Support'
+  it('names people and roles, and says so when there is nobody', () => {
+    expect(audienceLine({ subjects: [], roleIds: [] }, name, role)).toBe('Nobody yet');
+    expect(audienceLine({ subjects: ['ada'], roleIds: ['Support'] }, name, role)).toBe(
+      'ADA, everyone with Support'
     );
   });
 
+  it('leaves out a role that is gone', () => {
+    expect(audienceLine({ subjects: ['ada'], roleIds: ['gone'] }, name, role)).toBe('ADA');
+  });
+
   it('counts the rest past three', () => {
-    expect(audienceLine({ subjects: ['a', 'b', 'c'], groups: ['G'] }, name)).toBe(
+    expect(audienceLine({ subjects: ['a', 'b', 'c'], roleIds: ['G'] }, name, role)).toBe(
       'A, B and 2 more'
     );
   });

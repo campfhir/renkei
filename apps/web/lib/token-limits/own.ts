@@ -5,13 +5,7 @@
  */
 
 import { getDataStore } from '@renkei/db';
-import {
-  getOrgSettings,
-  getTokenLimitStatus,
-  policyLimitsAnything,
-  tokenLimitBlock,
-  tokenLimitPolicy,
-} from '@renkei/settings';
+import { getTokenLimitStatus, limitsApplyTo, tokenLimitBlock } from '@renkei/settings';
 import { limitReachedNote } from './format';
 
 export interface OwnPeriodLimit {
@@ -54,8 +48,7 @@ export async function modelLimitNotes(
   modelIds: readonly string[]
 ): Promise<Map<string, string>> {
   const notes = new Map<string, string>();
-  const settings = await getOrgSettings();
-  if (!settings.ok || !policyLimitsAnything(tokenLimitPolicy(settings.val))) return notes;
+  if (!(await limitsApplyTo(subject))) return notes;
   const status = await getTokenLimitStatus(subject);
   if (!status.ok) return notes;
   for (const modelId of modelIds) {

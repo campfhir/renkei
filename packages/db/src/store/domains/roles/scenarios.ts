@@ -98,6 +98,45 @@ export const roleScenarios: Scenario<DataStore>[] = [
     }),
   },
   {
+    method: 'roles.setTokenLimits',
+    name: 'a role’s limits for the week and the month, either left unset; no such role is false',
+    fixture,
+    run: async (store) => ({
+      set: await store.roles.setTokenLimits({
+        id: USER,
+        limits: { weekly: 5_000_000, monthly: null },
+        by: 'ann',
+        at: LATER,
+      }),
+      unknown: await store.roles.setTokenLimits({
+        id: rid(9),
+        limits: { weekly: 1, monthly: 1 },
+        by: 'ann',
+        at: LATER,
+      }),
+      user: await store.roles.get(USER),
+      guest: await store.roles.get(GUEST),
+    }),
+  },
+  {
+    method: 'roles.tokenLimitsOf',
+    name: 'the highest limit any of a person’s roles sets, per period; none where no role sets one',
+    fixture,
+    run: async (store) => {
+      const set = (id: string, weekly: number | null, monthly: number | null) =>
+        store.roles.setTokenLimits({ id, limits: { weekly, monthly }, by: 'ann', at: LATER });
+      await set(USER, 2_000_000, null);
+      await set(ADMIN, 9_000_000, 40_000_000);
+      await set(GUEST, null, 500_000);
+      return {
+        ann: await store.roles.tokenLimitsOf('ann'),
+        bob: await store.roles.tokenLimitsOf('bob'),
+        cy: await store.roles.tokenLimitsOf('cy'),
+        nobody: await store.roles.tokenLimitsOf('zed'),
+      };
+    },
+  },
+  {
     method: 'roles.listPeople',
     name: 'everyone’s roles, by subject then role, a given one before the identity provider’s',
     fixture,

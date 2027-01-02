@@ -1,6 +1,6 @@
 /**
  * Who one of the organization's bots is open to: the people named and the
- * groups named (lib/agents/organization-bots.ts). An admin reads and
+ * roles named (lib/agents/organization-bots.ts). An admin reads and
  * writes it; for anybody else, and for a person's own bot, which is
  * shared person by person instead (../access), there is nothing here.
  */
@@ -11,7 +11,7 @@ import { getDataStore } from '@renkei/db';
 import { resolveAgentAccess } from '@/lib/agents/access-grants';
 import { audienceOf, parseAudience } from '@/lib/agents/organization-bots';
 import { recordAuditEvent } from '@/lib/audit-events';
-import { listIdentities, observedIdpGroups } from '@/lib/identity';
+import { listIdentities } from '@/lib/identity';
 import { who } from '@/lib/log-actor';
 import { logger } from '@/lib/logger';
 import { getSessionFromRequest } from '@/lib/session';
@@ -30,12 +30,16 @@ export async function GET(
   if (!access?.viewerIsOwner || !isOrganizationBot(access.ownerSubject)) {
     return NextResponse.json(NOT_FOUND, { status: 404 });
   }
-  const [audience, people, groups] = await Promise.all([
+  const [audience, people, roles] = await Promise.all([
     audienceOf(agentId),
     listIdentities(),
-    observedIdpGroups(),
+    getDataStore().roles.list(),
   ]);
-  return NextResponse.json({ audience: audience ?? { subjects: [], groups: [] }, people, groups });
+  return NextResponse.json({
+    audience: audience ?? { subjects: [], roleIds: [] },
+    people,
+    roles: roles.map(({ id, name }) => ({ id, name })),
+  });
 }
 
 export async function PUT(
@@ -48,6 +52,10 @@ export async function PUT(
 
   const audience = parseAudience(await request.json().catch(() => null));
   if ('error' in audience) return NextResponse.json({ error: audience.error }, { status: 400 });
+  const known = new Set((await getDataStore().roles.list()).map((role) => role.id));
+  if (!audience.roleIds.every((id) => known.has(id))) {
+    return NextResponse.json({ error: 'No such role.' }, { status: 400 });
+  }
 
   const access = await resolveAgentAccess(session.subject, agentId);
   if (!access?.viewerIsOwner || !isOrganizationBot(access.ownerSubject)) {
@@ -61,14 +69,14 @@ export async function PUT(
   if (!saved) return NextResponse.json(NOT_FOUND, { status: 404 });
 
   logger.info(
-    '{actor} opened the organization’s bot "{agent}" to {people} people and {groups} groups',
+    '{actor} opened the organization’s bot "{agent}" to {people} people and {roles} roles',
     {
       component: 'agents/audience',
       ...who(session),
       agentId,
       agent: access.agent.name,
       people: audience.subjects.length,
-      groups: audience.groups.length,
+      roles: audience.roleIds.length,
     }
   );
   recordAuditEvent({
@@ -76,7 +84,7 @@ export async function PUT(
     action: 'agent.audience_changed',
     targetKind: 'agent',
     targetLabel: access.agent.name,
-    details: { subjects: audience.subjects, groups: audience.groups },
+    details: { subjects: audience.subjects, roleIds: audience.roleIds },
   });
   return NextResponse.json({ audience });
 }

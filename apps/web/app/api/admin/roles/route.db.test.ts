@@ -11,11 +11,16 @@ jest.mock('@/lib/access', () => ({
   requirePermissions: jest.fn(),
 }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
+jest.mock('@/lib/mcp-tools/tool-catalog', () => ({ invalidateToolCatalogCache: jest.fn() }));
 
 import { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
+import { getOrgSettings } from '@renkei/settings';
 import { useTestDataStore } from '@renkei/db/testing';
 import { PUT as putPerson } from '../access/[subject]/route';
+import { PUT as putConnector } from './[roleId]/connectors/route';
+import { PUT as putMember } from './[roleId]/people/route';
+import { PUT as putLimits } from './[roleId]/token-limits/route';
 import { DELETE, PUT } from './[roleId]/route';
 import { GET, POST } from './route';
 
@@ -31,6 +36,10 @@ const put = (roleId: string, body: unknown) =>
   PUT(json('PUT', `/api/admin/roles/${roleId}`, body), { params: Promise.resolve({ roleId }) });
 const remove = (roleId: string) =>
   DELETE(json('DELETE', `/api/admin/roles/${roleId}`), { params: Promise.resolve({ roleId }) });
+const offer = (roleId: string, capabilityKey: string, offered: boolean) =>
+  putConnector(json('PUT', `/api/admin/roles/${roleId}/connectors`, { capabilityKey, offered }), {
+    params: Promise.resolve({ roleId }),
+  });
 const give = (subject: string, body: unknown) =>
   putPerson(json('PUT', `/api/admin/access/${subject}`, body), {
     params: Promise.resolve({ subject }),
@@ -171,5 +180,163 @@ describe('a person’s roles', () => {
 
   it('is never one’s own to change', async () => {
     expect((await give('root', { roleIds: [], external: false })).status).toBe(400);
+  });
+});
+
+describe('a role’s connectors', () => {
+  const audienceOf = async (capabilityKey: string) => {
+    const settings = await getOrgSettings();
+    return settings.ok ? (settings.val.connectorAudiences[capabilityKey] ?? []) : null;
+  };
+  const made = async (name: string): Promise<string> => {
+    const body: { role: { id: string } } = await (await post({ name, permissions: [] })).json();
+    return body.role.id;
+  };
+
+  beforeEach(() => {
+    process.env.RENKEI_CONFIG_CACHE_TTL_MS = '0';
+    requirePermissions.mockResolvedValue(administrator());
+  });
+
+  it('a tick names the role for the connector, beside the roles already named', async () => {
+    const support = await made('Support');
+    const sales = await made('Sales');
+    expect((await offer(support, 'jira', true)).status).toBe(200);
+    const second = await offer(sales, 'jira', true);
+    expect(await second.json()).toEqual({ capabilityKey: 'jira', roleIds: [support, sales] });
+    expect(await audienceOf('jira')).toEqual([support, sales]);
+  });
+
+  it('taking the last role off gives the connector back to everyone', async () => {
+    const support = await made('Support');
+    await offer(support, 'jira', true);
+    expect(await (await offer(support, 'jira', false)).json()).toEqual({
+      capabilityKey: 'jira',
+      roleIds: [],
+    });
+    expect(await audienceOf('jira')).toEqual([]);
+  });
+
+  it('refuses a connector or a role there is not, and a stale sign-in', async () => {
+    const support = await made('Support');
+    expect((await offer(support, 'not-a-connector', true)).status).toBe(404);
+    expect((await offer('00000000-0000-4000-8000-0000000000ff', 'jira', true)).status).toBe(404);
+    requirePermissions.mockResolvedValue(administrator(20));
+    expect((await offer(support, 'jira', true)).status).toBe(403);
+    expect(await audienceOf('jira')).toEqual([]);
+  });
+
+  it('a role a connector is restricted to is not removed until it is taken off', async () => {
+    const support = await made('Support');
+    await offer(support, 'jira', true);
+    const refused = await remove(support);
+    expect(refused.status).toBe(409);
+    expect(await audienceOf('jira')).toEqual([support]);
+    await offer(support, 'jira', false);
+    expect((await remove(support)).status).toBe(200);
+  });
+});
+
+describe('a role’s people', () => {
+  const member = (roleId: string, subject: string | string[], held: boolean) =>
+    putMember(
+      json('PUT', `/api/admin/roles/${roleId}/people`, { subjects: [subject].flat(), held }),
+      {
+        params: Promise.resolve({ roleId }),
+      }
+    );
+  const made = async (name: string): Promise<string> => {
+    const body: { role: { id: string } } = await (await post({ name, permissions: [] })).json();
+    return body.role.id;
+  };
+  const rolesOf = async (subject: string) =>
+    (await getDataStore().roles.ofPerson(subject)).map((row) => row.roleId).sort();
+
+  beforeEach(async () => {
+    requirePermissions.mockResolvedValue(administrator());
+    await getDataStore().identities.upsert({
+      subject: 'ada',
+      email: 'ada@example.com',
+      displayName: 'Ada',
+      idpGroups: [],
+    });
+  });
+
+  it('gives one role and leaves the person’s others; taking it back leaves them too', async () => {
+    const support = await made('Support');
+    const sales = await made('Sales');
+    expect((await member(support, 'ada', true)).status).toBe(200);
+    expect((await member(sales, 'ada', true)).status).toBe(200);
+    expect(await rolesOf('ada')).toEqual([sales, support].sort());
+    expect((await member(support, 'ada', false)).status).toBe(200);
+    expect(await rolesOf('ada')).toEqual([sales]);
+  });
+
+  it('gives several people the role at once; someone no longer here is skipped and named', async () => {
+    const support = await made('Support');
+    await getDataStore().identities.upsert({
+      subject: 'bo',
+      email: 'bo@example.com',
+      displayName: 'Bo',
+      idpGroups: [],
+    });
+    const answer = await member(support, ['ada', 'nobody', 'bo'], true);
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ success: true, changed: 2, skipped: ['nobody'] });
+    expect(await rolesOf('ada')).toEqual([support]);
+    expect(await rolesOf('bo')).toEqual([support]);
+    const told = await getDataStore().notifications.list('root', { limit: 5 });
+    expect(told.map((row) => row.headline)).toEqual([
+      '1 person is no longer here and was not given the role "Support"',
+    ]);
+    expect((await member(support, [], true)).status).toBe(400);
+  });
+
+  it('refuses one’s own, a role there is not, and a stale sign-in', async () => {
+    const support = await made('Support');
+    expect((await member(support, 'root', true)).status).toBe(400);
+    expect((await member('not-a-role', 'ada', true)).status).toBe(404);
+    requirePermissions.mockResolvedValue(administrator(20));
+    expect((await member(support, 'ada', true)).status).toBe(403);
+    expect(await rolesOf('ada')).toEqual([]);
+  });
+});
+
+describe('a role’s token limits', () => {
+  const limit = (roleId: string, body: unknown) =>
+    putLimits(json('PUT', `/api/admin/roles/${roleId}/token-limits`, body), {
+      params: Promise.resolve({ roleId }),
+    });
+  const made = async (name: string): Promise<string> => {
+    const body: { role: { id: string } } = await (await post({ name, permissions: [] })).json();
+    return body.role.id;
+  };
+
+  beforeEach(() => requirePermissions.mockResolvedValue(administrator()));
+
+  it('are saved for the week and the month, either as none, and audited', async () => {
+    const guest = await made('Guests');
+    const saved = await limit(guest, { weekly: 2_000_000, monthly: null });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ limits: { weekly: 2_000_000, monthly: null } });
+    expect(await getDataStore().roles.get(guest)).toMatchObject({
+      tokenLimitWeekly: 2_000_000,
+      tokenLimitMonthly: null,
+    });
+    expect(recordAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'token_limits.updated', targetKind: 'role' })
+    );
+  });
+
+  it('refuse an amount that is not one, a month below the week, no such role, a stale sign-in', async () => {
+    const guest = await made('Guests');
+    expect((await limit(guest, { weekly: 0, monthly: null })).status).toBe(400);
+    expect((await limit(guest, { weekly: '2M', monthly: null })).status).toBe(400);
+    expect((await limit(guest, { weekly: 5 })).status).toBe(400);
+    expect((await limit(guest, { weekly: 500, monthly: 100 })).status).toBe(400);
+    expect((await limit('not-a-role', { weekly: 5, monthly: null })).status).toBe(404);
+    requirePermissions.mockResolvedValue(administrator(20));
+    expect((await limit(guest, { weekly: 5, monthly: null })).status).toBe(403);
+    expect(await getDataStore().roles.get(guest)).toMatchObject({ tokenLimitWeekly: null });
   });
 });

@@ -19,6 +19,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { openPerson } from './support/access';
 import { test, expect } from './fixtures';
 import { hydrated, signInReady } from './support/settle';
 import { totpCode, totpStepAt } from '../lib/sign-in/password/totp';
@@ -43,7 +44,7 @@ test('someone invited chooses a password, sets a second step up, joins, and sign
   const email = `mira-${tag}@partner.example`;
 
   // ── The operator switches password sign-in on ──
-  await page.goto('/admin/settings/general');
+  await page.goto('/admin/sign-in');
   await hydrated(page);
   const row = page.getByRole('main').getByTestId('sign-in-provider-password');
   const toggle = row.getByRole('switch', { name: 'Sign in with a password' });
@@ -128,13 +129,8 @@ test('someone invited chooses a password, sets a second step up, joins, and sign
     ).toBeGreaterThanOrEqual(401);
 
     // ── An administrator says the address is theirs ──
-    await page.goto('/admin/access');
-    await hydrated(page);
-    const people = page.getByRole('main');
-    const mark = people
-      .getByRole('row')
-      .filter({ hasText: `Mira ${tag}` })
-      .getByRole('button', { name: 'Mark verified' });
+    await openPerson(page, `Mira ${tag}`);
+    const mark = page.getByRole('main').getByRole('button', { name: 'Mark verified' });
     const vouched = page.waitForResponse(
       (response) =>
         response.url().endsWith('/verify-email') && response.request().method() === 'POST'

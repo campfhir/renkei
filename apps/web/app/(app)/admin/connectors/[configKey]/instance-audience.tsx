@@ -1,7 +1,7 @@
+import { has } from '@/lib/permissions';
 import React from 'react';
 import { getOrgSettings } from '@renkei/settings';
-import { observedIdpGroups } from '@/lib/identity';
-import { getTenantOidcClaims } from '@/lib/tenant-operations';
+import { getDataStore } from '@renkei/db';
 import { instanceKey, type ServerProduct } from '@/lib/connectors/instance-keys';
 import AudienceControl from './audience-control';
 
@@ -21,21 +21,18 @@ export default async function InstanceAudience({
   label: string;
 }): Promise<React.ReactNode> {
   const capabilityKey = instanceKey(product, instanceId);
-  const [settings, observedGroups, oidcClaims] = await Promise.all([
-    getOrgSettings(),
-    observedIdpGroups('', 10_000),
-    getTenantOidcClaims(),
-  ]);
+  const [settings, roles] = await Promise.all([getOrgSettings(), getDataStore().roles.list()]);
   const audiences = settings.ok ? settings.val.connectorAudiences : {};
   return (
     <AudienceControl
       capabilityKey={capabilityKey}
       label={label}
       initialValues={audiences[capabilityKey] ?? []}
-      // null: no groups claim is configured, so a restricted audience closes
-      // the server to everyone. The control says so.
-      groupsClaim={(oidcClaims.ok ? oidcClaims.val?.groupsClaim : null) || null}
-      observedGroups={observedGroups.length}
+      roles={roles.map(({ id, name, permissions }) => ({
+        id,
+        name,
+        connectors: has(permissions, 'connectors.use'),
+      }))}
     />
   );
 }

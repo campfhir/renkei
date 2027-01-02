@@ -32,6 +32,8 @@ function person(subject: string, overrides: Partial<Person> = {}): Person {
     name: subject,
     email: `${subject}@example.com`,
     exempt: false,
+    weekLimit: 0,
+    monthLimit: 0,
     weekUsed: 0,
     monthUsed: 0,
     boosts: [],
@@ -79,7 +81,12 @@ describe('the organization limits', () => {
     });
     expect(canSave(state)).toBe(false);
     expect(isDirty(state)).toBe(false);
-    expect(limitsAnything(state.view.policy)).toBe(false);
+    expect(limitsAnything(state.view)).toBe(false);
+  });
+
+  it('a role that limits its holders counts as a limit, though the organization sets none', () => {
+    const limited = view({ people: [person('ada', { weekLimit: 2_000_000 })] });
+    expect(limitsAnything(limited)).toBe(true);
   });
 
   it('a typed weekly limit turns Save on, and Save sends only that', () => {
@@ -416,17 +423,10 @@ describe('people', () => {
     expect(canSave(state)).toBe(true);
   });
 
-  it('a boost only has an effect on a period the organization limits', () => {
-    const policy = {
-      weekly: 1_000_000,
-      monthly: 0,
-      weekResetDay: 1,
-      weekResetMinute: 0,
-      timeZone: 'UTC',
-      models: {},
-    };
-    expect(boostHasEffect(policy, 'week')).toBe(true);
-    expect(boostHasEffect(policy, 'month')).toBe(false);
+  it('a boost only has an effect on a period the person is limited in', () => {
+    const limited = person('ada', { weekLimit: 1_000_000, monthLimit: 0 });
+    expect(boostHasEffect(limited, 'week')).toBe(true);
+    expect(boostHasEffect(limited, 'month')).toBe(false);
   });
 });
 

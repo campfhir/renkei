@@ -1,7 +1,7 @@
 /**
  * The organization's own connector accounts (`organization_accounts`,
  * migration 231): a service account an admin signed in for the people
- * and groups named on the row. Who may use one, and what its ceiling
+ * and roles named on the row. Who may use one, and what its ceiling
  * lets through, is the caller's rule; the store keeps the rows.
  */
 
@@ -21,8 +21,8 @@ export interface OrganizationAccountRecord {
   ceiling: OrganizationAccountCeiling;
   /** The people who may use it, by subject, ascending. */
   subjects: string[];
-  /** The identity-provider groups whose members may use it, ascending. */
-  groups: string[];
+  /** The roles whose holders may use it, by id, ascending. */
+  roleIds: string[];
   /** The grant behind it once the service account is signed in; both null until then. */
   provider: string | null;
   providerAccountId: string | null;
@@ -37,7 +37,7 @@ export interface OrganizationAccountInput {
   name: string;
   ceiling: OrganizationAccountCeiling;
   subjects: string[];
-  groups: string[];
+  roleIds: string[];
   createdBy: string;
 }
 
@@ -46,7 +46,7 @@ export interface OrganizationAccountPatch {
   name?: string;
   ceiling?: OrganizationAccountCeiling;
   subjects?: string[];
-  groups?: string[];
+  roleIds?: string[];
 }
 
 export interface OrganizationAccountStore {

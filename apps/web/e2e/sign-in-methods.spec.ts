@@ -19,6 +19,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { mailSentTo, mailThroughStub } from './support/mail';
+import { openPerson } from './support/access';
 import { test, expect } from './fixtures';
 import { reviewShot } from './support/screens';
 import { hydrated, signInReady } from './support/settle';
@@ -189,13 +190,8 @@ test('someone with a password manages how they sign in, and an administrator res
     ).toBe(true);
 
     // ── They forgot their password: the administrator hands over a link, and they choose a new one ──
-    await page.goto('/admin/access');
-    await hydrated(page);
-    const row = page
-      .getByRole('main')
-      .getByRole('row')
-      .filter({ hasText: `Noor ${tag}` });
-    await row.getByRole('button', { name: 'Password reset link' }).click();
+    await openPerson(page, `Noor ${tag}`);
+    await page.getByRole('main').getByRole('button', { name: 'Password reset link' }).click();
     const handed = page.getByRole('dialog', { name: 'Password reset link' });
     const resetLink = new URL(await handed.getByTestId('reset-link').innerText());
     await handed.getByRole('button', { name: 'Done' }).click();
@@ -227,12 +223,13 @@ test('someone with a password manages how they sign in, and an administrator res
     );
 
     // ── The administrator resets their second step: it is gone ──
-    await row.getByRole('button', { name: 'Reset second step' }).click();
+    const account = page.getByRole('main').getByRole('region', { name: 'Account' });
+    await account.getByRole('button', { name: 'Reset second step' }).click();
     const sure = page.getByRole('dialog', { name: 'Reset second step?' });
     const reset = page.waitForResponse((response) => response.url().endsWith('/reset-second-step'));
     await sure.getByRole('button', { name: 'Reset', exact: true }).click();
     expect((await reset).status()).toBe(200);
-    await expect(row.getByText('Reset', { exact: true })).toBeVisible();
+    await expect(account.getByText('Reset', { exact: true })).toBeVisible();
 
     const again = await visitor.request.post('/api/auth/password', {
       data: { username: `NOOR-${tag}`, password: RESET_PASSWORD },

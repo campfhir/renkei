@@ -6,8 +6,17 @@ export interface RoleRecord {
   permissions: string[];
   /** `administrator` or `user` for the two roles every deployment has, else null. */
   builtin: string | null;
+  /** The most tokens its holders may spend in a week and in a month; null sets none. */
+  tokenLimitWeekly: number | null;
+  tokenLimitMonthly: number | null;
   updatedBy: string | null;
   updatedAt: Date;
+}
+
+/** A week's and a month's token limit; null is none. */
+export interface RoleTokenLimits {
+  weekly: number | null;
+  monthly: number | null;
 }
 
 /** One role a person holds, and where it came from. */
@@ -40,8 +49,24 @@ export interface RoleStore {
     by: string;
     at: Date;
   }): Promise<boolean>;
-  /** Removes a role and takes it from everyone who held it. A built-in role stays: false. */
+  /**
+   * Removes a role, takes it from everyone who held it and from the bots
+   * opened to it. A built-in role stays: false.
+   */
   remove(id: string): Promise<boolean>;
+
+  /** Say a role's token limits; false when there is no such role. */
+  setTokenLimits(role: {
+    id: string;
+    limits: RoleTokenLimits;
+    by: string;
+    at: Date;
+  }): Promise<boolean>;
+  /**
+   * The highest weekly and the highest monthly limit any of a person's
+   * roles sets, each null when none of them sets one.
+   */
+  tokenLimitsOf(subject: string): Promise<RoleTokenLimits>;
 
   /** Everyone's roles, by subject, then role, a given one before the identity provider's. */
   listPeople(): Promise<PersonRoleRecord[]>;

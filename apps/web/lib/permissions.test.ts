@@ -6,6 +6,7 @@ import {
   mayUse,
   permissionOfPath,
   PERMISSIONS,
+  PERMISSION_OF_PREFERENCES,
   PERMISSION_OF_SEGMENT,
 } from './permissions';
 
@@ -38,7 +39,21 @@ describe('which permission an address asks for', () => {
 
   it('puts the home page with chat, and asks nothing for a person’s own account', () => {
     expect(permissionOfPath('/')).toBe('chat.use');
-    expect(permissionOfPath('/preferences/connectors')).toBe('any');
+    expect(permissionOfPath('/preferences')).toBe('any');
+    expect(permissionOfPath('/preferences/security')).toBe('any');
+    expect(permissionOfPath('/api/preferences')).toBe('any');
+  });
+
+  it('a Preferences section about one part of the app asks for that part', () => {
+    expect(permissionOfPath('/preferences/connectors')).toBe('connectors.use');
+    expect(permissionOfPath('/preferences/agents')).toBe('bots.use');
+    expect(permissionOfPath('/preferences/prompts/abc')).toBe('chat.use');
+    expect(mayUse(['projects.use'], '/preferences/memory')).toBe(false);
+    expect(mayUse(['projects.use'], '/preferences/profile')).toBe(true);
+    const known = new Set<string>(PERMISSIONS.map(({ id }) => id));
+    expect(Object.values(PERMISSION_OF_PREFERENCES).filter((place) => !known.has(place))).toEqual(
+      []
+    );
   });
 
   it('has no answer for an address nothing lists', () => {

@@ -1,3 +1,4 @@
+import { has } from '@/lib/permissions';
 import { notFound, redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { getSessionFromCookies } from '@/lib/session';
@@ -41,6 +42,7 @@ export default async function ProjectPage({
       tab={tabOf(tab)}
       today={dayOf(new Date())}
       composer={composer}
+      chats={has(session.permissions, 'chat.use')}
     />
   );
 }

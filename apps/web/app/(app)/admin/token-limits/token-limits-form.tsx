@@ -219,13 +219,13 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
           <Standing
             title="This week"
             used={person.weekUsed}
-            limit={person.exempt ? 0 : view.policy.weekly}
+            limit={person.exempt ? 0 : person.weekLimit}
             boost={boostTotal(person, 'week')}
           />
           <Standing
             title="This month"
             used={person.monthUsed}
-            limit={person.exempt ? 0 : view.policy.monthly}
+            limit={person.exempt ? 0 : person.monthLimit}
             boost={boostTotal(person, 'month')}
           />
         </div>
@@ -324,7 +324,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
             <button type="submit" disabled={!canGrant(state)} className={buttonClass()}>
               Grant
             </button>
-            {!boostHasEffect(view.policy, state.boost.period) && (
+            {!boostHasEffect(person, state.boost.period) && (
               <p className="w-full text-xs text-amber-700 dark:text-amber-400">
                 There is no {state.boost.period === 'week' ? 'weekly' : 'monthly'} limit to add to,
                 so this boost would change nothing.
@@ -514,7 +514,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
           />
         </div>
         <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
-          {limitsAnything(view.policy)
+          {limitsAnything(view)
             ? 'What each person has used since the week and the month began, their bots included. An unlimited person is counted but never stopped; a boost adds to their limit until the period it was granted in resets.'
             : 'No limits are set, so nobody is stopped. This is what each person has used since the week and the month began.'}
         </p>

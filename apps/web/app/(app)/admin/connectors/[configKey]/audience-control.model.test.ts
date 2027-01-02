@@ -2,15 +2,16 @@
  * Who a connector is for (audience-control.model.ts), as an operator would
  * describe it. What the audience route stores is its route test
  * (app/api/admin/connector-audience/[capabilityKey]/route.test.ts); the
- * browser spec (connector-audience-hint.spec.ts) keeps the no-claim state
- * rendered on the real server and at phone width.
+ * browser spec (connector-audience.spec.ts) drives one save on the real
+ * server and at phone width.
  */
 
 import {
   audienceReducer,
-  claimHint,
   failedSave,
   initialAudience,
+  rolesWithAccess,
+  saveBody,
   savedNotice,
   savesOnChoose,
   type AudienceAction,
@@ -21,15 +22,15 @@ const run = (actions: AudienceAction[], from: AudienceState) =>
   actions.reduce(audienceReducer, from);
 
 describe('opening', () => {
-  it('opens on Everyone with no rule on file, and on the groups with one', () => {
+  it('opens on Everyone with no rule on file, and on the roles with one', () => {
     expect(initialAudience([]).mode).toBe('everyone');
-    expect(initialAudience(['eng']).mode).toBe('groups');
+    expect(initialAudience(['eng']).mode).toBe('roles');
     expect(initialAudience(['eng']).values).toEqual(['eng']);
   });
 });
 
 describe('choosing', () => {
-  it('choosing Everyone with groups named empties the list and saves it empty', () => {
+  it('choosing Everyone with roles named empties the list and saves it empty', () => {
     const state = initialAudience(['eng', 'ops']);
     expect(savesOnChoose(state, 'everyone')).toEqual([]);
     expect(run([{ type: 'choose', mode: 'everyone' }], state).values).toEqual([]);
@@ -39,27 +40,48 @@ describe('choosing', () => {
     expect(savesOnChoose(initialAudience([]), 'everyone')).toBeNull();
   });
 
-  it('choosing only some groups saves nothing until a group is added', () => {
+  it('choosing only some roles saves nothing until a role is added', () => {
     const state = initialAudience([]);
-    expect(savesOnChoose(state, 'groups')).toBeNull();
-    const chosen = run([{ type: 'choose', mode: 'groups' }], state);
-    expect(chosen.mode).toBe('groups');
+    expect(savesOnChoose(state, 'roles')).toBeNull();
+    const chosen = run([{ type: 'choose', mode: 'roles' }], state);
+    expect(chosen.mode).toBe('roles');
     expect(chosen.values).toEqual([]);
   });
 
-  it('keeps the groups named when switching to groups', () => {
+  it('keeps the roles named when switching to roles', () => {
     const state = { ...initialAudience(['eng']), mode: 'everyone' as const };
-    expect(run([{ type: 'choose', mode: 'groups' }], state).values).toEqual(['eng']);
+    expect(run([{ type: 'choose', mode: 'roles' }], state).values).toEqual(['eng']);
+  });
+});
+
+describe('the roles with access', () => {
+  const roles = [
+    { id: 'admin', name: 'Administrator', connectors: true },
+    { id: 'user', name: 'User', connectors: true },
+    { id: 'guest', name: 'Guest', connectors: false },
+  ];
+  const names = (values: string[]) => rolesWithAccess(values, roles).map((role) => role.name);
+
+  it('for everyone, is every role that may use connectors at all', () => {
+    expect(names([])).toEqual(['Administrator', 'User']);
+  });
+
+  it('restricted, is the roles named, still only those that may use connectors', () => {
+    expect(names(['user', 'guest'])).toEqual(['User']);
   });
 });
 
 describe('saving', () => {
-  it('says how many groups it is limited to, by the connector’s name', () => {
+  it('sends the roles named, by id', () => {
+    expect(saveBody(['eng', 'ops'])).toEqual({ roleIds: ['eng', 'ops'] });
+  });
+
+  it('says how many roles it is limited to, by the connector’s name', () => {
     expect(savedNotice(['eng'], 'Bitbucket')).toBe(
-      'Saved. Only people in 1 group are offered Bitbucket; tool lists refresh within a minute.'
+      'Saved. Only people with 1 role are offered Bitbucket.'
     );
     expect(savedNotice(['eng', 'ops'], 'Jira')).toContain(
-      'Only people in 2 groups are offered Jira'
+      'Only people with 2 roles are offered Jira'
     );
   });
 
@@ -81,9 +103,9 @@ describe('saving', () => {
     expect(state.busy).toBe(true);
     const failed = audienceReducer(state, {
       type: 'save-failed',
-      error: failedSave({ error: 'At most 50 groups' }),
+      error: failedSave({ error: 'At most 50 roles' }),
     });
-    expect(failed.error).toBe('At most 50 groups');
+    expect(failed.error).toBe('At most 50 roles');
     expect(failed.busy).toBe(false);
     expect(failed.values).toEqual(['eng']);
   });
@@ -91,22 +113,5 @@ describe('saving', () => {
   it('a refusal with no words says it could not save', () => {
     expect(failedSave(null)).toBe('Could not save');
     expect(failedSave({ message: 'x' })).toBe('Could not save');
-  });
-});
-
-describe('where groups come from', () => {
-  it('with no groups claim, says nobody is in a group', () => {
-    expect(claimHint(null, 12)).toEqual({ kind: 'no-claim' });
-  });
-
-  it('with a claim, names it and how many values sign-ins have recorded', () => {
-    expect(claimHint('member_of', 1)).toEqual({
-      kind: 'claim',
-      claim: 'member_of',
-      seen: '1 distinct value seen so far.',
-    });
-    expect(claimHint('member_of', 0).kind === 'claim' && claimHint('member_of', 0)).toMatchObject({
-      seen: '0 distinct values seen so far.',
-    });
   });
 });

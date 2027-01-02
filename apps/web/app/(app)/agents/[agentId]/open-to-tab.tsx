@@ -2,16 +2,15 @@
 
 /**
  * "Open to" on the Team tab of a bot the organization owns: the people and
- * groups who may ask it. An admin's alone; the rules are
+ * roles who may ask it. An admin's alone; the rules are
  * open-to.model.ts's, and a person's own bot has "Shared with" here
  * instead (shared-with-tab.tsx).
  */
 
 import { useReducer } from 'react';
-import ChipListInput, { type ChipOption } from '@/components/chip-list-input';
 import { PeopleCombobox } from '@/components/person-combobox';
 import { sendJsonFull } from '@/lib/fetch-json';
-import { Button, Notice } from '@renkei/ui';
+import { Button, MultiSelect, Notice } from '@renkei/ui';
 import {
   canSave,
   initOpenTo,
@@ -26,19 +25,15 @@ export default function OpenToTab({
   agentId,
   audience,
   people,
+  roles,
 }: {
   agentId: string;
   audience: Audience;
   people: Person[];
+  /** Every role there is, to open the bot to. */
+  roles: { id: string; name: string }[];
 }) {
   const [state, dispatch] = useReducer(openToReducer, audience, initOpenTo);
-
-  async function loadGroups(query: string): Promise<ChipOption[]> {
-    const response = await fetch(`/api/admin/idp-groups?q=${encodeURIComponent(query)}`);
-    if (!response.ok) throw new Error('Could not load the groups seen at sign-in.');
-    const body: { groups?: ChipOption[] } = await response.json();
-    return body.groups ?? [];
-  }
 
   const save = async () => {
     const request = saveRequestOf(agentId, state);
@@ -72,21 +67,22 @@ export default function OpenToTab({
           disabled={state.saving}
         />
       </div>
-      <ChipListInput
-        label="Groups"
-        values={state.groups}
-        onChange={(groups) => dispatch({ type: 'groupsPicked', groups })}
-        loadOptions={loadGroups}
-        browseLabel="Choose from groups seen at sign-in"
-        placeholder="Type a group and press Enter"
-        emptyMeans="No groups."
-        disabled={state.saving}
-      />
+      <div>
+        <p className="mb-1.5 text-sm font-medium">Roles</p>
+        <MultiSelect
+          label="Roles"
+          options={roles.map(({ id, name }) => ({ id, label: name }))}
+          chosen={state.roleIds}
+          onChange={(roleIds) => dispatch({ type: 'rolesPicked', roleIds })}
+          placeholder="No roles"
+          addHint="Add a role"
+        />
+      </div>
       <p className="text-xs text-gray-600 dark:text-gray-400">
-        These people, and the members of these groups, can message this bot and bring it into their
-        chats. It works for whoever asked: through the organization’s accounts that are open to
-        them, on their token limit, and a change it prepares waits for them. They do not see how it
-        is set up. Admins can always ask it and change it.
+        These people, and whoever holds one of these roles, can message this bot and bring it into
+        their chats. It works for whoever asked: through the organization’s accounts that are open
+        to them, on their token limit, and a change it prepares waits for them. They do not see how
+        it is set up. Admins can always ask it and change it.
       </p>
       {state.error ? <Notice tone="error">{state.error}</Notice> : null}
       <div className="flex items-center gap-3">

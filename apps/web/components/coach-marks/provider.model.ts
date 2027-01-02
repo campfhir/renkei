@@ -216,7 +216,8 @@ export type StartDecision =
 /**
  * Whenever the page or the anchors on it change: a requested tour first,
  * else one that starts unasked. With the org's switch off, or a tour
- * already running, nothing starts at all.
+ * already running, or the person still setting up their account, nothing
+ * starts at all.
  */
 export function decideStart(input: {
   tours: readonly CoachMarkTour[];
@@ -224,16 +225,19 @@ export function decideStart(input: {
   state: CoachMarksState;
   path: string;
   mounted: ReadonlySet<CoachAnchor>;
-  isOperator: boolean;
+  /** The permissions the person's session carries. */
+  held: readonly string[];
+  /** The account is still being set up (a key to write down): nothing starts unasked or asked. */
+  holding?: boolean;
   pending: PendingTour | null;
 }): StartDecision {
-  const { tours, enabled, state, path, mounted, isOperator, pending } = input;
-  if (!enabled || state.active) return { kind: 'none', clearPending: false };
+  const { tours, enabled, state, path, mounted, held, pending } = input;
+  if (!enabled || input.holding || state.active) return { kind: 'none', clearPending: false };
 
   let clearPending = false;
   if (pending) {
     const requested = tours.find((tour) => tour.id === pending.id);
-    if (!requested || !toursFor(tours, isOperator).includes(requested)) {
+    if (!requested || !toursFor(tours, held).includes(requested)) {
       clearPending = true;
     } else if (pending.explicit || isEligible(requested, path, mounted)) {
       return { kind: 'requested', tour: requested, clearQuery: pending.explicit };
@@ -247,7 +251,7 @@ export function decideStart(input: {
     tours,
     path,
     mounted,
-    isOperator,
+    held,
     autoStart: state.autoStart,
     progress: state.progress,
   });

@@ -4,7 +4,7 @@
  * A bot the organization owns (@renkei/agents' organization-bot.ts) has
  * `org:bots` where its owner's subject would be. Any admin may set one
  * up, change it and remove it, and the admins say who may ask it: people
- * by name, and groups the identity provider puts people in.
+ * by name, and whoever holds a role the admins name.
  *
  * An admin, here, is a person who holds the organization's key
  * (lib/keys/organization-key.ts): it is wrapped for an admin at their
@@ -45,11 +45,11 @@ export async function isOrganizationAdmin(subject: string): Promise<boolean> {
 /** Who one of the organization's bots is open to; nobody for a bot that is not the organization's. */
 export async function audienceOf(
   agentId: string
-): Promise<{ subjects: string[]; groups: string[] } | null> {
+): Promise<{ subjects: string[]; roleIds: string[] } | null> {
   return getDataStore().agents.findAudience(ORGANIZATION_BOT_SUBJECT, agentId);
 }
 
-/** The most people and groups one bot may name: a list an admin reads, not a directory. */
+/** The most people and roles one bot may name: a list an admin reads, not a directory. */
 export const MAX_AUDIENCE = 200;
 
 /** A list of names from a request body: strings, trimmed, non-empty, each once. Null when it is no list. */
@@ -67,16 +67,16 @@ function namesOf(value: unknown): string[] | null {
 /** An audience as a request sends it, or why it is refused. */
 export function parseAudience(
   body: unknown
-): { subjects: string[]; groups: string[] } | { error: string } {
+): { subjects: string[]; roleIds: string[] } | { error: string } {
   if (!isRecord(body)) return { error: 'Send who the bot is open to.' };
   const subjects = namesOf(body.subjects ?? []);
-  const groups = namesOf(body.groups ?? []);
-  if (!subjects || !groups) return { error: 'People and groups are lists of names.' };
-  if (subjects.length + groups.length > MAX_AUDIENCE) {
-    return { error: `A bot can be opened to at most ${MAX_AUDIENCE} people and groups.` };
+  const roleIds = namesOf(body.roleIds ?? []);
+  if (!subjects || !roleIds) return { error: 'People and roles are lists.' };
+  if (subjects.length + roleIds.length > MAX_AUDIENCE) {
+    return { error: `A bot can be opened to at most ${MAX_AUDIENCE} people and roles.` };
   }
   if (subjects.some((subject) => subject.startsWith('org:'))) {
     return { error: 'Only people can be named.' };
   }
-  return { subjects, groups };
+  return { subjects, roleIds };
 }

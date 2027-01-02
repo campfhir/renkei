@@ -259,15 +259,42 @@ const eventTriggers = {
 
 export const agentScenarios: Scenario<DataStore>[] = [
   {
+    method: 'roles.remove',
+    name: 'a removed role is taken off the bots opened to it, and only off those',
+    fixture: {
+      ...fixture,
+      roles: [
+        {
+          id: '00000000-0000-4000-8000-0000000000a1',
+          name: 'Support',
+          permissions: ['chat.use'],
+          updated_at: new Date('2029-12-01T00:00:00.000Z'),
+        },
+      ],
+    },
+    run: async (store) => {
+      await store.agents.setAudience('ann', id(1), {
+        subjects: ['dee'],
+        roleIds: ['00000000-0000-4000-8000-0000000000a1', 'other'],
+      });
+      await store.agents.setAudience('ann', id(2), { subjects: [], roleIds: ['other'] });
+      return {
+        removed: await store.roles.remove('00000000-0000-4000-8000-0000000000a1'),
+        opened: await store.agents.findAudience('ann', id(1)),
+        untouched: await store.agents.findAudience('ann', id(2)),
+      };
+    },
+  },
+  {
     method: 'agents.setAudience',
     name: "one owner's agent, stored sorted and once each; another owner's is false and untouched",
     fixture,
     run: async (store) => [
       await store.agents.setAudience('ann', id(1), {
         subjects: ['dee', 'bob', 'dee'],
-        groups: ['support', 'billing'],
+        roleIds: ['support', 'billing'],
       }),
-      await store.agents.setAudience('bob', id(1), { subjects: ['bob'], groups: [] }),
+      await store.agents.setAudience('bob', id(1), { subjects: ['bob'], roleIds: [] }),
       await store.agents.findAudience('ann', id(1)),
     ],
   },
@@ -286,17 +313,17 @@ export const agentScenarios: Scenario<DataStore>[] = [
     name: "an owner's agents a person is named on or reaches through a group, by name; nobody else's",
     fixture,
     run: async (store) => {
-      await store.agents.setAudience('ann', id(3), { subjects: ['dee'], groups: [] });
-      await store.agents.setAudience('ann', id(1), { subjects: [], groups: ['support'] });
-      await store.agents.setAudience('ann', id(2), { subjects: ['eve'], groups: ['billing'] });
-      await store.agents.setAudience('bob', id(4), { subjects: ['dee'], groups: ['support'] });
-      const names = async (person: { subject: string; groups: string[] }) =>
+      await store.agents.setAudience('ann', id(3), { subjects: ['dee'], roleIds: [] });
+      await store.agents.setAudience('ann', id(1), { subjects: [], roleIds: ['support'] });
+      await store.agents.setAudience('ann', id(2), { subjects: ['eve'], roleIds: ['billing'] });
+      await store.agents.setAudience('bob', id(4), { subjects: ['dee'], roleIds: ['support'] });
+      const names = async (person: { subject: string; roleIds: string[] }) =>
         (await store.agents.listOpenTo('ann', person)).map((found) => found.name);
       return [
-        await names({ subject: 'dee', groups: ['support'] }),
-        await names({ subject: 'dee', groups: [] }),
-        await names({ subject: 'eve', groups: ['sales'] }),
-        await names({ subject: 'zed', groups: [] }),
+        await names({ subject: 'dee', roleIds: ['support'] }),
+        await names({ subject: 'dee', roleIds: [] }),
+        await names({ subject: 'eve', roleIds: ['sales'] }),
+        await names({ subject: 'zed', roleIds: [] }),
       ];
     },
   },

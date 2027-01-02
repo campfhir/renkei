@@ -23,6 +23,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { createPerson, signIn } from './support/person';
 import { authorizeUrl, exchangeCode, registerClient } from './support/mcp-client';
 import { APP_BASE_URL } from './constants';
+import { hydrated } from './support/settle';
 import { test, expect } from './fixtures';
 import { reviewShot } from './support/screens';
 
@@ -66,13 +67,15 @@ test('admin access: sign a person out everywhere', async ({ page, request, brows
   const tokens = await exchangeCode(request, client, code, asked.verifier);
   expect(tokens.refreshToken).toBeTruthy();
 
-  await page.goto(`/admin/access`);
-  await expect(page.getByRole('heading', { name: 'Access' })).toBeVisible();
+  // Never offered on the operator's own page.
+  await page.goto(`/admin/access/${encodeURIComponent(operator.subject)}`);
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Account' })).toBeVisible();
+  await expect(page.getByTestId(`revoke-sessions-${operator.subject}`)).toHaveCount(0);
 
+  await page.goto(`/admin/access/${encodeURIComponent(target.subject)}`);
+  await hydrated(page);
   const button = page.getByTestId(`revoke-sessions-${target.subject}`).filter({ visible: true });
   await expect(button).toBeVisible();
-  // Never offered on the operator's own row.
-  await expect(page.getByTestId(`revoke-sessions-${operator.subject}`)).toHaveCount(0);
   await shot(page, testInfo, 'access-revoke-01-before');
 
   page.once('dialog', (dialog) => void dialog.accept());
@@ -84,7 +87,7 @@ test('admin access: sign a person out everywhere', async ({ page, request, brows
 
   // The operator's own session survived the operation.
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Access' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Account' })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(

@@ -56,6 +56,21 @@ export const FRAMED_ROUTES = [
   '/api/chat/chats/:chatId/mockups/:toolUseId',
 ];
 
+/**
+ * Routes that serve a picture an administrator uploaded, which may be an
+ * SVG and so may carry script. Drawn by an `<img>` it cannot run; opened
+ * at its own address it would, as this origin. These answer with
+ * `UPLOADED_PICTURE_POLICY` in place of the app's own enforced directives.
+ */
+export const UPLOADED_PICTURE_ROUTES = [
+  // The organization's logo on the sign-in page (app/api/auth/branding/logo).
+  '/api/auth/branding/logo/:theme',
+];
+
+/** Nothing loads, nothing runs, nothing frames it: a picture and no more. */
+export const UPLOADED_PICTURE_POLICY =
+  "default-src 'none'; style-src 'unsafe-inline'; sandbox; frame-ancestors 'none'";
+
 const PERMISSIONS_POLICY = [
   'camera=()',
   'geolocation=()',
@@ -182,5 +197,9 @@ export function securityHeaderRules(env: SecurityHeaderEnv): HeaderRule[] {
       },
     ],
   }));
-  return [everywhere, enforced, ...framed];
+  const pictures: HeaderRule[] = UPLOADED_PICTURE_ROUTES.map((source) => ({
+    source,
+    headers: [{ key: 'Content-Security-Policy', value: UPLOADED_PICTURE_POLICY }],
+  }));
+  return [everywhere, enforced, ...framed, ...pictures];
 }

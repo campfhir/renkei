@@ -8,7 +8,7 @@ import AccountsClient from './accounts-client';
 
 /**
  * The organization's own connector accounts (lib/organization-accounts):
- * service accounts an admin signs in once, for the people and groups the
+ * service accounts an admin signs in once, for the people and roles the
  * admin names. A bot whose owner has not connected the product themselves
  * works through one of these, and never does more than its ceiling.
  */
@@ -23,6 +23,7 @@ export default async function OrganizationAccountsPage({
   const { problem } = await searchParams;
   const accounts = await listOrganizationAccounts();
   const identities = await getDataStore().identities.list();
+  const roles = await getDataStore().roles.list();
   const orgs = (await listSalesforceConnectors()).filter((org) => org.enabled);
 
   return (
@@ -41,7 +42,7 @@ export default async function OrganizationAccountsPage({
           name: account.name,
           ceiling: account.ceiling,
           subjects: account.subjects,
-          groups: account.groups,
+          roleIds: account.roleIds,
           connectedAs: account.connectedAs,
         }))}
         people={identities.map((identity) => ({
@@ -49,6 +50,7 @@ export default async function OrganizationAccountsPage({
           email: identity.email,
           displayName: identity.displayName,
         }))}
+        roles={roles.map((role) => ({ id: role.id, name: role.name }))}
         orgs={orgs.map((org) => ({ key: org.key, name: org.name }))}
         problem={problem ?? null}
       />

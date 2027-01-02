@@ -1,4 +1,4 @@
-/** What Settings › General shows of the mail setup: the settings, the key set's address, the keys. */
+/** What Organization › Mail shows of the mail setup: the settings, the key set's address, the keys. */
 
 import { KEY_SET_PATH, listSigningKeys, rotateSigningKeys } from './keys';
 import { configured, getMessageServiceSettings, type MailSetup } from './settings';

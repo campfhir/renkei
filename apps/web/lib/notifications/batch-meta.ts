@@ -122,6 +122,7 @@ export function notificationSourceLabel(row: {
   // Nothing here has an agent behind it — the headline already names who
   // shared it or that a reply landed, so "An agent" would just be wrong.
   if (
+    row.kind === 'notice' ||
     row.kind === 'chat_shared' ||
     row.kind === 'chat_reply' ||
     row.kind === 'chat_permission' ||

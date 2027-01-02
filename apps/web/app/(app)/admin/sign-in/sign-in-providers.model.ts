@@ -1,5 +1,5 @@
 /**
- * Settings › General's "Sign-in providers" (sign-in-providers.tsx): the
+ * Organization › Sign-in's "Sign-in providers" (sign-in-providers.tsx): the
  * organization's registration with Microsoft, Google and GitHub, a row
  * each, under its own provider. What a row's Save sends, when it may be pressed, and what a save,
  * a refusal and a removal leave on the row. The component makes the

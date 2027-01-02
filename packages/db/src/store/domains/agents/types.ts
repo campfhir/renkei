@@ -141,12 +141,13 @@ export interface AgentSharedWithRecord {
 }
 
 /**
- * Who a bot the organization owns is open to (migration 233): the people
- * named and the members of the groups named, both sorted.
+ * Who a bot the organization owns is open to (migrations 233 and 286):
+ * the people named and whoever holds one of the roles named, by role id,
+ * both sorted.
  */
 export interface AgentAudienceRecord {
   subjects: string[];
-  groups: string[];
+  roleIds: string[];
 }
 
 /** One agent as the operator's oversight pages list it. */
@@ -273,12 +274,12 @@ export interface AgentStore extends AgentSweepStore {
     audience: AgentAudienceRecord
   ): Promise<boolean>;
   /**
-   * One owner's agents open to a person: named in `subjects`, or in a
-   * group the agent names. By name, then id.
+   * One owner's agents open to a person: named in `subjects`, or holding
+   * a role the agent names. By name, then id.
    */
   listOpenTo(
     ownerSubject: string,
-    person: { subject: string; groups: readonly string[] }
+    person: { subject: string; roleIds: readonly string[] }
   ): Promise<AgentRecord[]>;
 
   /** Every agent (or one owner's), by name then id, with the owner's email and last run. */

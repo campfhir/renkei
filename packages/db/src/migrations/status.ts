@@ -308,6 +308,9 @@ export const EXPECTED_MIGRATIONS = [
   '282-email-checks',
   '283-usernames-and-verified-email',
   '284-message-signing-keys',
+  '285-sign-in-logos',
+  '286-bot-audience-roles',
+  '287-role-token-limits-and-account-roles',
 ];
 
 export interface MigrationStatus {

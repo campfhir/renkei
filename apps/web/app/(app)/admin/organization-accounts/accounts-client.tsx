@@ -7,11 +7,20 @@
  */
 
 import { useId, useReducer } from 'react';
-import ChipListInput, { type ChipOption } from '@/components/chip-list-input';
 import { PeopleCombobox } from '@/components/person-combobox';
 import Modal from '@/components/modal';
 import { sendJsonFull } from '@/lib/fetch-json';
-import { Badge, Button, Field, Input, Notice, Select, buttonClass, cardClass } from '@renkei/ui';
+import {
+  Badge,
+  Button,
+  Field,
+  Input,
+  MultiSelect,
+  Notice,
+  Select,
+  buttonClass,
+  cardClass,
+} from '@renkei/ui';
 import { CEILING_CHOICES, productOf } from '@/lib/organization-accounts/rules';
 import {
   accountLine,
@@ -30,6 +39,7 @@ import {
   type Action,
   type DialogState,
   type Person,
+  type RoleChoice,
   type SalesforceOrgChoice,
 } from './accounts.model';
 
@@ -76,6 +86,7 @@ function Choices<T extends string>({
 function AccountDialog({
   dialog,
   people,
+  roles,
   orgs,
   signOutNote,
   dispatch,
@@ -85,18 +96,12 @@ function AccountDialog({
   /** What saving will sign out, when the ceiling changes on a signed-in SharePoint account. */
   signOutNote: string | null;
   people: Person[];
+  roles: RoleChoice[];
   orgs: SalesforceOrgChoice[];
   dispatch: (action: Action) => void;
   onSave: () => void;
 }) {
   const words = dialogWords(dialog);
-
-  async function loadGroups(query: string): Promise<ChipOption[]> {
-    const response = await fetch(`/api/admin/idp-groups?q=${encodeURIComponent(query)}`);
-    if (!response.ok) throw new Error('Could not load the groups seen at sign-in.');
-    const body: { groups?: ChipOption[] } = await response.json();
-    return body.groups ?? [];
-  }
 
   return (
     <Modal title={words.title} size="lg" onClose={() => dispatch({ type: 'dialogClosed' })}>
@@ -183,20 +188,17 @@ function AccountDialog({
               disabled={dialog.saving}
             />
           </div>
-          <ChipListInput
-            label="Groups"
-            values={dialog.groups}
-            onChange={(groups) => dispatch({ type: 'groupsPicked', groups })}
-            loadOptions={loadGroups}
-            browseLabel="Choose from groups seen at sign-in"
-            placeholder="Type a group and press Enter"
-            emptyMeans="No groups."
-            disabled={dialog.saving}
-          />
-          <p className="text-xs text-gray-600 dark:text-gray-400">
-            Only these people, and the members of these groups, can have a bot use this account.
-            Someone who has connected their own account keeps using their own.
-          </p>
+          <div>
+            <p className="mb-1.5 text-sm font-medium">Roles</p>
+            <MultiSelect
+              label="Roles"
+              options={roles.map(({ id, name }) => ({ id, label: name }))}
+              chosen={dialog.roleIds}
+              onChange={(roleIds) => dispatch({ type: 'rolesPicked', roleIds })}
+              placeholder="Choose a role"
+              addHint="Add a role"
+            />
+          </div>
         </div>
 
         {dialog.error ? <Notice tone="error">{dialog.error}</Notice> : null}
@@ -223,6 +225,7 @@ function AccountDialog({
 function AccountRow({
   account,
   people,
+  roles,
   orgs,
   busy,
   onChange,
@@ -230,6 +233,7 @@ function AccountRow({
 }: {
   account: Account;
   people: Person[];
+  roles: RoleChoice[];
   orgs: SalesforceOrgChoice[];
   busy: boolean;
   onChange: () => void;
@@ -247,7 +251,7 @@ function AccountRow({
           )}
         </p>
         <p className="text-xs text-gray-600 dark:text-gray-400">
-          {accountLine(account, people, orgs)}
+          {accountLine(account, people, orgs, roles)}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
@@ -284,11 +288,13 @@ function AccountRow({
 export default function AccountsClient({
   initialAccounts,
   people,
+  roles,
   orgs,
   problem,
 }: {
   initialAccounts: Account[];
   people: Person[];
+  roles: RoleChoice[];
   /** The organization's Salesforce orgs: an account of Salesforce is an account of one. */
   orgs: SalesforceOrgChoice[];
   /** Why the product sent the admin back without signing in, when it did. */
@@ -345,6 +351,7 @@ export default function AccountsClient({
                   key={account.id}
                   account={account}
                   people={people}
+                  roles={roles}
                   orgs={orgs}
                   busy={state.removeSent !== null}
                   onChange={() => dispatch({ type: 'changeOpened', accountId: account.id })}
@@ -361,6 +368,7 @@ export default function AccountsClient({
           dialog={state.dialog}
           signOutNote={ceilingChangeNote(state)}
           people={people}
+          roles={roles}
           orgs={orgs}
           dispatch={dispatch}
           onSave={() => state.dialog && void save(state.dialog)}

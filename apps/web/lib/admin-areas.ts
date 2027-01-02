@@ -29,7 +29,9 @@ export type AdminAreaIcon =
   | 'book'
   | 'activity'
   | 'home'
-  | 'send';
+  | 'send'
+  | 'person'
+  | 'bell';
 
 export interface AdminArea {
   href: string;
@@ -226,6 +228,18 @@ export function adminSections(): AdminSection[] {
           icon: 'send',
           label: 'Invites',
           detail: 'Open invites onto projects, for people outside the organization.',
+        },
+        {
+          href: `${admin}/sign-in`,
+          icon: 'person',
+          label: 'Sign-in',
+          detail: 'How people sign in, and how the sign-in page shows your organization.',
+        },
+        {
+          href: `${admin}/mail`,
+          icon: 'bell',
+          label: 'Mail',
+          detail: 'The message service the app sends mail through, and the keys it signs with.',
         },
         {
           href: `${admin}/roles`,

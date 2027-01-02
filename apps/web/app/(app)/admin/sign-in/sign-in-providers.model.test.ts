@@ -21,7 +21,7 @@ const after = (rows: ListedProvider[], ...actions: ProvidersAction[]) =>
   actions.reduce(reducer, init(rows));
 const google = (state: ReturnType<typeof init>) => state.find((row) => row.provider === 'google')!;
 
-describe('Settings › General: the sign-in providers beside the organization’s own', () => {
+describe('Organization › Sign-in: the sign-in providers beside the organization’s own', () => {
   it('a provider not yet registered cannot be saved until it has a client id and a secret', () => {
     expect(canSave(google(after([listed()])))).toBe(false);
     const withId = after([listed()], {

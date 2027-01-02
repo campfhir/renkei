@@ -48,8 +48,12 @@ test('an admin adds an organization account, signs it in, and removes it @smoke'
   await main.getByRole('button', { name: 'Add an account' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name').fill(name);
-  await dialog.getByLabel('Add to Groups').fill('service-desk');
-  await dialog.getByLabel('Add to Groups').press('Enter');
+  // Open to everyone who holds the built-in User role.
+  const roles = dialog.getByRole('combobox', { name: 'Roles' });
+  await roles.fill('User');
+  await dialog.getByRole('checkbox', { name: 'User', exact: true }).click();
+  // The open list lies over the buttons under it.
+  await roles.press('Escape');
   const created = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/admin/organization-accounts') &&
@@ -62,7 +66,7 @@ test('an admin adds an organization account, signs it in, and removes it @smoke'
   const row = main.getByRole('listitem').filter({ hasText: name });
   await expect(row).toContainText('Not signed in yet');
   await expect(row).toContainText('Read only');
-  await expect(row).toContainText('service-desk');
+  await expect(row).toContainText('everyone with User');
 
   try {
     // The sign-in goes out through the organization's Jira app and comes
@@ -110,7 +114,7 @@ test('a colleague with no Jira of their own works through the account, up to its
       name: `Robot ${tag}`,
       ceiling: 'write',
       subjects: [colleague.subject],
-      groups: [],
+      roleIds: [],
     },
   });
   expect(created.ok(), await created.text()).toBe(true);
@@ -185,7 +189,7 @@ test('a colleague with no Microsoft of their own reaches SharePoint through the 
       name: `Intranet ${tag}`,
       ceiling: 'read',
       subjects: [colleague.subject],
-      groups: [],
+      roleIds: [],
     },
   });
   expect(created.ok(), await created.text()).toBe(true);

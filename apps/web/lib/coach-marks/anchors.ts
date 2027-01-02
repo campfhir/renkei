@@ -349,7 +349,7 @@ export const COACH_ANCHORS = [
   /** Settings: Save settings. */
   'admin-settings-save',
   /** Settings: the Identity section (sign-in, role and groups claims). */
-  'admin-settings-identity',
+  'admin-sign-in-providers',
   /** Access: the people-and-connectors table (or its empty note). */
   'admin-access-table',
   /** Audit: the day-by-day list (or its empty note). */

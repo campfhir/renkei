@@ -6,6 +6,7 @@ import SignInProviderIcon from '@/components/sign-in-provider-icon';
 import { invitePath, inviteTokenOfPath, inviteView, openInvite } from '@/lib/invites/invites';
 import { ROLE_LABEL } from '@/lib/projects/roles';
 import { getSessionFromCookies } from '@/lib/session';
+import { buttonLabel, getSignInBranding } from '@/lib/sign-in/branding';
 import { PROVIDER_LABELS } from '@/lib/sign-in/providers';
 import { offeredSignInProviders, passwordSignInOffered } from '@/lib/sign-in/registrations';
 import { organizationSignInUrl, providerSignInUrl, signInPageUrl } from '@/lib/sign-in-url';
@@ -50,6 +51,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const offered = session ? null : await offeredSignInProviders();
   const providers = offered?.ok ? offered.val : [];
   const password = !session && (await passwordSignInOffered());
+  const branding = await getSignInBranding();
 
   return (
     <Frame>
@@ -99,7 +101,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
             href={organizationSignInUrl(here, false)}
           >
             <SignInProviderIcon provider="organization" />
-            {PROVIDER_LABELS.organization}
+            {buttonLabel(branding.buttonText)}
           </a>
         </div>
       )}

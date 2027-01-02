@@ -90,7 +90,7 @@ export const CEILING_CHOICES: readonly {
 export const ORGANIZATION_GRANT_SUBJECT = 'org:accounts';
 
 /**
- * Who is asking: the person, and the groups their last sign-in carried.
+ * Who is asking: the person, and the roles they hold, by id.
  *
  * `organization` is nobody at all: a bot the organization owns, working
  * on a schedule or an event with no person behind the task. The admins
@@ -99,14 +99,14 @@ export const ORGANIZATION_GRANT_SUBJECT = 'org:accounts';
  */
 export interface AccountUser {
   subject: string;
-  groups: readonly string[];
+  roleIds: readonly string[];
   organization?: true;
 }
 
 /** The part of an account the rules read. */
 export type AccountAccess = Pick<
   OrganizationAccountRecord,
-  'id' | 'product' | 'connectorKey' | 'name' | 'ceiling' | 'subjects' | 'groups'
+  'id' | 'product' | 'connectorKey' | 'name' | 'ceiling' | 'subjects' | 'roleIds'
 > & { providerAccountId: string | null; provider: string | null };
 
 /** Whether the service account has been signed in: until then there is nothing to use. */
@@ -116,14 +116,14 @@ export function isConnected(
   return account.provider !== null && account.providerAccountId !== null;
 }
 
-/** Whether the admin opened the account to this person, by name or through a group. */
+/** Whether the admin opened the account to this person, by name or through a role they hold. */
 export function mayUse(
-  account: Pick<AccountAccess, 'subjects' | 'groups'>,
+  account: Pick<AccountAccess, 'subjects' | 'roleIds'>,
   user: AccountUser
 ): boolean {
   if (user.organization) return true;
   if (account.subjects.includes(user.subject)) return true;
-  return account.groups.some((group) => user.groups.includes(group));
+  return account.roleIds.some((roleId) => user.roleIds.includes(roleId));
 }
 
 /** The accounts of a product a person's work could go through, by name. */
@@ -242,12 +242,17 @@ export function ceilingAllowsChanges(ceiling: OrganizationAccountCeiling): boole
 
 /** The one line a list shows for who an account is open to. */
 export function audienceLine(
-  account: Pick<AccountAccess, 'subjects' | 'groups'>,
-  nameOf: (subject: string) => string
+  account: Pick<AccountAccess, 'subjects' | 'roleIds'>,
+  nameOf: (subject: string) => string,
+  roleNameOf: (roleId: string) => string | undefined
 ): string {
   const people = account.subjects.map(nameOf);
-  const groups = account.groups.map((group) => `everyone in ${group}`);
-  const all = [...people, ...groups];
+  // A role that is gone names nobody.
+  const roles = account.roleIds.flatMap((roleId) => {
+    const name = roleNameOf(roleId);
+    return name ? [`everyone with ${name}`] : [];
+  });
+  const all = [...people, ...roles];
   if (all.length === 0) return 'Nobody yet';
   if (all.length <= 3) return all.join(', ');
   return `${all.slice(0, 2).join(', ')} and ${all.length - 2} more`;

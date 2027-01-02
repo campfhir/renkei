@@ -44,6 +44,9 @@ export interface Person {
   name: string;
   email: string;
   exempt: boolean;
+  /** The limit that applies to them, their roles' or the organization's; 0 is none. */
+  weekLimit: number;
+  monthLimit: number;
   weekUsed: number;
   monthUsed: number;
   boosts: Boost[];
@@ -342,9 +345,15 @@ export function canSave(state: TokenLimitsState): boolean {
   return state.phase !== 'saving' && request !== null && Object.keys(request).length > 0;
 }
 
-/** Whether the organization limits anyone at all, as stored. */
-export function limitsAnything(policy: Policy): boolean {
-  return policy.weekly > 0 || policy.monthly > 0 || Object.keys(policy.models).length > 0;
+/** Whether anyone is limited at all, as stored: by the organization, or by a role of theirs. */
+export function limitsAnything(view: Pick<TokenLimitsView, 'policy' | 'people'>): boolean {
+  const { policy, people } = view;
+  return (
+    policy.weekly > 0 ||
+    policy.monthly > 0 ||
+    Object.keys(policy.models).length > 0 ||
+    people.some((person) => person.weekLimit > 0 || person.monthLimit > 0)
+  );
 }
 
 /** The people the filter shows: name, email or subject contains what was typed. */
@@ -384,9 +393,13 @@ export function canGrant(state: TokenLimitsState): boolean {
 }
 
 /**
- * Whether a boost would do anything: it adds to the organization's limit
- * for its period, so with no such limit there is nothing to add to.
+ * Whether a boost would do anything: it adds to the person's limit for
+ * its period (their roles', else the organization's), so with no such
+ * limit there is nothing to add to.
  */
-export function boostHasEffect(policy: Policy, period: 'week' | 'month'): boolean {
-  return (period === 'week' ? policy.weekly : policy.monthly) > 0;
+export function boostHasEffect(
+  person: Pick<Person, 'weekLimit' | 'monthLimit'>,
+  period: 'week' | 'month'
+): boolean {
+  return (period === 'week' ? person.weekLimit : person.monthLimit) > 0;
 }

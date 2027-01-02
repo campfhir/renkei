@@ -3303,13 +3303,13 @@ exports[`scenarios: m-r organizationAccounts.create: a SharePoint account, which
     "ceiling": "write",
     "connectorKey": null,
     "createdBy": "ada",
-    "groups": [
-      "Communications",
-    ],
     "name": "Intranet uploader",
     "product": "sharepoint",
     "provider": null,
     "providerAccountId": null,
+    "roleIds": [
+      "Communications",
+    ],
     "subjects": [],
   },
   "listed": [
@@ -3324,13 +3324,13 @@ exports[`scenarios: m-r organizationAccounts.create: starts signed out; lists ar
     "ceiling": "read",
     "connectorKey": "production",
     "createdBy": "ada",
-    "groups": [
-      "Sales",
-    ],
     "name": "Sales robot",
     "product": "salesforce",
     "provider": null,
     "providerAccountId": null,
+    "roleIds": [
+      "Sales",
+    ],
     "subjects": [
       "ada",
       "linus",
@@ -3360,14 +3360,14 @@ exports[`scenarios: m-r organizationAccounts.get: one by id, or null 1`] = `
       "$date": "2026-01-01T00:00:00.000Z",
     },
     "createdBy": "ada",
-    "groups": [
-      "Support",
-    ],
     "id": "11111111-1111-4111-8111-111111111111",
     "name": "service desk",
     "product": "jira",
     "provider": "atlassian",
     "providerAccountId": "svc-1",
+    "roleIds": [
+      "Support",
+    ],
     "subjects": [
       "ada",
       "grace",
@@ -3389,14 +3389,14 @@ exports[`scenarios: m-r organizationAccounts.list: by product, then name with ca
       "$date": "2026-01-01T00:00:00.000Z",
     },
     "createdBy": "ada",
-    "groups": [
-      "Everyone",
-    ],
     "id": "33333333-3333-4333-8333-333333333333",
     "name": "Wiki reader",
     "product": "confluence",
     "provider": null,
     "providerAccountId": null,
+    "roleIds": [
+      "Everyone",
+    ],
     "subjects": [],
     "updatedAt": {
       "$date": "2026-01-01T00:00:00.000Z",
@@ -3409,12 +3409,12 @@ exports[`scenarios: m-r organizationAccounts.list: by product, then name with ca
       "$date": "2026-01-01T00:00:00.000Z",
     },
     "createdBy": "ada",
-    "groups": [],
     "id": "22222222-2222-4222-8222-222222222222",
     "name": "Reporting",
     "product": "jira",
     "provider": null,
     "providerAccountId": null,
+    "roleIds": [],
     "subjects": [],
     "updatedAt": {
       "$date": "2026-01-01T00:00:00.000Z",
@@ -3427,14 +3427,14 @@ exports[`scenarios: m-r organizationAccounts.list: by product, then name with ca
       "$date": "2026-01-01T00:00:00.000Z",
     },
     "createdBy": "ada",
-    "groups": [
-      "Support",
-    ],
     "id": "11111111-1111-4111-8111-111111111111",
     "name": "service desk",
     "product": "jira",
     "provider": "atlassian",
     "providerAccountId": "svc-1",
+    "roleIds": [
+      "Support",
+    ],
     "subjects": [
       "ada",
       "grace",
@@ -3462,22 +3462,22 @@ exports[`scenarios: m-r organizationAccounts.setGrant: records the sign-in, and 
     "ceiling": "read",
     "connectorKey": null,
     "createdBy": "ada",
-    "groups": [],
     "name": "Reporting",
     "product": "jira",
     "provider": "atlassian",
     "providerAccountId": "svc-2",
+    "roleIds": [],
     "subjects": [],
   },
   "afterOut": {
     "ceiling": "read",
     "connectorKey": null,
     "createdBy": "ada",
-    "groups": [],
     "name": "Reporting",
     "product": "jira",
     "provider": null,
     "providerAccountId": null,
+    "roleIds": [],
     "subjects": [],
   },
   "signedIn": true,
@@ -3491,13 +3491,13 @@ exports[`scenarios: m-r organizationAccounts.update: changes what the patch name
     "ceiling": "read",
     "connectorKey": null,
     "createdBy": "ada",
-    "groups": [
-      "Support",
-    ],
     "name": "service desk",
     "product": "jira",
     "provider": "atlassian",
     "providerAccountId": "svc-1",
+    "roleIds": [
+      "Support",
+    ],
     "subjects": [
       "linus",
     ],
@@ -9300,6 +9300,8 @@ exports[`scenarios: m-r roles.create: makes a role; refuses a name another has 1
     "permissions": [
       "library.use",
     ],
+    "tokenLimitMonthly": null,
+    "tokenLimitWeekly": null,
     "updatedAt": {
       "$date": "2029-12-02T00:00:00.000Z",
     },
@@ -9318,6 +9320,8 @@ exports[`scenarios: m-r roles.get: a role, and an id nothing has 1`] = `
     "permissions": [
       "projects.use",
     ],
+    "tokenLimitMonthly": null,
+    "tokenLimitWeekly": null,
     "updatedAt": {
       "$date": "2029-12-01T00:00:00.000Z",
     },
@@ -9370,6 +9374,8 @@ exports[`scenarios: m-r roles.list: the built-in roles first, then by name 1`] =
     "permissions": [
       "*",
     ],
+    "tokenLimitMonthly": null,
+    "tokenLimitWeekly": null,
     "updatedAt": {
       "$date": "2029-12-01T00:00:00.000Z",
     },
@@ -9383,6 +9389,8 @@ exports[`scenarios: m-r roles.list: the built-in roles first, then by name 1`] =
       "chat.use",
       "projects.use",
     ],
+    "tokenLimitMonthly": null,
+    "tokenLimitWeekly": null,
     "updatedAt": {
       "$date": "2029-12-01T00:00:00.000Z",
     },
@@ -9395,6 +9403,8 @@ exports[`scenarios: m-r roles.list: the built-in roles first, then by name 1`] =
     "permissions": [
       "projects.use",
     ],
+    "tokenLimitMonthly": null,
+    "tokenLimitWeekly": null,
     "updatedAt": {
       "$date": "2029-12-01T00:00:00.000Z",
     },
@@ -9469,6 +9479,26 @@ exports[`scenarios: m-r roles.permissionsOf: what a person’s roles add up to, 
 }
 `;
 
+exports[`scenarios: m-r roles.remove: a removed role is taken off the bots opened to it, and only off those 1`] = `
+{
+  "opened": {
+    "roleIds": [
+      "other",
+    ],
+    "subjects": [
+      "dee",
+    ],
+  },
+  "removed": true,
+  "untouched": {
+    "roleIds": [
+      "other",
+    ],
+    "subjects": [],
+  },
+}
+`;
+
 exports[`scenarios: m-r roles.remove: takes the role from whoever held it; a built-in role stays 1`] = `
 {
   "bob": [],
@@ -9506,6 +9536,63 @@ exports[`scenarios: m-r roles.setFromIdp: replaces what the identity provider ga
 ]
 `;
 
+exports[`scenarios: m-r roles.setTokenLimits: a role’s limits for the week and the month, either left unset; no such role is false 1`] = `
+{
+  "guest": {
+    "builtin": null,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "Project guest",
+    "permissions": [
+      "projects.use",
+    ],
+    "tokenLimitMonthly": null,
+    "tokenLimitWeekly": null,
+    "updatedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "updatedBy": null,
+  },
+  "set": true,
+  "unknown": false,
+  "user": {
+    "builtin": "user",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "name": "User",
+    "permissions": [
+      "chat.use",
+      "projects.use",
+    ],
+    "tokenLimitMonthly": null,
+    "tokenLimitWeekly": 5000000,
+    "updatedAt": {
+      "$date": "2029-12-02T00:00:00.000Z",
+    },
+    "updatedBy": "ann",
+  },
+}
+`;
+
+exports[`scenarios: m-r roles.tokenLimitsOf: the highest limit any of a person’s roles sets, per period; none where no role sets one 1`] = `
+{
+  "ann": {
+    "monthly": 40000000,
+    "weekly": 9000000,
+  },
+  "bob": {
+    "monthly": 500000,
+    "weekly": null,
+  },
+  "cy": {
+    "monthly": null,
+    "weekly": 2000000,
+  },
+  "nobody": {
+    "monthly": null,
+    "weekly": null,
+  },
+}
+`;
+
 exports[`scenarios: m-r roles.update: renames and replaces the permissions; refuses a taken name and an unknown role 1`] = `
 {
   "changed": true,
@@ -9517,6 +9604,8 @@ exports[`scenarios: m-r roles.update: renames and replaces the permissions; refu
       "projects.use",
       "library.use",
     ],
+    "tokenLimitMonthly": null,
+    "tokenLimitWeekly": null,
     "updatedAt": {
       "$date": "2029-12-02T00:00:00.000Z",
     },

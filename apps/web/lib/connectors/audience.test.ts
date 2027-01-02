@@ -1,17 +1,19 @@
 /**
  * The audience resolver's contract: no rules means nothing restricted; a
- * rule admits a person by any one matching group; and every failure —
- * settings unreadable, identity unreadable — closes the restricted
+ * rule admits a person by any one role they hold; and every failure —
+ * settings unreadable, roles unreadable — closes the restricted
  * connectors rather than opening them.
  */
 
 jest.mock('@renkei/settings', () => ({ getOrgSettings: jest.fn() }));
-jest.mock('@/lib/identity', () => ({ idpGroupsFor: jest.fn() }));
+const ofPerson = jest.fn();
+jest.mock('@renkei/db', () => ({ getDataStore: () => ({ roles: { ofPerson } }) }));
 
 import { allowedKeys, resolveAudience, resolveAudienceAllows, restrictedKeys } from './audience';
 
 const { getOrgSettings } = jest.requireMock<{ getOrgSettings: jest.Mock }>('@renkei/settings');
-const { idpGroupsFor } = jest.requireMock<{ idpGroupsFor: jest.Mock }>('@/lib/identity');
+const holds = (...roleIds: string[]) =>
+  ofPerson.mockResolvedValue(roleIds.map((roleId) => ({ subject: 's', roleId, fromIdp: false })));
 
 function rules(connectorAudiences: Record<string, string[]>) {
   getOrgSettings.mockResolvedValue({ ok: true, val: { connectorAudiences } });
@@ -19,7 +21,7 @@ function rules(connectorAudiences: Record<string, string[]>) {
 
 beforeEach(() => {
   getOrgSettings.mockReset();
-  idpGroupsFor.mockReset();
+  ofPerson.mockReset();
 });
 
 describe('pure pieces', () => {
@@ -33,25 +35,25 @@ describe('pure pieces', () => {
 });
 
 describe('resolveAudience', () => {
-  it('restricts nothing when no rule names a group', async () => {
+  it('restricts nothing when no rule names a role', async () => {
     rules({ zoom: [] });
     const resolution = await resolveAudience('s');
     expect(resolution).toEqual({ restrictedConnectors: [], allowedConnectors: [] });
-    // No rules, so the identity is not even read.
-    expect(idpGroupsFor).not.toHaveBeenCalled();
+    // No rules, so the person’s roles are not even read.
+    expect(ofPerson).not.toHaveBeenCalled();
   });
 
-  it('admits a person whose recorded groups match', async () => {
+  it('admits a person who holds a role the rule names', async () => {
     rules({ zoom: ['svc-desk'], 'atlassian-bitbucket': ['eng'] });
-    idpGroupsFor.mockResolvedValue({ ok: true, val: ['svc-desk'] });
+    holds('svc-desk');
     const resolution = await resolveAudience('s');
     expect(resolution.restrictedConnectors.sort()).toEqual(['atlassian-bitbucket', 'zoom']);
     expect(resolution.allowedConnectors).toEqual(['zoom']);
   });
 
-  it('closes every restricted connector when the identity cannot be read', async () => {
+  it('closes every restricted connector when the person’s roles cannot be read', async () => {
     rules({ zoom: ['svc-desk'] });
-    idpGroupsFor.mockResolvedValue({ ok: false, err: 'DB_ERROR' });
+    ofPerson.mockRejectedValue(new Error('no database'));
     const resolution = await resolveAudience('s');
     expect(resolution).toEqual({ restrictedConnectors: ['zoom'], allowedConnectors: [] });
   });
@@ -68,7 +70,7 @@ describe('resolveAudience', () => {
 
   it('answers the page the same way it answers the projection', async () => {
     rules({ zoom: ['svc-desk'] });
-    idpGroupsFor.mockResolvedValue({ ok: true, val: ['other'] });
+    holds('other');
     const allows = await resolveAudienceAllows('s');
     expect(allows('zoom')).toBe(false);
     expect(allows('jira')).toBe(true);

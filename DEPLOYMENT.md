@@ -1262,9 +1262,10 @@ It is gated by a **setup secret in the app's environment** instead:
    provider exists). Without a usable `SETUP_SECRET` the page says so and
    offers no form. Enter the OpenID Connect discovery URL, client id and
    secret, the claim mapping that decides who is an operator (role claim and
-   the values that mean operator and user), the groups claim if connector
-   audiences will be used (leave it empty and nobody is in any group), and
-   the setup secret. The form posts to `POST /api/oidc` with the
+   the values that mean operator and user), and the setup secret.
+   (Connectors, the organization's bots and its connector accounts are
+   opened by role, in Renkei; nothing reads the provider's groups for
+   them.) The form posts to `POST /api/oidc` with the
    `X-Renkei-Setup-Secret` header.
 3. Sign in with an account that carries the operator value. Every later
    change to the provider is operator-only (Settings → Identity), `/setup`
@@ -1773,7 +1774,7 @@ a client of (`apps/web/lib/message-service`). With none set up the app
 sends no mail: an administrator marks an email verified on Organization ›
 Access, and whoever makes an invite copies its link.
 
-It is set up on Settings › General › Mail, and nothing of it is in the
+It is set up on Organization › Mail, and nothing of it is in the
 environment:
 
 1. Copy the **Key set URL** shown there (`<your address>/api/auth/jwks`)

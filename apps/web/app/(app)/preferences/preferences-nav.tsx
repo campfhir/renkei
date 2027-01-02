@@ -26,9 +26,12 @@ import {
 
 export default function PreferencesFrame({
   hasCodeHost,
+  permissions,
   emailVerified,
   children,
 }: {
+  /** The permissions the person's session carries: a section of a part they lack is not offered. */
+  permissions: readonly string[];
   /** Bitbucket or GitHub is connected: the sidebar offers Code spaces. */
   hasCodeHost: boolean;
   /** False for someone who has not proven their email, and so reaches only Preferences. */
@@ -36,7 +39,7 @@ export default function PreferencesFrame({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const groups = preferencesGroups({ hasCodeHost });
+  const groups = preferencesGroups({ hasCodeHost, permissions });
   const current = currentSection(pathname);
   const atList = isSectionList(pathname);
 

@@ -308,6 +308,7 @@ export interface Agents {
   guardrails: string | null;
   id: string;
   idp_groups: Generated<string[]>;
+  role_ids: Generated<string[]>;
   instructions: Generated<string>;
   legacy_steps: Json | null;
   llm_model_id: string | null;
@@ -1608,6 +1609,8 @@ export interface Roles {
   id: string;
   name: string;
   permissions: Generated<string[]>;
+  token_limit_monthly: Int8 | null;
+  token_limit_weekly: Int8 | null;
   updated_at: Generated<Timestamp>;
   updated_by: string | null;
 }
@@ -1668,6 +1671,7 @@ export interface OrganizationAccounts {
   created_by: string;
   id: Generated<string>;
   idp_groups: Generated<string[]>;
+  role_ids: Generated<string[]>;
   name: string;
   product: string;
   provider: string | null;
@@ -1907,6 +1911,13 @@ export interface MessageSigningKeys {
   public_jwk: Json;
   sealed_private_key: string;
   signs_from: Timestamp;
+}
+
+export interface SignInLogos {
+  content_type: string;
+  data: string;
+  theme: string;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface PasswordResets {
@@ -2805,6 +2816,7 @@ export interface DB {
   recovery_codes: RecoveryCodes;
   email_checks: EmailChecks;
   message_signing_keys: MessageSigningKeys;
+  sign_in_logos: SignInLogos;
   password_resets: PasswordResets;
   sign_in_attempts: SignInAttempts;
   totp_secrets: TotpSecrets;

@@ -1,26 +1,26 @@
 import { notFound } from 'next/navigation';
 import { getOrgSettings } from '@renkei/settings';
 import { ROLE_OPERATOR } from '@/lib/access';
-import { idpGroupsFor } from '@/lib/identity';
+import { rolesOf } from '@/lib/connectors/audience';
 import type { Session } from '@/lib/session';
 
 /** The connector key an administrator scopes batch jobs by (Settings › connector audiences). */
 export const BATCH_JOBS_KEY = 'batch-jobs';
 
 /**
- * Who sees the Batch jobs screens: administrators, and the people in the
- * groups the organization named for the batch jobs connector. With no group
+ * Who sees the Batch jobs screens: administrators, and the people who hold
+ * a role the organization named for the batch jobs connector. With no role
  * named it is administrators only — the opposite of every other connector,
  * where no rule means everyone, because most people never start a batch.
  */
 export function batchJobsOpenTo(person: {
   isOperator: boolean;
-  /** The group values the organization named for batch jobs; empty when none. */
+  /** The ids of the roles the organization named for batch jobs; empty when none. */
   audience: readonly string[];
-  groups: readonly string[];
+  roleIds: readonly string[];
 }): boolean {
   if (person.isOperator) return true;
-  return person.audience.some((value) => person.groups.includes(value));
+  return person.audience.some((value) => person.roleIds.includes(value));
 }
 
 /** The same for a signed-in person; an unreadable setting or identity is "no". */
@@ -32,9 +32,9 @@ export async function canSeeBatchJobs(
   if (!settings.ok) return false;
   const audience = settings.val.connectorAudiences?.[BATCH_JOBS_KEY] ?? [];
   if (audience.length === 0) return false;
-  const groups = await idpGroupsFor(session.subject);
-  if (!groups.ok) return false;
-  return batchJobsOpenTo({ isOperator: false, audience, groups: groups.val });
+  const roleIds = await rolesOf(session.subject);
+  if (!roleIds) return false;
+  return batchJobsOpenTo({ isOperator: false, audience, roleIds });
 }
 
 /** A batch jobs page for someone it is hidden from is a page that is not there. */

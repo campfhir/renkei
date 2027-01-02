@@ -37,4 +37,5 @@ export const ROLE_PROBLEMS: Record<RoleProblem, [number, string]> = {
   taken: [409, 'Another role has that name.'],
   fixed: [400, 'This role cannot be changed.'],
   missing: [404, 'There is no such role.'],
+  used: [409, 'Connectors are restricted to this role. Take them off it first.'],
 };

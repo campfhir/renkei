@@ -1,13 +1,13 @@
 /**
  * The organization's mail, set up in a browser: an administrator enters
- * the message service on Settings › General, the app makes itself a
+ * the message service on Organization › Mail, the app makes itself a
  * signing key and publishes it, and a test message goes through the
  * service's stand-in, signed with a key the published key set vouches
  * for.
  *
  * Where the rules went: when Save and Send test may be pressed, what a
  * save sends and what a refused test shows are
- * app/(app)/admin/settings/mail-setup.model.test.ts; what a save keeps,
+ * app/(app)/admin/mail/mail-setup.model.test.ts; what a save keeps,
  * that the private half is sealed, a newer key and an older one removed
  * are app/api/admin/message-service/route.db.test.ts.
  *
@@ -32,9 +32,9 @@ test('an administrator sets up mail and sends a test message @smoke', async ({
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const to = `mail-test-${tag}@example.test`;
 
-  await page.goto('/admin/settings/general');
+  await page.goto('/admin/mail');
   await hydrated(page);
-  const mail = page.getByRole('main').getByRole('region', { name: 'Mail' });
+  const mail = page.getByRole('main').getByRole('region', { name: 'Message service' });
   const keySetUrl = (await mail.getByTestId('mail-key-set-url').textContent()) ?? '';
   expect(new URL(keySetUrl).pathname).toBe('/api/auth/jwks');
 

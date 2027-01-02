@@ -53,6 +53,7 @@ import { addStubModel, removeModel } from './support/stub-model';
 import { LLM_STUB_REPLY } from './constants';
 import { test, expect } from './fixtures';
 import { reviewShot } from './support/screens';
+import { hydrated } from './support/settle';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -474,11 +475,14 @@ test('an operator removes a departed person’s key from the Access page, never 
     (await request.get('/api/keys', { headers: leaver.headers })).json();
   expect((await leaverKeys()).enrolled).toBe(true);
 
-  await page.goto(`/admin/access`);
-  await expect(page.getByRole('heading', { name: 'Access' })).toBeVisible();
   // The operator's own key is theirs to remove from Preferences only.
+  await page.goto(`/admin/access/${encodeURIComponent(person.subject)}`);
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Account' })).toBeVisible();
   await expect(page.getByTestId(`shred-key-${person.subject}`)).toHaveCount(0);
-  const button = page.getByTestId(`shred-key-${leaver.subject}`);
+  await page.goto(`/admin/access/${encodeURIComponent(leaver.subject)}`);
+  await hydrated(page);
+  // A built page can hold a hidden copy while it streams in: the one shown.
+  const button = page.getByTestId(`shred-key-${leaver.subject}`).filter({ visible: true });
   await expect(button).toBeVisible();
   await shot(page, testInfo, 'keys-admin-01-access');
 

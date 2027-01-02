@@ -26,7 +26,7 @@ const GRACE = 'grace';
 
 const db = useTestDataStore();
 
-async function organizationBot(name: string, open: { subjects?: string[]; groups?: string[] }) {
+async function organizationBot(name: string, open: { subjects?: string[]; roleIds?: string[] }) {
   const id = randomUUID();
   await db.store.agents.create({
     id,
@@ -42,8 +42,19 @@ async function organizationBot(name: string, open: { subjects?: string[]; groups
   });
   await db.store.agents.setAudience(ORGANIZATION_BOT_SUBJECT, id, {
     subjects: open.subjects ?? [],
-    groups: open.groups ?? [],
+    roleIds: open.roleIds ?? [],
   });
+  return id;
+}
+
+/** A role, held by these people; its id. */
+async function role(name: string, ...holders: string[]): Promise<string> {
+  const id = randomUUID();
+  const at = new Date();
+  await db.store.roles.create({ id, name, permissions: [], by: ADMIN, at });
+  for (const subject of holders) {
+    await db.store.roles.give({ subject, roleIds: [id], by: ADMIN, at });
+  }
   return id;
 }
 
@@ -85,10 +96,11 @@ describe('an admin', () => {
 });
 
 describe('a person the bot is open to', () => {
-  it('may ask it, by name or through a group, and sees nothing of how it is set up', async () => {
+  it('may ask it, by name or through a role they hold, and sees nothing of how it is set up', async () => {
     await person(ADA);
-    await person(GRACE, ['Support']);
-    const agentId = await organizationBot('Service desk', { subjects: [ADA], groups: ['Support'] });
+    await person(GRACE);
+    const support = await role('Support', GRACE);
+    const agentId = await organizationBot('Service desk', { subjects: [ADA], roleIds: [support] });
     for (const subject of [ADA, GRACE]) {
       const use = await resolveAgentUse(subject, agentId);
       expect(use).toMatchObject({ viewerIsOwner: false, grant: { access: 'ask' } });
@@ -115,20 +127,22 @@ describe('a person the bot is open to', () => {
 
 describe('anybody else', () => {
   it('never hears of it', async () => {
-    await person(GRACE, ['Sales']);
-    const agentId = await organizationBot('Service desk', { subjects: [ADA], groups: ['Support'] });
+    await person(GRACE);
+    await role('Sales', GRACE);
+    const support = await role('Support');
+    const agentId = await organizationBot('Service desk', { subjects: [ADA], roleIds: [support] });
     expect(await resolveAgentUse(GRACE, agentId)).toBeNull();
     expect(await listAgentsSharedWith(GRACE)).toEqual([]);
   });
 });
 
 describe('who a bot is open to, as a request sends it', () => {
-  it('is people and groups by name, trimmed and once each', () => {
-    expect(parseAudience({ subjects: [' ada ', 'ada', ''], groups: ['Support'] })).toEqual({
+  it('is people by name and roles by id, trimmed and once each', () => {
+    expect(parseAudience({ subjects: [' ada ', 'ada', ''], roleIds: ['r1', 'r1'] })).toEqual({
       subjects: ['ada'],
-      groups: ['Support'],
+      roleIds: ['r1'],
     });
-    expect(parseAudience({})).toEqual({ subjects: [], groups: [] });
+    expect(parseAudience({})).toEqual({ subjects: [], roleIds: [] });
   });
 
   it('is refused when it is no list of names, or names something that is no person', () => {

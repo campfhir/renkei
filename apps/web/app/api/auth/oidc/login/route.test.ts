@@ -26,11 +26,13 @@ function loginRequest(): NextRequest {
 describe('GET /api/auth/oidc/login throttle', () => {
   let created: string[];
   let offered: { provider: string; clientId: string; enabled: boolean }[];
+  let password: boolean;
 
   beforeEach(() => {
     resetInboundLimits();
     created = [];
     offered = [];
+    password = false;
     registerDataStore(
       fakeDataStore({
         pendingSignins: {
@@ -39,6 +41,17 @@ describe('GET /api/auth/oidc/login throttle', () => {
           },
         },
         signInProviders: {
+          get: async (provider) =>
+            provider === 'password' && password
+              ? {
+                  provider,
+                  clientId: '',
+                  clientSecret: '',
+                  enabled: true,
+                  issuer: null,
+                  updatedAt: new Date(0),
+                }
+              : null,
           list: async () =>
             offered.map((row) => ({
               ...row,
@@ -88,6 +101,13 @@ describe('GET /api/auth/oidc/login throttle', () => {
     );
     const location = new URL(response.headers.get('location') ?? '');
     expect(`${location.pathname}${location.search}`).toBe('/sign-in?redirect=%2Fprojects');
+    expect(created).toHaveLength(0);
+  });
+
+  it('sends the browser to pick when a password is the only other way in', async () => {
+    password = true;
+    const response = await GET(loginRequest());
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/sign-in');
     expect(created).toHaveLength(0);
   });
 

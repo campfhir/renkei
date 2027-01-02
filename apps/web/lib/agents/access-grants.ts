@@ -28,7 +28,7 @@
  * A bot the organization owns (@renkei/agents' organization-bot.ts) has
  * no owner to share it and no shares. An admin is to it what an owner is
  * to their own; a person the admins opened it to, by name or through a
- * group, can ask it and no more, and what their asking leads to is the
+ * role they hold, can ask it and no more, and what their asking leads to is the
  * bot's own permissions, each change theirs to approve.
  *
  * Expired rows give NOTHING but stay listed in the owner's sharing
@@ -45,7 +45,7 @@ import {
   isOrganizationBot,
   type BotAsker,
 } from '@renkei/agents';
-import { idpGroupsFor } from '@/lib/identity';
+import { rolesOf } from '@/lib/connectors/audience';
 import { ORGANIZATION_OWNER_NAME, isOrganizationAdmin } from './organization-bots';
 import { getAgent, getAgentWithOwner, toStored, type StoredAgent } from './store';
 
@@ -152,8 +152,7 @@ async function organizationBotAccess(
 
 /** A person as a bot's audience reads them. Groups that cannot be read are none: the closed direction. */
 async function askerOf(subject: string): Promise<BotAsker> {
-  const groups = await idpGroupsFor(subject);
-  return { subject, groups: groups.ok ? groups.val : [] };
+  return { subject, roleIds: (await rolesOf(subject)) ?? [] };
 }
 
 /**

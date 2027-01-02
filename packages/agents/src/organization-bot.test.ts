@@ -18,12 +18,12 @@ describe("an organization's bot", () => {
     expect(isOrganizationBot('org:accounts')).toBe(false);
   });
 
-  it('is open to the people named and to the members of the groups named, and nobody else', () => {
-    const audience = { subjects: ['ada'], groups: ['support'] };
-    expect(isOpenTo(audience, { subject: 'ada', groups: [] })).toBe(true);
-    expect(isOpenTo(audience, { subject: 'bob', groups: ['sales', 'support'] })).toBe(true);
-    expect(isOpenTo(audience, { subject: 'bob', groups: ['sales'] })).toBe(false);
-    expect(isOpenTo({ subjects: [], groups: [] }, { subject: 'ada', groups: ['support'] })).toBe(
+  it('is open to the people named and to whoever holds one of the roles named, and nobody else', () => {
+    const audience = { subjects: ['ada'], roleIds: ['support'] };
+    expect(isOpenTo(audience, { subject: 'ada', roleIds: [] })).toBe(true);
+    expect(isOpenTo(audience, { subject: 'bob', roleIds: ['sales', 'support'] })).toBe(true);
+    expect(isOpenTo(audience, { subject: 'bob', roleIds: ['sales'] })).toBe(false);
+    expect(isOpenTo({ subjects: [], roleIds: [] }, { subject: 'ada', roleIds: ['support'] })).toBe(
       false
     );
   });

@@ -42,6 +42,7 @@
  * tour finished on one page must not offer itself on the next.
  */
 
+import { useAccountSetup } from '@/lib/account-setup';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { CoachAnchor } from '@/lib/coach-marks/anchors';
@@ -124,13 +125,14 @@ async function saveAutoStart(value: boolean): Promise<boolean> {
 }
 
 export default function CoachMarkProvider({
-  isOperator,
+  permissions,
   enabled,
   autoStart: initialAutoStart,
   progress: initialProgress,
   children,
 }: {
-  isOperator: boolean;
+  /** The permissions the person's session carries: a tour of a page they cannot open is not theirs. */
+  permissions: readonly string[];
   /** The org's switch. Off, nothing starts — unasked or by hand — and nothing draws. */
   enabled: boolean;
   autoStart: boolean;
@@ -139,6 +141,9 @@ export default function CoachMarkProvider({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  // No tour while the person is still being handed their key: the first one
+  // would stand over the dialog that shows it.
+  const holding = useAccountSetup();
   // The step machine's state, in a ref as well as in React state, so two
   // presses before a render each see the other's result.
   const [state, setState] = useState<CoachMarksState>(() =>
@@ -228,7 +233,8 @@ export default function CoachMarkProvider({
       state: stateRef.current,
       path: pathname,
       mounted,
-      isOperator,
+      held: permissions,
+      holding,
       pending: idle ? readPending() : null,
     });
     switch (decision.kind) {
@@ -260,7 +266,7 @@ export default function CoachMarkProvider({
     // `progress` and `autoStart` are read when the page or its anchors
     // change, not re-run as they move — a tour just finished here must not
     // restart.
-  }, [pathname, mounted, isOperator, enabled, run]);
+  }, [pathname, mounted, permissions, holding, enabled, run]);
 
   const next = useCallback(
     () => void run({ type: 'next', path: pathname, now: Date.now() }),

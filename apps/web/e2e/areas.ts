@@ -20,7 +20,7 @@ type Named = 'vendors' | 'code' | 'cli';
 const NAMED: Record<Named, readonly string[]> = {
   vendors: [
     'admanager',
-    'connector-audience-hint',
+    'connector-audience',
     'connector-logos',
     'connectors',
     'directory-action-preview',

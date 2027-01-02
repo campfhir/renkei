@@ -7,7 +7,7 @@ const tour = (over: Partial<CoachMarkTour> & { id: string }): CoachMarkTour => (
   version: 1,
   title: over.id,
   description: '',
-  startPath: `/${over.id}`,
+  startPath: '/',
   autoStart: true,
   audience: 'everyone',
   steps: [{ id: 'one', title: 'One', body: 'One.' }],
@@ -30,6 +30,10 @@ const row = (over: Partial<CoachMarkProgressView> & { tourId: string }): CoachMa
   ...over,
 });
 
+/** Someone who uses the app, and someone who also runs the organization. */
+const USER = ['chat.use', 'bots.use', 'projects.use', 'connectors.use'];
+const EVERYTHING = ['*'];
+
 const progressOf = (...rows: CoachMarkProgressView[]) =>
   new Map(rows.map((entry) => [entry.tourId, entry]));
 
@@ -42,8 +46,28 @@ describe('toursFor', () => {
       tour({ id: 'ops', audience: 'operators' }),
       tour({ id: 'b' }),
     ];
-    expect(toursFor(tours, false).map((entry) => entry.id)).toEqual(['a', 'b']);
-    expect(toursFor(tours, true).map((entry) => entry.id)).toEqual(['a', 'ops', 'b']);
+    expect(toursFor(tours, USER).map((entry) => entry.id)).toEqual(['a', 'b']);
+    expect(toursFor(tours, EVERYTHING).map((entry) => entry.id)).toEqual(['a', 'ops', 'b']);
+  });
+
+  it('hides a tour of a page the person cannot open, wherever in the tour that page is', () => {
+    const tours = [
+      tour({ id: 'projects', startPath: '/projects' }),
+      tour({ id: 'chat', startPath: '/chat/new' }),
+      tour({ id: 'connectors', startPath: '/preferences/connectors' }),
+      tour({ id: 'security', startPath: '/preferences/security' }),
+      tour({
+        id: 'walks-into-bots',
+        startPath: '/projects',
+        steps: [{ id: 's', title: 't', body: 'b', path: '/agents' }],
+      }),
+    ];
+    // Someone invited onto a project: projects, and their own account.
+    expect(toursFor(tours, ['projects.use']).map((entry) => entry.id)).toEqual([
+      'projects',
+      'security',
+    ]);
+    expect(toursFor(tours, EVERYTHING)).toHaveLength(5);
   });
 });
 
@@ -95,7 +119,7 @@ describe('pickAutoStartTour', () => {
   const base = {
     tours,
     path: '/',
-    isOperator: false,
+    held: USER,
     autoStart: true,
     progress: progressOf(),
   };
@@ -115,7 +139,7 @@ describe('pickAutoStartTour', () => {
       })
     ).toBeNull();
     // 'ops' requires nothing, so it belongs on every page — for an operator.
-    expect(pickAutoStartTour({ ...base, mounted: onScreen(), isOperator: true })?.id).toBe('ops');
+    expect(pickAutoStartTour({ ...base, mounted: onScreen(), held: EVERYTHING })?.id).toBe('ops');
   });
 
   it('offers a tour again after a pass that was neither finished nor skipped', () => {

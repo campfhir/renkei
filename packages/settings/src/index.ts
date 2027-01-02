@@ -89,8 +89,10 @@ export interface OrgSettings {
    */
   disabledTools: string[];
   /**
-   * Connector audiences: capability key → the IdP group values a person
-   * must carry (any one of them) to be offered that connector. A key that
+   * Connector audiences: capability key → the ids of the roles a person
+   * must hold (any one of them) to be offered that connector (stored as
+   * `connector_roles`; `connector_audiences`, which named the identity
+   * provider's groups, is no longer read). A key that
    * is absent, or maps to an empty list, means everyone. Enforced in the
    * capability projection — outside the audience, the connector's tools
    * never register — and mirrored by the connectors page, which does not
@@ -681,7 +683,7 @@ export async function getOrgSettings(): Promise<Result<OrgSettings, 'DB_ERROR'>>
     disabledConnectors: coerceStringList(stored.get('disabled_connectors'), d.disabledConnectors),
     disabledTools: coerceStringList(stored.get('disabled_tools'), d.disabledTools),
     connectorAudiences: coerceStringListRecord(
-      stored.get('connector_audiences'),
+      stored.get('connector_roles'),
       d.connectorAudiences
     ),
     enableDcr: Boolean(coerce(stored.get('enable_dcr'), d.enableDcr)),
@@ -884,7 +886,7 @@ export async function setOrgSettings(
     ['read_only', updates.readOnly],
     ['disabled_connectors', updates.disabledConnectors],
     ['disabled_tools', updates.disabledTools],
-    ['connector_audiences', updates.connectorAudiences],
+    ['connector_roles', updates.connectorAudiences],
     ['enable_dcr', updates.enableDcr],
     ['sandbox_browser_enabled', updates.sandboxBrowserEnabled],
     ['sandbox_charts_enabled', updates.sandboxChartsEnabled],

@@ -11,7 +11,13 @@
 
 import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match';
 import nextConfig from '../next.config';
-import { FRAMED_ROUTES, securityHeaderRules, servesHttps } from './security-headers';
+import {
+  FRAMED_ROUTES,
+  UPLOADED_PICTURE_POLICY,
+  UPLOADED_PICTURE_ROUTES,
+  securityHeaderRules,
+  servesHttps,
+} from './security-headers';
 
 function headerMap(headers: Array<{ key: string; value: string }>): Record<string, string> {
   return Object.fromEntries(headers.map(({ key, value }) => [key, value]));
@@ -88,7 +94,7 @@ describe('security header rules', () => {
   });
 
   it('lets the framed routes be framed by this origin and nothing else', () => {
-    const framed = production.slice(2);
+    const framed = production.slice(2, 2 + FRAMED_ROUTES.length);
     expect(framed.map((rule) => rule.source)).toEqual(FRAMED_ROUTES);
     expect(FRAMED_ROUTES).toContain('/api/chat/widgets');
     expect(FRAMED_ROUTES).toContain('/api/chat/chats/:chatId/mockups/:toolUseId');
@@ -99,6 +105,18 @@ describe('security header rules', () => {
       // The documents set a CSP of their own (the mockup route's carries its
       // `sandbox`): a header from the config would replace it.
       expect(headers['Content-Security-Policy']).toBeUndefined();
+    }
+  });
+
+  it('an uploaded picture may load and run nothing at its own address', () => {
+    const pictures = production.slice(2 + FRAMED_ROUTES.length);
+    expect(pictures.map((rule) => rule.source)).toEqual(UPLOADED_PICTURE_ROUTES);
+    expect(UPLOADED_PICTURE_ROUTES).toContain('/api/auth/branding/logo/:theme');
+    for (const rule of pictures) {
+      const policy = headerMap(rule.headers)['Content-Security-Policy'];
+      expect(policy).toBe(UPLOADED_PICTURE_POLICY);
+      expect(policy).toContain("default-src 'none'");
+      expect(policy).toContain('sandbox');
     }
   });
 

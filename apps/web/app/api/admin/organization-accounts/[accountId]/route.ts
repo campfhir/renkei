@@ -36,7 +36,7 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<N
   // Everyone's tool list may have changed with it (the catalog is cached per person).
   invalidateToolCatalogCache();
   logger.info(
-    '{actor} changed the organization’s {product} account "{account}": it is now {ceiling}, open to {people} people and {groups} groups',
+    '{actor} changed the organization’s {product} account "{account}": it is now {ceiling}, open to {people} people and {roles} roles',
     {
       component: 'api/admin/organization-accounts',
       ...who(access),
@@ -45,7 +45,7 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<N
       product: PRODUCT_LABELS[account.product],
       ceiling: account.ceiling,
       people: account.subjects.length,
-      groups: account.groups.length,
+      roles: account.roleIds.length,
     }
   );
   recordAuditEvent({
@@ -57,7 +57,7 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<N
       product: account.product,
       ceiling: account.ceiling,
       subjects: account.subjects,
-      groups: account.groups,
+      roleIds: account.roleIds,
     },
   });
   return NextResponse.json({ account });

@@ -1,6 +1,6 @@
 /**
  * Where the organization's message service is and who the app is to it:
- * the `message_service` setting, edited on Settings › General. There is
+ * the `message_service` setting, edited on Organization › Mail. There is
  * no secret in it; the app proves who it is with a key of its own
  * (keys.ts).
  */

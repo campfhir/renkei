@@ -1,4 +1,5 @@
 import type { CoachAnchor } from './anchors';
+import { has, mayUse } from '@/lib/permissions';
 import type { CoachMarkProgressView, CoachMarkTour } from './types';
 
 /**
@@ -6,9 +7,24 @@ import type { CoachMarkProgressView, CoachMarkTour } from './types';
  * so the provider and the Tutorials page agree and a test can pin them.
  */
 
+/**
+ * Whether a tour is this person's: they may come to the page it starts
+ * on and to every page a step of it walks to, and an operator's tour is
+ * an operator's alone. `held` is the permissions their session carries.
+ */
+export function mayTake(tour: CoachMarkTour, held: readonly string[]): boolean {
+  if (tour.audience === 'operators' && !has(held, 'organization.manage')) return false;
+  return [tour.startPath, ...tour.steps.flatMap((step) => step.path ?? [])].every((path) =>
+    mayUse(held, path)
+  );
+}
+
 /** Every tour this person may see, in registry order. */
-export function toursFor(tours: readonly CoachMarkTour[], isOperator: boolean): CoachMarkTour[] {
-  return tours.filter((tour) => tour.audience === 'everyone' || isOperator);
+export function toursFor(
+  tours: readonly CoachMarkTour[],
+  held: readonly string[]
+): CoachMarkTour[] {
+  return tours.filter((tour) => mayTake(tour, held));
 }
 
 /**
@@ -51,12 +67,12 @@ export function pickAutoStartTour(input: {
   tours: readonly CoachMarkTour[];
   path: string;
   mounted: ReadonlySet<CoachAnchor>;
-  isOperator: boolean;
+  held: readonly string[];
   autoStart: boolean;
   progress: ReadonlyMap<string, CoachMarkProgressView>;
 }): CoachMarkTour | null {
   if (!input.autoStart) return null;
-  for (const tour of toursFor(input.tours, input.isOperator)) {
+  for (const tour of toursFor(input.tours, input.held)) {
     if (!tour.autoStart || !isEligible(tour, input.path, input.mounted)) continue;
     if (isSettled(input.progress.get(tour.id), tour)) continue;
     return tour;

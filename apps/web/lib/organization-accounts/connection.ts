@@ -6,14 +6,13 @@
  * Scopes only, read through the data store: nothing here opens a token,
  * so a page that lists tools can ask as freely as the MCP endpoint does.
  *
- * Fails CLOSED. A person whose groups cannot be read is in no group, and
+ * Fails CLOSED. A person whose roles cannot be read holds no role, and
  * an account whose grant row is missing is not connected: both land on
  * "no organization account", never on one that was not meant for them.
  */
 
 import { isOrganizationBot } from '@renkei/agents';
 import { getDataStore } from '@renkei/db';
-import { idpGroupsFor } from '@/lib/identity';
 import { grantRow } from '@/lib/mcp-tools/grant-row';
 import { PROVIDER_OF_PRODUCT } from './accounts';
 import {
@@ -52,9 +51,13 @@ export interface ProductConnection {
 }
 
 async function userOf(subject: string): Promise<AccountUser> {
-  if (isOrganizationBot(subject)) return { subject, groups: [], organization: true };
-  const groups = await idpGroupsFor(subject);
-  return { subject, groups: groups.ok ? groups.val : [] };
+  if (isOrganizationBot(subject)) return { subject, roleIds: [], organization: true };
+  try {
+    const held = await getDataStore().roles.ofPerson(subject);
+    return { subject, roleIds: held.map((row) => row.roleId) };
+  } catch {
+    return { subject, roleIds: [] };
+  }
 }
 
 /**

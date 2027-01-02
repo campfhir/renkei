@@ -132,6 +132,7 @@ export default function ProjectScreen({
   tab: asked,
   today,
   composer,
+  chats,
 }: {
   project: ProjectView;
   me: string;
@@ -139,6 +140,8 @@ export default function ProjectScreen({
   today: string;
   /** What the Chat tab's box needs from the server. */
   composer: ComposerSetup;
+  /** The person may use chat: without it there is no Chat tab and no box to ask in. */
+  chats: boolean;
 }) {
   const tabsAnchor = useCoachAnchor('project-tabs');
   const screen = useProjectScreen(loaded, me, today);
@@ -150,7 +153,7 @@ export default function ProjectScreen({
   const ending = closingOffers(project);
   const closed = project.closed;
   // On a narrow screen the tabs that do not fit go under More.
-  const tabs = tabsFor(project);
+  const tabs = tabsFor(project, chats);
   // A tab this person does not have reads as the Overview.
   const tab = tabs.some((item) => item.id === asked) ? asked : 'overview';
   const { row, ruler, shown, more } = useTabOverflow(
@@ -317,7 +320,7 @@ export default function ProjectScreen({
           )}
         </div>
       </div>
-      {(tab === 'chat' || tab === 'overview') && !closed ? (
+      {chats && (tab === 'chat' || tab === 'overview') && !closed ? (
         <ProjectComposer
           projectId={project.id}
           placeholder={chatPlaceholder(readsAlong(project.myRole))}

@@ -1,12 +1,13 @@
 'use client';
 
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useReducer } from 'react';
 import { Badge, Button, cardClass, Input, Notice } from '@renkei/ui';
 import Modal from '@/components/modal';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import { PERMISSIONS } from '@/lib/permissions';
 import {
-  canRemove,
   canSave,
   holdsEverything,
   init,
@@ -21,7 +22,7 @@ const GROUPS = [...new Set(PERMISSIONS.map((permission) => permission.group))];
 const LABEL_OF = new Map<string, string>(PERMISSIONS.map(({ id, label }) => [id, label]));
 
 /** What a role holds, in a line: the names of its permissions, or that it holds them all. */
-function held(role: ListedRole): string {
+export function held(role: ListedRole): string {
   if (holdsEverything(role)) return 'Everything';
   if (role.permissions.length === 0) return 'Nothing';
   return PERMISSIONS.filter(({ id }) => role.permissions.includes(id))
@@ -35,11 +36,13 @@ async function errorOf(response: Response): Promise<string> {
 }
 
 /**
- * Organization › Roles: each role with what it holds and how many people
- * have it, and the dialog one is made or changed in. The rules are
- * roles.model.ts's.
+ * The calls a role is made, changed and removed by, around the model:
+ * the Roles list and a role's own page share them.
  */
-export default function Roles({ initial }: { initial: ListedRole[] }) {
+export function useRoles(
+  initial: ListedRole[],
+  after: { saved?: (id: string) => void; removed?: () => void } = {}
+) {
   const [state, dispatch] = useReducer(reducer, initial, init);
 
   async function send(method: 'POST' | 'PUT' | 'DELETE', draft: RoleDraft) {
@@ -63,15 +66,31 @@ export default function Roles({ initial }: { initial: ListedRole[] }) {
       }
       if (method === 'DELETE' && draft.id) {
         dispatch({ type: 'removed', id: draft.id });
+        after.removed?.();
         return;
       }
       const data: { role: Omit<ListedRole, 'holders'> } = await response.json();
       dispatch({ type: 'saved', role: data.role });
+      after.saved?.(data.role.id);
     } catch (error) {
       reportFetchFailure(method, url, 0, 'Could not reach the server', error);
       dispatch({ type: 'failed', error: 'Could not reach the server' });
     }
   }
+
+  return { state, dispatch, send };
+}
+
+/**
+ * Organization › Roles: each role with what it holds and how many people
+ * have it, each a link to its own page, and the dialog a new one is made
+ * in, which opens the new role's page. The rules are roles.model.ts's.
+ */
+export default function Roles({ initial }: { initial: ListedRole[] }) {
+  const router = useRouter();
+  const { state, dispatch, send } = useRoles(initial, {
+    saved: (id) => router.push(`/admin/roles/${id}`),
+  });
 
   return (
     <>
@@ -83,30 +102,20 @@ export default function Roles({ initial }: { initial: ListedRole[] }) {
       </div>
       <ul className="space-y-2">
         {state.roles.map((role) => (
-          <li
-            key={role.id}
-            className={`${cardClass()} flex items-center justify-between gap-3 text-sm`}
-            data-testid={`role-${role.name}`}
-          >
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
+          <li key={role.id} data-testid={`role-${role.name}`}>
+            <Link
+              href={`/admin/roles/${role.id}`}
+              className={`${cardClass()} block text-sm hover:border-gray-300 dark:hover:border-gray-700`}
+            >
+              <span className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{role.name}</span>
                 {role.builtin && <Badge tone="neutral">Built in</Badge>}
                 <span className="text-xs text-gray-500">
                   {role.holders} {role.holders === 1 ? 'person' : 'people'}
                 </span>
-              </div>
-              <p className="mt-1 text-gray-600 dark:text-gray-400">{held(role)}</p>
-            </div>
-            {!holdsEverything(role) && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => dispatch({ type: 'opened', id: role.id })}
-              >
-                Edit
-              </Button>
-            )}
+              </span>
+              <span className="mt-1 block text-gray-600 dark:text-gray-400">{held(role)}</span>
+            </Link>
           </li>
         ))}
       </ul>
@@ -114,17 +123,17 @@ export default function Roles({ initial }: { initial: ListedRole[] }) {
         <RoleDialog
           draft={state.draft}
           savable={canSave(state)}
-          removable={canRemove(state)}
+          removable={false}
           dispatch={dispatch}
-          onSave={(draft) => void send(draft.id ? 'PUT' : 'POST', draft)}
-          onRemove={(draft) => void send('DELETE', draft)}
+          onSave={(draft) => void send('POST', draft)}
+          onRemove={() => undefined}
         />
       )}
     </>
   );
 }
 
-function RoleDialog({
+export function RoleDialog({
   draft,
   savable,
   removable,
