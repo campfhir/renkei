@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-02',
     entries: [
       {
+        kind: 'added',
+        title: "A person's token usage on their page",
+        detail:
+          "Under Access, a person's page shows what they have used this week and this month against the limits that apply to them, boosts included, with a press through to Token limits.",
+      },
+      {
         kind: 'changed',
         title: 'Organization accounts are opened by role',
         detail:

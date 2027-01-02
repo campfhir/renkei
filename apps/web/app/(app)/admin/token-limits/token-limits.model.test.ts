@@ -81,7 +81,12 @@ describe('the organization limits', () => {
     });
     expect(canSave(state)).toBe(false);
     expect(isDirty(state)).toBe(false);
-    expect(limitsAnything(state.view.policy)).toBe(false);
+    expect(limitsAnything(state.view)).toBe(false);
+  });
+
+  it('a role that limits its holders counts as a limit, though the organization sets none', () => {
+    const limited = view({ people: [person('ada', { weekLimit: 2_000_000 })] });
+    expect(limitsAnything(limited)).toBe(true);
   });
 
   it('a typed weekly limit turns Save on, and Save sends only that', () => {

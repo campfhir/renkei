@@ -1,3 +1,4 @@
+import type React from 'react';
 import { formatReset, formatTokens, limitProgress } from '@/lib/token-limits/format';
 import type { OwnTokenLimits } from '@/lib/token-limits/own';
 
@@ -59,24 +60,40 @@ function Meter({
  * week, this month, and each model that carries a limit of its own. The
  * numbers are since each period began, whatever period the page charts.
  */
-export default function TokenLimitsCard({ limits }: { limits: OwnTokenLimits }) {
+export default function TokenLimitsCard({
+  limits,
+  of,
+  action,
+}: {
+  limits: OwnTokenLimits;
+  /** Someone else, by name, when an administrator is looking at their standing; the person's own without it. */
+  of?: string;
+  /** A press beside the heading (an administrator's way to the limits). */
+  action?: React.ReactNode;
+}) {
   return (
     <section
       aria-label="Token limits"
       className="rounded-lg border border-gray-200 p-4 dark:border-gray-800"
     >
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-medium text-gray-700 dark:text-gray-300">Your token limits</h2>
-        {limits.exempt && (
-          <span className="rounded-sm bg-green-100 px-1.5 py-0.5 text-xs text-green-800 dark:bg-green-900/40 dark:text-green-300">
-            Unlimited
-          </span>
-        )}
+        <h2 className="text-sm font-medium text-gray-700 dark:text-gray-300">
+          {of ? 'Token usage' : 'Your token limits'}
+        </h2>
+        <div className="flex items-center gap-2">
+          {limits.exempt && (
+            <span className="rounded-sm bg-green-100 px-1.5 py-0.5 text-xs text-green-800 dark:bg-green-900/40 dark:text-green-300">
+              Unlimited
+            </span>
+          )}
+          {action}
+        </div>
       </div>
       {limits.exempt ? (
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          No token limit applies to you. You have used {formatTokens(limits.week.used)} this week
-          and {formatTokens(limits.month.used)} this month, your bots included.
+          {of
+            ? `${formatTokens(limits.week.used)} this week, ${formatTokens(limits.month.used)} this month`
+            : `No token limit applies to you. You have used ${formatTokens(limits.week.used)} this week and ${formatTokens(limits.month.used)} this month, your bots included.`}
         </p>
       ) : (
         <>
@@ -85,8 +102,9 @@ export default function TokenLimitsCard({ limits }: { limits: OwnTokenLimits }) 
               role="status"
               className="mb-3 rounded-sm bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300"
             >
-              You have reached a token limit. New chat turns and bots’ tasks wait until it resets;
-              an operator can grant a boost.
+              {of
+                ? `${of} has reached a token limit.`
+                : 'You have reached a token limit. New chat turns and bots’ tasks wait until it resets; an operator can grant a boost.'}
             </p>
           )}
           <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
@@ -143,10 +161,12 @@ export default function TokenLimitsCard({ limits }: { limits: OwnTokenLimits }) 
               </ul>
             </div>
           )}
-          <p className="mt-3 text-xs text-gray-500">
-            Counts your chats and your bots together, input and output tokens. A turn or task
-            already going always finishes.
-          </p>
+          {!of && (
+            <p className="mt-3 text-xs text-gray-500">
+              Counts your chats and your bots together, input and output tokens. A turn or task
+              already going always finishes.
+            </p>
+          )}
         </>
       )}
     </section>

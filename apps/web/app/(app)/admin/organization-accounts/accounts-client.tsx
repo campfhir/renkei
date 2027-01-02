@@ -188,14 +188,17 @@ function AccountDialog({
               disabled={dialog.saving}
             />
           </div>
-          <MultiSelect
-            label="Roles"
-            options={roles.map(({ id, name }) => ({ id, label: name }))}
-            chosen={dialog.roleIds}
-            onChange={(roleIds) => dispatch({ type: 'rolesPicked', roleIds })}
-            placeholder="Choose a role"
-            addHint="Add a role"
-          />
+          <div>
+            <p className="mb-1.5 text-sm font-medium">Roles</p>
+            <MultiSelect
+              label="Roles"
+              options={roles.map(({ id, name }) => ({ id, label: name }))}
+              chosen={dialog.roleIds}
+              onChange={(roleIds) => dispatch({ type: 'rolesPicked', roleIds })}
+              placeholder="Choose a role"
+              addHint="Add a role"
+            />
+          </div>
         </div>
 
         {dialog.error ? <Notice tone="error">{dialog.error}</Notice> : null}

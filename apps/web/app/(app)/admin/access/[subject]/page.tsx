@@ -1,6 +1,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import TokenLimitsCard from '@/components/token-limits-card';
+import { readOwnTokenLimits } from '@/lib/token-limits/own';
 import { Badge, buttonClass, cardClass } from '@renkei/ui';
 import ConnectorIcon from '@/components/connector-icon';
 import LocalTime from '@/components/local-time';
@@ -35,7 +37,8 @@ const PROVIDER_ICON_KEY: Record<string, string> = {
 };
 
 /**
- * Access › one person: their roles, what an administrator does for them
+ * Access › one person: their roles, the tokens they have used against
+ * their limits (boosts included), what an administrator does for them
  * (sign them out, hand over a password link, remove a lost key), and
  * each connector they hold with its disconnect. Disconnecting cuts
  * Renkei's access at once; the person can reconnect any time.
@@ -52,6 +55,7 @@ export default async function PersonPage({
   const person = people.find((listed) => listed.subject === subject);
   if (!person) notFound();
 
+  const limits = await readOwnTokenLimits(person.subject);
   const own = person.subject === session.subject;
   const offersReset = resetOffered(person.subject, session.subject, person.hasPassword);
   return (
@@ -89,6 +93,18 @@ export default async function PersonPage({
           editable={!own}
         />
       </section>
+
+      {limits && (
+        <TokenLimitsCard
+          limits={limits}
+          of={person.name}
+          action={
+            <Link href="/admin/token-limits" className={buttonClass('secondary', 'sm')}>
+              Limits
+            </Link>
+          }
+        />
+      )}
 
       <section aria-labelledby="person-account" className={cardClass()}>
         <h2 id="person-account" className="mb-1 font-semibold">

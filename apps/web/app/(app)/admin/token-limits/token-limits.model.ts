@@ -345,9 +345,15 @@ export function canSave(state: TokenLimitsState): boolean {
   return state.phase !== 'saving' && request !== null && Object.keys(request).length > 0;
 }
 
-/** Whether the organization limits anyone at all, as stored. */
-export function limitsAnything(policy: Policy): boolean {
-  return policy.weekly > 0 || policy.monthly > 0 || Object.keys(policy.models).length > 0;
+/** Whether anyone is limited at all, as stored: by the organization, or by a role of theirs. */
+export function limitsAnything(view: Pick<TokenLimitsView, 'policy' | 'people'>): boolean {
+  const { policy, people } = view;
+  return (
+    policy.weekly > 0 ||
+    policy.monthly > 0 ||
+    Object.keys(policy.models).length > 0 ||
+    people.some((person) => person.weekLimit > 0 || person.monthLimit > 0)
+  );
 }
 
 /** The people the filter shows: name, email or subject contains what was typed. */

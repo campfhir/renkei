@@ -86,6 +86,8 @@ test('an administrator makes a role, gives it to a person, and the app is then t
       .click();
     await expect(page).toHaveURL(new RegExp(`/admin/access/${encodeURIComponent(guest.subject)}$`));
     await hydrated(page);
+    // Their page says what they have used against their limits.
+    await expect(main.getByRole('region', { name: 'Token limits' })).toContainText('This week');
     await main.getByTestId(`person-roles-${guest.subject}`).click();
     const dialog = page.getByRole('dialog', { name: 'Roles' });
     await dialog.getByRole('checkbox', { name: roleName }).check();
