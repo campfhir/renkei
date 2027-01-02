@@ -1,5 +1,5 @@
 /**
- * The card a signed-out person picks how to sign in on: the app's name,
+ * The card a signed-out person picks how to sign in on: the app's mark and name,
  * the organization's logo where it has one, its button, each other
  * provider it offers, and a username and password where it keeps those.
  * The sign-in page draws it, and Organization › Sign-in draws the same
@@ -8,6 +8,7 @@
 
 import type { ReactNode } from 'react';
 import { buttonClass, cardClass, Notice } from '@renkei/ui';
+import RenkeiMark from '@/components/renkei-mark';
 import SignInProviderIcon from '@/components/sign-in-provider-icon';
 import { buttonLabel, logoFor, type SignInBranding } from '@/lib/sign-in/branding-rules';
 import { PROVIDER_LABELS, type ExternalProvider } from '@/lib/sign-in/providers';
@@ -55,7 +56,10 @@ export default function SignInCard({
 }) {
   return (
     <div className={`${cardClass()} w-full max-w-sm`}>
-      <h1 className="mb-4 text-xl font-semibold">Sign in to Renkei</h1>
+      <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold">
+        <RenkeiMark className="h-7 w-7 shrink-0" />
+        Sign in to Renkei
+      </h1>
       <SignInLogo logos={branding.logos} />
       {problem && (
         <Notice tone="error" className="mb-4">
