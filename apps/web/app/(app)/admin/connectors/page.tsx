@@ -48,7 +48,7 @@ export default async function AdminConnectorsPage(): Promise<React.ReactNode> {
       toolPrefix: entry.toolPrefix,
       keywords: entry.keywords,
       togglable: entry.togglable,
-      audienceGroups: audiences[entry.capabilityKey]?.length ?? 0,
+      audienceRoles: audiences[entry.capabilityKey]?.length ?? 0,
     })),
   }));
 

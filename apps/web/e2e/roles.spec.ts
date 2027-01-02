@@ -67,8 +67,12 @@ test('an administrator makes a role, gives it to a person, and the app is then t
     permissions: ['projects.use'],
   });
   const roleId: string = (await answer.json()).role.id;
-  const row = main.getByTestId(`role-${roleName}`);
-  await expect(row.getByText('Projects', { exact: true })).toBeVisible();
+  // A new role opens on its own page, at its id.
+  await expect(page).toHaveURL(new RegExp(`/admin/roles/${roleId}$`));
+  await expect(main.getByRole('heading', { name: roleName })).toBeVisible();
+  await expect(
+    main.getByRole('region', { name: 'Permissions' }).getByText('Projects', { exact: true })
+  ).toBeVisible();
 
   try {
     // ── The person: the role ticked on Access, and marked external ──
@@ -112,14 +116,15 @@ test('an administrator makes a role, gives it to a person, and the app is then t
       await theirs.close();
     }
   } finally {
-    // ── The role goes, through its own button ──
-    await page.goto('/admin/roles');
+    // ── The role goes, through its own page's button ──
+    await page.goto(`/admin/roles/${roleId}`);
     await hydrated(page);
-    await main.getByTestId(`role-${roleName}`).getByRole('button', { name: 'Edit' }).click();
+    await main.getByRole('button', { name: 'Edit' }).click();
     await page
       .getByRole('dialog', { name: 'Edit role' })
       .getByRole('button', { name: 'Remove' })
       .click();
+    await expect(page).toHaveURL(/\/admin\/roles$/);
     await expect(main.getByTestId(`role-${roleName}`)).toHaveCount(0);
   }
 });

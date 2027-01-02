@@ -17,6 +17,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { getDataStore, type RoleRecord } from '@renkei/db';
+import { getOrgSettings } from '@renkei/settings';
 import { EVERYTHING, isPermission, legacyRoles, type Permission } from '@/lib/permissions';
 
 /** The `builtin` name of the role each of the identity provider's two role names gives. */
@@ -94,7 +95,7 @@ export async function givePersonRoles(given: {
   await refreshSessions([given.subject]);
 }
 
-export type RoleProblem = 'name' | 'permissions' | 'taken' | 'fixed' | 'missing';
+export type RoleProblem = 'name' | 'permissions' | 'taken' | 'fixed' | 'missing' | 'used';
 
 const MAX_NAME = 60;
 
@@ -137,12 +138,21 @@ export async function saveRole(role: {
   return saved ? { ok: true, role: saved } : { ok: false, problem: 'missing' };
 }
 
-/** Remove a role, taking it from everyone who held it. The built-in roles stay. */
+/**
+ * Remove a role, taking it from everyone who held it and from the bots
+ * opened to it. The built-in roles stay, and so does a role a connector
+ * is restricted to: a connector whose last role went would be open to
+ * everyone, which nobody asked for.
+ */
 export async function removeRole(id: string): Promise<RoleRecord | RoleProblem> {
   const store = getDataStore().roles;
   const role = await store.get(id);
   if (!role) return 'missing';
   if (role.builtin) return 'fixed';
+  const settings = await getOrgSettings();
+  if (!settings.ok) return 'missing';
+  const audiences = Object.values(settings.val.connectorAudiences);
+  if (audiences.some((roleIds) => roleIds.includes(id))) return 'used';
   const holders = await store.holders(id);
   if (!(await store.remove(id))) return 'missing';
   await refreshSessions(holders);

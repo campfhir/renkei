@@ -11,11 +11,14 @@ jest.mock('@/lib/access', () => ({
   requirePermissions: jest.fn(),
 }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
+jest.mock('@/lib/mcp-tools/tool-catalog', () => ({ invalidateToolCatalogCache: jest.fn() }));
 
 import { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
+import { getOrgSettings } from '@renkei/settings';
 import { useTestDataStore } from '@renkei/db/testing';
 import { PUT as putPerson } from '../access/[subject]/route';
+import { PUT as putConnector } from './[roleId]/connectors/route';
 import { DELETE, PUT } from './[roleId]/route';
 import { GET, POST } from './route';
 
@@ -31,6 +34,10 @@ const put = (roleId: string, body: unknown) =>
   PUT(json('PUT', `/api/admin/roles/${roleId}`, body), { params: Promise.resolve({ roleId }) });
 const remove = (roleId: string) =>
   DELETE(json('DELETE', `/api/admin/roles/${roleId}`), { params: Promise.resolve({ roleId }) });
+const offer = (roleId: string, capabilityKey: string, offered: boolean) =>
+  putConnector(json('PUT', `/api/admin/roles/${roleId}/connectors`, { capabilityKey, offered }), {
+    params: Promise.resolve({ roleId }),
+  });
 const give = (subject: string, body: unknown) =>
   putPerson(json('PUT', `/api/admin/access/${subject}`, body), {
     params: Promise.resolve({ subject }),
@@ -171,5 +178,59 @@ describe('a person’s roles', () => {
 
   it('is never one’s own to change', async () => {
     expect((await give('root', { roleIds: [], external: false })).status).toBe(400);
+  });
+});
+
+describe('a role’s connectors', () => {
+  const audienceOf = async (capabilityKey: string) => {
+    const settings = await getOrgSettings();
+    return settings.ok ? (settings.val.connectorAudiences[capabilityKey] ?? []) : null;
+  };
+  const made = async (name: string): Promise<string> => {
+    const body: { role: { id: string } } = await (await post({ name, permissions: [] })).json();
+    return body.role.id;
+  };
+
+  beforeEach(() => {
+    process.env.RENKEI_CONFIG_CACHE_TTL_MS = '0';
+    requirePermissions.mockResolvedValue(administrator());
+  });
+
+  it('a tick names the role for the connector, beside the roles already named', async () => {
+    const support = await made('Support');
+    const sales = await made('Sales');
+    expect((await offer(support, 'jira', true)).status).toBe(200);
+    const second = await offer(sales, 'jira', true);
+    expect(await second.json()).toEqual({ capabilityKey: 'jira', roleIds: [support, sales] });
+    expect(await audienceOf('jira')).toEqual([support, sales]);
+  });
+
+  it('taking the last role off gives the connector back to everyone', async () => {
+    const support = await made('Support');
+    await offer(support, 'jira', true);
+    expect(await (await offer(support, 'jira', false)).json()).toEqual({
+      capabilityKey: 'jira',
+      roleIds: [],
+    });
+    expect(await audienceOf('jira')).toEqual([]);
+  });
+
+  it('refuses a connector or a role there is not, and a stale sign-in', async () => {
+    const support = await made('Support');
+    expect((await offer(support, 'not-a-connector', true)).status).toBe(404);
+    expect((await offer('00000000-0000-4000-8000-0000000000ff', 'jira', true)).status).toBe(404);
+    requirePermissions.mockResolvedValue(administrator(20));
+    expect((await offer(support, 'jira', true)).status).toBe(403);
+    expect(await audienceOf('jira')).toEqual([]);
+  });
+
+  it('a role a connector is restricted to is not removed until it is taken off', async () => {
+    const support = await made('Support');
+    await offer(support, 'jira', true);
+    const refused = await remove(support);
+    expect(refused.status).toBe(409);
+    expect(await audienceOf('jira')).toEqual([support]);
+    await offer(support, 'jira', false);
+    expect((await remove(support)).status).toBe(200);
   });
 });

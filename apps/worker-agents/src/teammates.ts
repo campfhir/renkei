@@ -125,8 +125,8 @@ export async function loadRunTeam(run: TeamRun, ownTeammates: readonly string[])
     if (subject === null) return false;
     const audience = await store.agents.findAudience(record.ownerSubject, record.id);
     if (!audience) return false;
-    const identity = await store.identities.get(subject);
-    return isOpenTo(audience, { subject, groups: identity?.idpGroups ?? [] });
+    const held = await store.roles.ofPerson(subject);
+    return isOpenTo(audience, { subject, roleIds: held.map((row) => row.roleId) });
   };
   /** The rule between owners, then the audience of an organization's bot a person's work reaches. */
   const mayHand = async (record: AgentRecord): Promise<boolean> => {

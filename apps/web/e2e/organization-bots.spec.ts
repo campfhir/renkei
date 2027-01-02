@@ -55,6 +55,13 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
   const colleague = await createPerson(request);
   const stranger = await createPerson(request);
   const modelId = await addStubModel(page.request, tag);
+  // A role of the test's own to open the bot to: roles are the organization's.
+  const roleName = `Service desk ${tag}`;
+  const madeRole = await page.request.post('/api/admin/roles', {
+    data: { name: roleName, permissions: [] },
+  });
+  expect(madeRole.status(), await madeRole.text()).toBe(200);
+  const roleId: string = (await madeRole.json()).role.id;
   let agentId: string | null = null;
   try {
     const created = await page.request.post('/api/agents', {
@@ -103,9 +110,11 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
     });
     expect(refused.status()).toBe(404);
 
-    // A group by name on the page, then the colleague by name through the same route.
-    await main.getByLabel('Add to Groups').fill('service-desk');
-    await main.getByLabel('Add to Groups').press('Enter');
+    // A role on the page, then the colleague by name through the same route.
+    await main.getByRole('combobox', { name: 'Roles' }).fill(roleName);
+    await main.getByRole('checkbox', { name: roleName }).click();
+    // The list sits over Save until it is closed.
+    await main.getByRole('combobox', { name: 'Roles' }).press('Escape');
     const saved = page.waitForResponse(
       (response) =>
         response.url().endsWith(`/api/agents/${agentId}/audience`) &&
@@ -113,9 +122,9 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
     );
     await main.getByRole('button', { name: 'Save' }).click();
     expect((await saved).ok()).toBe(true);
-    await expect(main).toContainText('Open to everyone in 1 group.');
+    await expect(main).toContainText('Open to everyone with one role.');
     const opened = await page.request.put(`/api/agents/${agentId}/audience`, {
-      data: { subjects: [colleague.subject], groups: ['service-desk'] },
+      data: { subjects: [colleague.subject], roleIds: [roleId] },
     });
     expect(opened.ok(), await opened.text()).toBe(true);
 
@@ -153,13 +162,16 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
     // On a phone the tab still fits.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/agents/${agentId}?tab=team`);
-    await expect(page.getByRole('main')).toContainText('Open to 1 person and everyone in 1 group.');
+    await expect(page.getByRole('main')).toContainText(
+      'Open to 1 person and everyone with one role.'
+    );
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     );
     expect(overflow).toBeLessThanOrEqual(0);
   } finally {
     if (agentId) await page.request.delete(`/api/agents/${agentId}`);
+    await page.request.delete(`/api/admin/roles/${roleId}`);
     await removeModel(page.request, modelId);
   }
 });

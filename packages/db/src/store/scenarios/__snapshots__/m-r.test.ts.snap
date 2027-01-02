@@ -9469,6 +9469,26 @@ exports[`scenarios: m-r roles.permissionsOf: what a person’s roles add up to, 
 }
 `;
 
+exports[`scenarios: m-r roles.remove: a removed role is taken off the bots opened to it, and only off those 1`] = `
+{
+  "opened": {
+    "roleIds": [
+      "other",
+    ],
+    "subjects": [
+      "dee",
+    ],
+  },
+  "removed": true,
+  "untouched": {
+    "roleIds": [
+      "other",
+    ],
+    "subjects": [],
+  },
+}
+`;
+
 exports[`scenarios: m-r roles.remove: takes the role from whoever held it; a built-in role stays 1`] = `
 {
   "bob": [],

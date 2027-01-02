@@ -181,7 +181,7 @@ describe('a bot’s teammates', () => {
     it('a person’s bot works with one of the organization’s that is open to them, and it then works for them', async () => {
       const desk = await bot(ORG, 'Service desk');
       const closed = await bot(ORG, 'Payroll');
-      await store.agents.setAudience(ORG, desk, { subjects: [ADA], groups: [] });
+      await store.agents.setAudience(ORG, desk, { subjects: [ADA], roleIds: [] });
       const triage = await bot(ADA, 'Triage');
       const run = await runOf(triage, 'manual', ADA);
       const team = await loadRunTeam(run, [desk, closed]);
@@ -194,10 +194,10 @@ describe('a bot’s teammates', () => {
 
     it('a shared bot is no way round the list: its owner and the colleague who asked must both be on it', async () => {
       const desk = await bot(ORG, 'Service desk');
-      await store.agents.setAudience(ORG, desk, { subjects: [ADA], groups: [] });
+      await store.agents.setAudience(ORG, desk, { subjects: [ADA], roleIds: [] });
       const triage = await bot(ADA, 'Triage');
       expect(await names(await runOf(triage, 'manual', GRACE), [desk])).toEqual([]);
-      await store.agents.setAudience(ORG, desk, { subjects: [ADA, GRACE], groups: [] });
+      await store.agents.setAudience(ORG, desk, { subjects: [ADA, GRACE], roleIds: [] });
       expect(await names(await runOf(triage, 'manual', GRACE), [desk])).toEqual(['Service desk']);
     });
 
@@ -205,7 +205,7 @@ describe('a bot’s teammates', () => {
       const reports = await bot(ORG, 'Reports');
       const adas = await bot(ADA, 'Adas bot');
       const desk = await bot(ORG, 'Service desk');
-      await store.agents.setAudience(ORG, reports, { subjects: [ADA], groups: [] });
+      await store.agents.setAudience(ORG, reports, { subjects: [ADA], roleIds: [] });
       expect(await names(await runOf(desk, 'schedule', null), [reports, adas])).toEqual([
         'Reports',
       ]);
@@ -220,7 +220,7 @@ describe('a bot’s teammates', () => {
 
     it('asked by a person’s bot, it may ask that person’s bots in turn, and nobody else’s', async () => {
       const desk = await bot(ORG, 'Service desk');
-      await store.agents.setAudience(ORG, desk, { subjects: [ADA], groups: [] });
+      await store.agents.setAudience(ORG, desk, { subjects: [ADA], roleIds: [] });
       const scheduler = await bot(ADA, 'Scheduler');
       const graces = await bot(GRACE, 'Graces bot');
       const triage = await bot(ADA, 'Triage');

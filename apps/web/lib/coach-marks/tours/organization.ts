@@ -90,7 +90,7 @@ export const ORGANIZATION_TOURS: CoachMarkTour[] = [
         title: 'Or only to some',
         target: 'admin-connector-audience',
         placement: 'auto',
-        body: 'Name the identity-provider groups a product is for and it appears in the catalog only for their members. Empty means everyone.',
+        body: 'Name the roles a product is for and it appears in the catalog only for the people who hold one. Everyone means everyone. A role’s own page lists its connectors too.',
       },
     ],
   },

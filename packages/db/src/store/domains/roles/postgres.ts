@@ -107,7 +107,14 @@ export function postgresRoles(db: () => Kysely<DB>): RoleStore {
         .where('id', '=', id)
         .where('builtin', 'is', null)
         .executeTakeFirst();
-      return Number(result.numDeletedRows) > 0;
+      if (Number(result.numDeletedRows) === 0) return false;
+      // A bot opened to the role is open to one role fewer.
+      await db()
+        .updateTable('agents')
+        .set({ role_ids: sql<string[]>`array_remove(role_ids, ${id})` })
+        .where(sql<boolean>`${id} = ANY(role_ids)`)
+        .execute();
+      return true;
     },
 
     async listPeople() {

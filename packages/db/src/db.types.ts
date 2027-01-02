@@ -308,6 +308,7 @@ export interface Agents {
   guardrails: string | null;
   id: string;
   idp_groups: Generated<string[]>;
+  role_ids: Generated<string[]>;
   instructions: Generated<string>;
   legacy_steps: Json | null;
   llm_model_id: string | null;

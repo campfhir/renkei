@@ -4792,7 +4792,7 @@ exports[`scenarios: agents agents.findActiveGrant: unexpired grants only; the ow
 exports[`scenarios: agents agents.findAudience: nobody until it is said; another owner's agent and a missing one are null 1`] = `
 [
   {
-    "groups": [],
+    "roleIds": [],
     "subjects": [],
   },
   null,
@@ -5852,7 +5852,7 @@ exports[`scenarios: agents agents.setAudience: one owner's agent, stored sorted 
   true,
   false,
   {
-    "groups": [
+    "roleIds": [
       "billing",
       "support",
     ],

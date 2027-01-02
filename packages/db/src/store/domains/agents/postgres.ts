@@ -105,18 +105,18 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
     async findAudience(ownerSubject, agentId) {
       const row = await db()
         .selectFrom('agents')
-        .select(['subjects', 'idp_groups'])
+        .select(['subjects', 'role_ids'])
         .where('owner_subject', '=', ownerSubject)
         .where('id', '=', agentId)
         .executeTakeFirst();
-      return row ? { subjects: sorted(row.subjects), groups: sorted(row.idp_groups) } : null;
+      return row ? { subjects: sorted(row.subjects), roleIds: sorted(row.role_ids) } : null;
     },
     async setAudience(ownerSubject, agentId, audience) {
       const result = await db()
         .updateTable('agents')
         .set({
           subjects: sorted(audience.subjects),
-          idp_groups: sorted(audience.groups),
+          role_ids: sorted(audience.roleIds),
           updated_at: sql`NOW()`,
         })
         .where('owner_subject', '=', ownerSubject)
@@ -132,7 +132,7 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
         .where((eb) =>
           eb.or([
             sql<boolean>`${person.subject} = ANY(subjects)`,
-            sql<boolean>`idp_groups && ${[...person.groups]}::text[]`,
+            sql<boolean>`role_ids && ${[...person.roleIds]}::text[]`,
           ])
         )
         .orderBy('name')

@@ -1,6 +1,6 @@
 /**
  * Who one of the organization's bots is open to, as an admin sets it on
- * the bot's page (open-to-tab.tsx): the people named and the groups
+ * the bot's page (open-to-tab.tsx): the people named and the roles
  * named, and nobody else. Both empty is nobody but the admins.
  *
  * The list is edited in place and sent whole with Save
@@ -8,10 +8,10 @@
  * becomes what the page compares against.
  */
 
-/** People by subject and groups by name. */
+/** People by subject and roles by id. */
 export interface Audience {
   subjects: string[];
-  groups: string[];
+  roleIds: string[];
 }
 
 /** A person of the organization, for the picker and for naming who is on the list. */
@@ -24,7 +24,7 @@ export interface Person {
 export interface OpenToState {
   /** What the page shows, edits included. */
   subjects: string[];
-  groups: string[];
+  roleIds: string[];
   /** What the server last said it holds. */
   saved: Audience;
   saving: boolean;
@@ -36,7 +36,7 @@ export interface OpenToState {
 
 export type OpenToAction =
   | { type: 'peoplePicked'; subjects: string[] }
-  | { type: 'groupsPicked'; groups: string[] }
+  | { type: 'rolesPicked'; roleIds: string[] }
   | { type: 'saveStarted' }
   | { type: 'saved'; audience: Audience }
   | { type: 'saveFailed'; message: string };
@@ -44,7 +44,7 @@ export type OpenToAction =
 export function initOpenTo(audience: Audience): OpenToState {
   return {
     subjects: audience.subjects,
-    groups: audience.groups,
+    roleIds: audience.roleIds,
     saved: audience,
     saving: false,
     error: null,
@@ -56,15 +56,15 @@ export function openToReducer(state: OpenToState, action: OpenToAction): OpenToS
   switch (action.type) {
     case 'peoplePicked':
       return { ...state, subjects: action.subjects, error: null, justSaved: false };
-    case 'groupsPicked':
-      return { ...state, groups: action.groups, error: null, justSaved: false };
+    case 'rolesPicked':
+      return { ...state, roleIds: action.roleIds, error: null, justSaved: false };
     case 'saveStarted':
       return { ...state, saving: true, error: null, justSaved: false };
     case 'saved':
       return {
         ...state,
         subjects: action.audience.subjects,
-        groups: action.audience.groups,
+        roleIds: action.audience.roleIds,
         saved: action.audience,
         saving: false,
         justSaved: true,
@@ -83,7 +83,8 @@ function sameNames(left: readonly string[], right: readonly string[]): boolean {
 /** Whether the page shows something the server does not hold yet. */
 export function isChanged(state: OpenToState): boolean {
   return (
-    !sameNames(state.subjects, state.saved.subjects) || !sameNames(state.groups, state.saved.groups)
+    !sameNames(state.subjects, state.saved.subjects) ||
+    !sameNames(state.roleIds, state.saved.roleIds)
   );
 }
 
@@ -99,7 +100,7 @@ export function saveRequestOf(
 ): { url: string; body: Audience } {
   return {
     url: `/api/agents/${agentId}/audience`,
-    body: { subjects: state.subjects, groups: state.groups },
+    body: { subjects: state.subjects, roleIds: state.roleIds },
   };
 }
 
@@ -110,11 +111,11 @@ export function personLabel(person: Person): string {
 /** The sentence under the heading: who can ask the bot as the server holds it. */
 export function openToLine(state: OpenToState): string {
   const people = state.saved.subjects.length;
-  const groups = state.saved.groups.length;
-  if (people + groups === 0) return 'Nobody yet: only admins can ask it.';
+  const roles = state.saved.roleIds.length;
+  if (people + roles === 0) return 'Nobody yet: only admins can ask it.';
   const parts = [
     ...(people > 0 ? [`${people} ${people === 1 ? 'person' : 'people'}`] : []),
-    ...(groups > 0 ? [`everyone in ${groups} ${groups === 1 ? 'group' : 'groups'}`] : []),
+    ...(roles > 0 ? [`everyone with ${roles === 1 ? 'one role' : `one of ${roles} roles`}`] : []),
   ];
   return `Open to ${parts.join(' and ')}.`;
 }

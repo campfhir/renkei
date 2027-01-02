@@ -5,7 +5,7 @@
  * their key, its spending theirs, a change it prepares theirs to approve.
  * An organization's bot has `org:bots` where the owner's subject would
  * be. Any admin may change it, and the admin opens it to the people and
- * groups who may ask it (its audience). The rest is decided here:
+ * roles who may ask it (its audience). The rest is decided here:
  *
  *   - Who a task is for. The person who asked: by hand, from a chat, or
  *     through their own bot handing the work on. A schedule or an event
@@ -47,22 +47,22 @@ export function keepsItsOwnNotes(ownerSubject: string): boolean {
   return !isOrganizationBot(ownerSubject);
 }
 
-/** Who an organization's bot is open to (agents.subjects and agents.idp_groups). */
+/** Who an organization's bot is open to (agents.subjects and agents.role_ids). */
 export interface BotAudience {
   subjects: readonly string[];
-  groups: readonly string[];
+  roleIds: readonly string[];
 }
 
-/** A person, and the groups their last sign-in carried. */
+/** A person, and the roles they hold, by id. */
 export interface BotAsker {
   subject: string;
-  groups: readonly string[];
+  roleIds: readonly string[];
 }
 
-/** Whether the admin opened the bot to this person, by name or through a group. */
+/** Whether the admin opened the bot to this person, by name or through a role they hold. */
 export function isOpenTo(audience: BotAudience, person: BotAsker): boolean {
   if (audience.subjects.includes(person.subject)) return true;
-  return audience.groups.some((group) => person.groups.includes(group));
+  return audience.roleIds.some((role) => person.roleIds.includes(role));
 }
 
 /** The part of a run these rules read. */

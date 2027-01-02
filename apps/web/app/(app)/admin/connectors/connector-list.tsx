@@ -43,7 +43,7 @@ export interface ConnectorRow {
     keywords: string[];
     togglable: boolean;
     /** How many IdP groups the audience names; 0 is everyone. */
-    audienceGroups: number;
+    audienceRoles: number;
   }>;
 }
 
@@ -176,7 +176,7 @@ export default function ConnectorList({
                           <Pill tone="neutral">Built in</Pill>
                         )}
                         {allOff && <Pill tone="red">Off</Pill>}
-                        {row.products.some((product) => product.audienceGroups > 0) && (
+                        {row.products.some((product) => product.audienceRoles > 0) && (
                           <Pill tone="amber">Restricted</Pill>
                         )}
                       </div>

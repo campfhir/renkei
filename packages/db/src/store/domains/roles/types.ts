@@ -40,7 +40,10 @@ export interface RoleStore {
     by: string;
     at: Date;
   }): Promise<boolean>;
-  /** Removes a role and takes it from everyone who held it. A built-in role stays: false. */
+  /**
+   * Removes a role, takes it from everyone who held it and from the bots
+   * opened to it. A built-in role stays: false.
+   */
   remove(id: string): Promise<boolean>;
 
   /** Everyone's roles, by subject, then role, a given one before the identity provider's. */

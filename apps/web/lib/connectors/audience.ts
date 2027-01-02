@@ -1,12 +1,12 @@
 /**
  * Which connectors a person is in the audience of.
  *
- * An admin scopes a connector to people carrying certain IdP group values
- * (`OrgSettings.connectorAudiences`, capability key → values). Everyone
+ * An admin scopes a connector to the people who hold certain roles
+ * (`OrgSettings.connectorAudiences`, capability key → role ids). Everyone
  * else must neither see its card nor have its tools registered. This
- * module answers per subject, from the data store — the groups recorded at
- * their last sign-in — never from token roles, because agent-run tokens
- * carry none and a stale token must not widen anything.
+ * module answers per subject, from the data store — the roles the person
+ * holds now, whichever way they signed in — never from a token, because
+ * agent-run tokens carry none and a stale token must not widen anything.
  *
  * Fails CLOSED. An unreadable settings row or identity means "outside every
  * audience", never "inside": a restriction that silently lapses when a query
@@ -18,7 +18,7 @@
 
 import { getOrgSettings } from '@renkei/settings';
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
-import { idpGroupsFor } from '@/lib/identity';
+import { getDataStore } from '@renkei/db';
 
 /** What the capability projection needs: the org's rule keys, and this caller's share of them. */
 export interface AudienceResolution {
@@ -36,12 +36,12 @@ export function restrictedKeys(audiences: Record<string, readonly string[]>): st
     .map(([key]) => key);
 }
 
-/** Pure: the restricted keys whose values intersect the person's groups. */
+/** Pure: the restricted keys that name a role the person holds. */
 export function allowedKeys(
   audiences: Record<string, readonly string[]>,
-  groups: readonly string[]
+  roleIds: readonly string[]
 ): string[] {
-  const held = new Set(groups);
+  const held = new Set(roleIds);
   return restrictedKeys(audiences).filter((key) => audiences[key].some((value) => held.has(value)));
 }
 
@@ -53,6 +53,16 @@ function closed(restricted?: string[]): AudienceResolution {
   };
 }
 
+/** The ids of the roles a person holds, each once; null when they could not be read. */
+export async function rolesOf(subject: string): Promise<string[] | null> {
+  try {
+    const held = await getDataStore().roles.ofPerson(subject);
+    return [...new Set(held.map((row) => row.roleId))];
+  } catch {
+    return null;
+  }
+}
+
 export async function resolveAudience(subject: string): Promise<AudienceResolution> {
   const settings = await getOrgSettings();
   if (!settings.ok) return closed();
@@ -60,12 +70,9 @@ export async function resolveAudience(subject: string): Promise<AudienceResoluti
   const restricted = restrictedKeys(audiences);
   if (restricted.length === 0) return { restrictedConnectors: [], allowedConnectors: [] };
 
-  const groups = await idpGroupsFor(subject);
-  if (!groups.ok) return closed(restricted);
-  return {
-    restrictedConnectors: restricted,
-    allowedConnectors: allowedKeys(audiences, groups.val),
-  };
+  const held = await rolesOf(subject);
+  if (!held) return closed(restricted);
+  return { restrictedConnectors: restricted, allowedConnectors: allowedKeys(audiences, held) };
 }
 
 /** The same answer as a predicate, for the connectors page's catalog. */

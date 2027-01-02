@@ -1,0 +1,114 @@
+/**
+ * Who a connector is for, by role, in a browser: an administrator names a
+ * role on the connector's page (admin → Connectors → <connector>, "Who …
+ * is for"), and on the role's own page (Organization › Roles › the role)
+ * ticks a connector, sees who holds the role, and finds one of them with
+ * the search, on a wide screen and a phone.
+ *
+ * Which connectors a person is offered is organization-wide and every
+ * other spec reads it, so the two saves are answered at the browser's
+ * edge: what they send is asserted, and nothing is stored. The role is
+ * the test's own, made and removed through the routes the pages call.
+ *
+ * Where the rules went: what each choice saves and says is
+ * app/(app)/admin/connectors/[configKey]/audience-control.model.test.ts;
+ * what a tick on a role's page does is
+ * app/(app)/admin/roles/[roleId]/role-connectors.model.test.ts; what the
+ * search keeps and how the list pages is
+ * components/record-list.model.test.ts; what the routes store and refuse
+ * is app/api/admin/connector-audience/[capabilityKey]/route.test.ts and
+ * app/api/admin/roles/route.db.test.ts; who is then offered the
+ * connector is lib/connectors/audience.test.ts.
+ */
+
+import { randomUUID } from 'node:crypto';
+import { test, expect } from './fixtures';
+import { createPerson } from './support/person';
+import { reviewShot } from './support/screens';
+import { hydrated } from './support/settle';
+
+test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+test('an administrator restricts a connector to a role, from the connector and from the role', async ({
+  page,
+  request,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const roleName = `Code readers ${tag}`;
+  const made = await page.request.post('/api/admin/roles', {
+    data: { name: roleName, permissions: ['connectors.use'] },
+  });
+  expect(made.status(), await made.text()).toBe(200);
+  const roleId: string = (await made.json()).role.id;
+  const holder = await createPerson(request, { displayName: `Holder ${tag}`, roles: [] });
+  const given = await page.request.put(`/api/admin/access/${holder.subject}`, {
+    data: { roleIds: [roleId], external: false },
+  });
+  expect(given.status(), await given.text()).toBe(200);
+  const main = page.getByRole('main');
+
+  try {
+    // ── The connector's page: only this role ──
+    let sent: unknown = null;
+    await page.route('**/api/admin/connector-audience/atlassian-bitbucket', async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      sent = route.request().postDataJSON();
+      await route.fulfill({ json: sent });
+    });
+    await page.goto('/admin/connectors/atlassian-bitbucket');
+    await hydrated(page);
+    const control = main.getByRole('region', { name: /^Who .* is for$/ }).first();
+    await expect(control.getByRole('radio', { name: 'Everyone' })).toBeChecked();
+    await control.getByRole('radio', { name: 'Only these roles' }).check();
+    await control.getByRole('combobox', { name: 'Roles' }).fill(roleName);
+    // A press, not check(): the tick is drawn once the page has taken the choice.
+    await control.getByRole('checkbox', { name: roleName }).click();
+    await expect(control).toContainText('Only people with 1 role are offered');
+    expect(sent).toEqual({ roleIds: [roleId] });
+
+    // ── The role's page: its connectors, and who holds it ──
+    let ticked: unknown = null;
+    await page.route(`**/api/admin/roles/${roleId}/connectors`, async (route) => {
+      ticked = route.request().postDataJSON();
+      await route.fulfill({ json: { capabilityKey: 'atlassian-bitbucket', roleIds: [roleId] } });
+    });
+    await page.goto('/admin/roles');
+    await hydrated(page);
+    await main.getByTestId(`role-${roleName}`).getByRole('link').click();
+    await expect(page).toHaveURL(new RegExp(`/admin/roles/${roleId}$`));
+    await expect(main.getByRole('heading', { name: roleName })).toBeVisible();
+    await hydrated(page);
+    const connectors = main.getByRole('region', { name: 'Connectors' });
+    const bitbucket = connectors.getByRole('listitem').filter({ hasText: 'Bitbucket' }).first();
+    await expect(bitbucket).toContainText('Everyone');
+    // The box is ticked when the save answers, so press and then look.
+    await bitbucket.getByRole('checkbox').click();
+    await expect(bitbucket).toContainText('Only this role');
+    await expect(bitbucket.getByRole('checkbox')).toBeChecked();
+    expect(ticked).toEqual({ capabilityKey: 'atlassian-bitbucket', offered: true });
+
+    const people = main.getByRole('region', { name: 'People' });
+    const listed = people.getByText(`Holder ${tag}`).filter({ visible: true });
+    await expect(listed).toBeVisible();
+    await people.getByRole('searchbox', { name: 'Search people' }).fill('nobody of that name');
+    await expect(people).toContainText('Nothing matches.');
+    await people.getByRole('searchbox', { name: 'Search people' }).fill(`holder ${tag}`);
+    await expect(listed).toBeVisible();
+    await expect(people).toContainText('1–1 of 1');
+
+    await reviewShot(page, { path: testInfo.outputPath('role-page.png'), fullPage: true });
+
+    // ── A phone: the people are cards, and nothing runs off the side ──
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(people.getByRole('table')).toBeHidden();
+    await expect(people.getByRole('listitem').filter({ hasText: `Holder ${tag}` })).toBeVisible();
+    await reviewShot(page, { path: testInfo.outputPath('role-page-phone.png'), fullPage: true });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  } finally {
+    await page.request.delete(`/api/admin/roles/${roleId}`);
+  }
+});

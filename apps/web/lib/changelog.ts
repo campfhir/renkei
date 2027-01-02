@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-02',
     entries: [
       {
+        kind: 'added',
+        title: 'Each role has its own page',
+        detail:
+          'Organization › Roles opens a page per role: what it may do, the connectors it is offered, and a searchable list of the people who hold it.',
+      },
+      {
+        kind: 'changed',
+        title: 'Connectors and organization bots are restricted by role',
+        detail:
+          "Who a connector is for, and who may ask one of the organization's bots, is now a list of Renkei roles instead of groups from your identity provider, so it holds however a person signs in. Every connector starts open to everyone; bots opened by group need their roles chosen again.",
+      },
+      {
         kind: 'fixed',
         title: 'Tutorials and Preferences show only what is yours',
         detail:

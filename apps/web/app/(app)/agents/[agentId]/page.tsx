@@ -1,3 +1,4 @@
+import { getDataStore } from '@renkei/db';
 import CoachTarget from '@/components/coach-marks/anchor';
 import FaceButton from '@/components/face-button';
 import BackLink from '@/components/back-link';
@@ -121,11 +122,17 @@ export default async function AgentOverviewPage({
   const agent = access.agent;
   const isOwner = access.viewerIsOwner;
   // The organization's own: whoever sees this page is an admin, and who
-  // may ask it is a list of people and groups, not shares.
+  // may ask it is a list of people and roles, not shares.
   const organization = isOrganizationBot(access.ownerSubject);
-  const [audience, people] = organization
-    ? await Promise.all([audienceOf(agentId), listIdentities()])
-    : [null, []];
+  const [audience, people, roles] = organization
+    ? await Promise.all([
+        audienceOf(agentId),
+        listIdentities(),
+        getDataStore()
+          .roles.list()
+          .then((all) => all.map(({ id, name }) => ({ id, name }))),
+      ])
+    : [null, [], []];
 
   const [
     recentRuns,
@@ -240,8 +247,9 @@ export default async function AgentOverviewPage({
       {!isOwner ? null : organization ? (
         <OpenToTab
           agentId={agentId}
-          audience={audience ?? { subjects: [], groups: [] }}
+          audience={audience ?? { subjects: [], roleIds: [] }}
           people={people}
+          roles={roles}
         />
       ) : (
         <SharedWithTab agentId={agentId} />
