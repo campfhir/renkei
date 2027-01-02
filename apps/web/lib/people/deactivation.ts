@@ -29,6 +29,8 @@ export async function deactivatePerson(change: {
   subject: string;
   by: string;
   at: Date;
+  /** The app's address, which a WebEx webhook is found by. */
+  origin?: string;
 }): Promise<{ ok: true; ended: Deactivated } | { ok: false; problem: DeactivationProblem }> {
   if (change.subject === change.by) return { ok: false, problem: 'self' };
   const store = getDataStore();
@@ -36,8 +38,12 @@ export async function deactivatePerson(change: {
     const known = await store.identities.get(change.subject);
     return { ok: false, problem: known ? 'already' : 'missing' };
   }
+  // Before their sessions end: a grant opens only while its holder's key is held.
+  const webhooks = await stopPersonWebhooks(change.subject, change.at, {
+    record: false,
+    origin: change.origin,
+  });
   const revoked = await store.sessions.revokeAll(change.subject);
-  const webhooks = await stopPersonWebhooks(change.subject, change.at, { record: false });
   forgetActor(change.subject);
   return { ok: true, ended: { ...revoked, webhooks } };
 }

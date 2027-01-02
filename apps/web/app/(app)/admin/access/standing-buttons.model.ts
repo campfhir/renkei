@@ -57,9 +57,15 @@ export const stopWebhooksOffered = (person: {
 }): boolean => !person.deactivated && !person.webhooksStopped;
 
 /** What a stop says it did. */
-export function stoppedText(stopped: { subscriptions?: number } | undefined): string {
+export function stoppedText(
+  stopped: { subscriptions?: number; webex?: number; leftAtWebex?: boolean } | undefined
+): string {
   const count = stopped?.subscriptions ?? 0;
-  return count === 0
-    ? 'Webhooks stopped'
-    : `Webhooks stopped: ${count} subscription${count === 1 ? '' : 's'} dropped`;
+  const did = [
+    ...(count > 0 ? [`${count} subscription${count === 1 ? '' : 's'} dropped`] : []),
+    ...((stopped?.webex ?? 0) > 0 ? ['WebEx webhook deleted'] : []),
+    // Not deleted there, yet stopped all the same: what it sends is turned away.
+    ...(stopped?.leftAtWebex ? ['WebEx deliveries refused'] : []),
+  ];
+  return did.length === 0 ? 'Webhooks stopped' : `Webhooks stopped: ${did.join(', ')}`;
 }

@@ -13,6 +13,7 @@ import { requirePermissions } from '@/lib/access';
 import { refuse } from '@/lib/admin-roles-route';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { who, whoIs } from '@/lib/log-actor';
+import { getOrigin } from '@/lib/get-origin';
 import { logger } from '@/lib/logger';
 import { deactivatePerson, type DeactivationProblem } from '@/lib/people/deactivation';
 
@@ -23,7 +24,7 @@ const PROBLEMS: Record<DeactivationProblem, [number, string]> = {
 };
 
 export async function POST(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ subject: string }> }
 ): Promise<NextResponse> {
   const subject = decodeURIComponent((await params).subject);
@@ -31,7 +32,13 @@ export async function POST(
   if (!session) return refuse(401, 'Unauthorized');
   // Named before the change, while the log can still look them up as they were.
   const owner = await whoIs(subject);
-  const done = await deactivatePerson({ subject, by: session.subject, at: new Date() });
+  const origin = await getOrigin(request);
+  const done = await deactivatePerson({
+    subject,
+    by: session.subject,
+    at: new Date(),
+    origin: origin.ok ? origin.val : undefined,
+  });
   if (!done.ok) return refuse(...PROBLEMS[done.problem]);
 
   const { webhooks, ...signIns } = done.ended;

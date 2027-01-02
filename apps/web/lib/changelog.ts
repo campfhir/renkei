@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-02',
     entries: [
       {
+        kind: 'changed',
+        title: "Stopping someone's webhooks deletes their WebEx webhook",
+        detail:
+          "When a person's webhooks are stopped (thirty days away, the Stop webhooks button, or deactivation) their WebEx webhook is deleted at WebEx where their connection can still be opened. Where it cannot, its deliveries are refused as before.",
+      },
+      {
         kind: 'added',
         title: "Ask an administrator from a space's sharing dialog",
         detail:

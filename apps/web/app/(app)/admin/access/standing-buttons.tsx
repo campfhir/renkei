@@ -84,10 +84,10 @@ export function StopWebhooksButton({
   async function press() {
     if (!window.confirm(stopWebhooksQuestion(displayName))) return;
     dispatch({ type: 'sent' });
-    const sent = await sendJsonFull<{ success?: boolean; stopped?: { subscriptions?: number } }>(
-      stopWebhooksUrl(subject),
-      'POST'
-    );
+    const sent = await sendJsonFull<{
+      success?: boolean;
+      stopped?: Parameters<typeof stoppedText>[0];
+    }>(stopWebhooksUrl(subject), 'POST');
     if (sent.error || !sent.data?.success) {
       dispatch({ type: 'refused', error: sent.error ?? 'Could not stop them' });
       return;

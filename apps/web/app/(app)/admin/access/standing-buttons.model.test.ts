@@ -44,6 +44,13 @@ describe('stopping a person’s webhooks', () => {
     expect(stoppedText({ subscriptions: 0 })).toBe('Webhooks stopped');
     expect(stoppedText({ subscriptions: 1 })).toBe('Webhooks stopped: 1 subscription dropped');
     expect(stoppedText({ subscriptions: 3 })).toBe('Webhooks stopped: 3 subscriptions dropped');
+    expect(stoppedText({ subscriptions: 1, webex: 1 })).toBe(
+      'Webhooks stopped: 1 subscription dropped, WebEx webhook deleted'
+    );
+    // WebEx could not be reached for theirs: it is stopped at the door instead.
+    expect(stoppedText({ subscriptions: 0, leftAtWebex: true })).toBe(
+      'Webhooks stopped: WebEx deliveries refused'
+    );
   });
 
   it('a press that worked says so until the page is read again', () => {

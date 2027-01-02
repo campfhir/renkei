@@ -2,7 +2,10 @@ jest.mock('../logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 
+import { err, ok } from '@campfhir/safe-functions/helpers';
 import { useTestDataStore } from '@renkei/db/testing';
+import type { WebexWebhook, WebexWebhooksClient } from '@renkei/connector-webex';
+import type { AuthedFetch } from '@renkei/delegate-client';
 import { dueForStop, sweepInactiveWebhooks } from './inactive-webhooks';
 
 const DAY = 24 * 60 * 60_000;
@@ -19,6 +22,34 @@ async function person(subject: string, seenDaysAgo: number): Promise<void> {
     idpGroups: [],
   });
   await db.store.identities.markSeen(subject, ago(seenDaysAgo));
+}
+
+const auth: AuthedFetch = Object.assign(async () => new Response(null, { status: 503 }), {
+  grantKey: 'webex:acct-gone',
+});
+const hook = (id: string, targetUrl: string): WebexWebhook => ({
+  id,
+  name: null,
+  targetUrl,
+  resource: 'messages',
+  event: 'created',
+  secret: null,
+  status: 'active',
+});
+
+/** WebEx as it answers for one person: their webhook and someone else's. */
+function webexClient(deleted: string[], reachable: boolean, theirs: string): WebexWebhooksClient {
+  return {
+    listWebhooks: async () =>
+      reachable
+        ? ok([hook('theirs', theirs), hook('other', 'https://elsewhere.example.test/hook')])
+        : err('WEBEX_API_ERROR' as const),
+    deleteWebhook: async (id) => {
+      deleted.push(id);
+      return ok(undefined);
+    },
+    createWebhook: async () => err('WEBEX_API_ERROR' as const),
+  };
 }
 
 describe('whose webhooks stop', () => {
@@ -52,5 +83,50 @@ describe('the sweep', () => {
     expect(await db.store.identities.webhooksStopped('gone')).toBe(false);
     await sweepInactiveWebhooks(NOW);
     expect(await db.store.identities.webhooksStopped('gone')).toBe(false);
+  });
+
+  describe('a WebEx webhook, which does not expire', () => {
+    const TARGET = 'https://renkei.example.test/api/webhooks/webex/user/acct-gone';
+    const access = async () => ({ auth, subject: 'gone', personEmail: null });
+
+    beforeEach(async () => {
+      process.env.PUBLIC_BASE_URL = 'https://renkei.example.test';
+      await person('gone', 45);
+      await db.store.providerGrants.upsertSealed('webex', {
+        accountId: 'acct-gone',
+        clientId: 'webex-client',
+        displayName: 'gone',
+        subject: 'gone',
+        encryptedAccessToken: 'v1.a.b.c',
+        encryptedRefreshToken: 'v1.a.b.c',
+        keepStoredRefreshToken: false,
+        expiresAt: new Date('2030-01-01T00:00:00.000Z'),
+        requestedScopes: ['spark:all'],
+        grantedScopes: null,
+        metadata: { allSpaces: true, allSpacesSecret: 's' },
+      });
+    });
+
+    it('is deleted at WebEx where the grant opens: theirs, and nobody else’s', async () => {
+      const deleted: string[] = [];
+      await sweepInactiveWebhooks(NOW, {
+        resolveWebex: access,
+        makeWebexClient: () => webexClient(deleted, true, TARGET),
+      });
+      expect(deleted).toEqual(['theirs']);
+      expect(await db.store.identities.webhooksStopped('gone')).toBe(true);
+    });
+
+    it('is still stopped when WebEx cannot be reached for them: the door refuses it', async () => {
+      const deleted: string[] = [];
+      await sweepInactiveWebhooks(NOW, {
+        resolveWebex: access,
+        makeWebexClient: () => webexClient(deleted, false, TARGET),
+      });
+      expect(deleted).toEqual([]);
+      expect(await db.store.identities.webhooksStopped('gone')).toBe(true);
+      await sweepInactiveWebhooks(NOW, { resolveWebex: async () => null });
+      expect(await db.store.identities.webhooksStopped('gone')).toBe(true);
+    });
   });
 });
