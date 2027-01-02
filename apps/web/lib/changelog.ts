@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2027-01-02',
     entries: [
       {
+        kind: 'added',
+        title: "Ask an administrator from a space's sharing dialog",
+        detail:
+          "When sharing a space to edit is refused because the person's permissions stop at reading, the dialog offers Ask an admin.",
+      },
+      {
         kind: 'changed',
         title: 'Tutorials speak only of what you have',
         detail:

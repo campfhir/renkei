@@ -63,8 +63,17 @@ test('someone invited chooses a password, sets a second step up, joins, and sign
   });
   expect(created.status(), await created.text()).toBe(201);
   const { projectId } = await created.json();
+  // The invite carries what its newcomer may do in the organization.
+  const role = await page.request.post('/api/admin/roles', {
+    data: {
+      name: `Partner ${tag}`,
+      permissions: ['projects.use', 'project.read', 'project.ask', 'project.vote'],
+    },
+  });
+  expect(role.status(), await role.text()).toBe(200);
+  const roleId: string = (await role.json()).role.id;
   const invited = await page.request.post(`/api/projects/${projectId}/invites`, {
-    data: { email, role: 'stakeholder' },
+    data: { email, role: 'stakeholder', roleIds: [roleId] },
   });
   expect(invited.status(), await invited.text()).toBe(201);
   const link = new URL((await invited.json()).link).pathname;
@@ -168,5 +177,6 @@ test('someone invited chooses a password, sets a second step up, joins, and sign
     await expect(guest.getByRole('main').getByText(projectName).first()).toBeVisible();
   } finally {
     await visitor.close();
+    await page.request.delete(`/api/admin/roles/${roleId}`);
   }
 });

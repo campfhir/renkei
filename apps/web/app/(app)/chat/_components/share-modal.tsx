@@ -30,7 +30,9 @@ import {
   shareIntro,
   shareReducer,
 } from './share-modal.model';
-import { buttonClass, DateInput, fieldClass, TimeInput } from '@renkei/ui';
+import { isRecord } from '@renkei/guards';
+import { buttonClass, DateInput, fieldClass, Notice, TimeInput } from '@renkei/ui';
+import { sendJson } from '@/lib/fetch-json';
 
 export default function ShareModal({
   kind,
@@ -68,12 +70,28 @@ export default function ShareModal({
     dispatch({ type: 'sent', clearsError: true });
     const result = await chatClient.grant(kind, resourceId, body);
     if (result.error) {
-      dispatch({ type: 'failed', error: result.error });
+      dispatch({
+        type: 'failed',
+        error: result.error,
+        ceiling: isRecord(result.data) && result.data.code === 'ceiling',
+      });
       return;
     }
     dispatch({ type: 'shared' });
     await load();
     router.refresh();
+  };
+
+  /** Ask an administrator to let the person have the role that was just refused. */
+  const ask = async () => {
+    if (!state.askable) return;
+    dispatch({ type: 'sent', clearsError: true });
+    const error = await sendJson(
+      `/api/spaces/${resourceId}/access-requests`,
+      'POST',
+      state.askable
+    );
+    dispatch(error ? { type: 'failed', error } : { type: 'asked' });
   };
 
   const revoke = async (grantId: string) => {
@@ -186,6 +204,17 @@ export default function ShareModal({
           )}
         </div>
         {error ? <p className="text-red-600">{error}</p> : null}
+        {state.askable ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void ask()}
+            className={buttonClass('secondary', 'sm')}
+          >
+            Ask an admin
+          </button>
+        ) : null}
+        {state.notice ? <Notice tone="success">{state.notice}</Notice> : null}
         {kind === 'chat' ? <ShareChatCopy chatId={resourceId} title={chatTitle ?? null} /> : null}
       </div>
     </Modal>

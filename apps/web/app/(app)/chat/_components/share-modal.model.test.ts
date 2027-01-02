@@ -7,6 +7,7 @@
 
 import type { GrantView } from '@/lib/chat/access';
 import {
+  ASKED,
   canShare,
   grantAbility,
   granteeName,
@@ -171,5 +172,39 @@ describe('what sharing means', () => {
     expect(shareIntro('artifact')).toMatch(/Sharing lets a person use it/);
     expect(shareIntro('chat')).toMatch(/Only you can continue it/);
     expect(shareIntro('space')).toMatch(/keyed to them/);
+  });
+});
+
+describe('a share the person may not hold', () => {
+  const refused = () =>
+    run([
+      { type: 'chosen', subject: 'priya' },
+      { type: 'roleChanged', role: 'editor' },
+      { type: 'sent', clearsError: true },
+      { type: 'failed', error: 'Their roles do not allow editing a space.', ceiling: true },
+    ]);
+
+  it('can be asked of an administrator, for that person and role', () => {
+    expect(refused().askable).toEqual({ subject: 'priya', role: 'editor' });
+    expect(refused().error).toBe('Their roles do not allow editing a space.');
+  });
+
+  it('is no longer on offer once someone or something else is chosen', () => {
+    expect(shareReducer(refused(), { type: 'roleChanged', role: 'viewer' }).askable).toBeNull();
+    expect(shareReducer(refused(), { type: 'chosen', subject: 'sam' }).askable).toBeNull();
+  });
+
+  it('any other refusal offers nothing to ask', () => {
+    const state = run([
+      { type: 'chosen', subject: 'priya' },
+      { type: 'failed', error: 'Could not reach the server' },
+    ]);
+    expect(state.askable).toBeNull();
+  });
+
+  it('once asked, says so and is ready for the next person', () => {
+    const asked = shareReducer(refused(), { type: 'asked' });
+    expect(asked).toMatchObject({ notice: ASKED, askable: null, error: null, chosen: null });
+    expect(shareReducer(asked, { type: 'sent', clearsError: true }).notice).toBeNull();
   });
 });

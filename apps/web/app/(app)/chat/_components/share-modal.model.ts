@@ -34,7 +34,18 @@ export interface ShareState {
   expiresTime: string;
   busy: boolean;
   error: string | null;
+  /**
+   * Whom a refused share may be asked of an administrator for: set when
+   * the person's permissions in the organization stop short of the role
+   * (lib/chat/space-ceiling.ts), until something else is chosen.
+   */
+  askable: { subject: string; role: GrantRole } | null;
+  /** Said once such an ask is on its way. */
+  notice: string | null;
 }
+
+/** Said once an ask for more access is on its way. */
+export const ASKED = 'An administrator has been asked.';
 
 export type ShareAction =
   | { type: 'grantsLoaded'; grants: GrantView[] }
@@ -48,7 +59,9 @@ export type ShareAction =
   | { type: 'sent'; clearsError: boolean }
   | { type: 'shared' }
   | { type: 'revoked'; error: string | null }
-  | { type: 'failed'; error: string };
+  /** `ceiling`: it was refused for what the person may hold, which an administrator can lift. */
+  | { type: 'failed'; error: string; ceiling?: boolean }
+  | { type: 'asked' };
 
 export const initialShare: ShareState = {
   grants: null,
@@ -59,6 +72,8 @@ export const initialShare: ShareState = {
   expiresTime: '',
   busy: false,
   error: null,
+  askable: null,
+  notice: null,
 };
 
 export function shareReducer(state: ShareState, action: ShareAction): ShareState {
@@ -73,9 +88,10 @@ export function shareReducer(state: ShareState, action: ShareAction): ShareState
       return {
         ...state,
         chosen: state.people.find((person) => person.subject === action.subject) ?? null,
+        askable: null,
       };
     case 'roleChanged':
-      return { ...state, role: action.role };
+      return { ...state, role: action.role, askable: null };
     case 'expiryDayChanged':
       // A time says nothing without its day.
       return {
@@ -86,14 +102,36 @@ export function shareReducer(state: ShareState, action: ShareAction): ShareState
     case 'expiryTimeChanged':
       return { ...state, expiresTime: action.expiresTime };
     case 'sent':
-      return { ...state, busy: true, error: action.clearsError ? null : state.error };
+      return {
+        ...state,
+        busy: true,
+        error: action.clearsError ? null : state.error,
+        notice: null,
+      };
     case 'shared':
       // Ready for the next person.
       return { ...state, busy: false, chosen: null, expiresOn: '', expiresTime: '' };
     case 'revoked':
       return { ...state, busy: false, error: action.error ?? state.error };
     case 'failed':
-      return { ...state, busy: false, error: action.error };
+      return {
+        ...state,
+        busy: false,
+        error: action.error,
+        askable:
+          action.ceiling && state.chosen
+            ? { subject: state.chosen.subject, role: state.role }
+            : null,
+      };
+    case 'asked':
+      return {
+        ...state,
+        busy: false,
+        error: null,
+        askable: null,
+        notice: ASKED,
+        chosen: null,
+      };
   }
 }
 
