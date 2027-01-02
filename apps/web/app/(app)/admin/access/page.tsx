@@ -16,7 +16,8 @@ export default async function AccessPage(): Promise<React.ReactNode> {
   const session = await checkAccess([ROLE_OPERATOR]);
   if (!session) redirect(`/admin`);
 
-  const loaded = await loadAccessPeople(new Date()).catch(() => null);
+  const now = new Date();
+  const loaded = await loadAccessPeople(now).catch(() => null);
   if (!loaded) {
     return (
       <div>
@@ -42,6 +43,7 @@ export default async function AccessPage(): Promise<React.ReactNode> {
         ) : (
           <PeopleList
             roles={roles}
+            now={now.toISOString()}
             people={people.map((person) => ({
               subject: person.subject,
               name: person.name,
@@ -49,6 +51,7 @@ export default async function AccessPage(): Promise<React.ReactNode> {
               roleIds: [...new Set([...person.given, ...person.fromIdp])],
               external: person.external,
               unverified: person.unverified,
+              deactivated: person.deactivated,
               connectors: person.grants.length,
               lastActive: person.lastActive?.toISOString() ?? null,
             }))}

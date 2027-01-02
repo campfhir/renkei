@@ -29,6 +29,10 @@ export interface AccessPerson {
   external: boolean;
   /** Their email is not proven theirs: they reach only their preferences. */
   unverified: boolean;
+  /** An administrator deactivated them: no sign-in, no permissions, offered to nobody. */
+  deactivated: boolean;
+  /** Their webhooks are stopped until they next sign in. */
+  webhooksStopped: boolean;
   hasPassword: boolean;
   /** They hold an encryption key, which an operator may remove for someone gone for good. */
   hasKey: boolean;
@@ -53,6 +57,9 @@ export async function loadAccessPeople(now: Date): Promise<AccessPeople> {
     externals,
     passwords,
     unproven,
+    deactivated,
+    stopped,
+    seen,
   ] = await Promise.all([
     store.identities.list(),
     store.orgAccess.listGrants(),
@@ -63,7 +70,12 @@ export async function loadAccessPeople(now: Date): Promise<AccessPeople> {
     store.identities.externalSubjects(),
     store.passwordLogins.subjectsWithPassword(),
     store.identities.unverifiedSubjects(),
+    store.identities.deactivatedSubjects(),
+    store.identities.webhooksStoppedSubjects(),
+    store.identities.lastSeen(),
   ]);
+  const gone = new Set(deactivated);
+  const withoutWebhooks = new Set(stopped);
   const external = new Set(externals);
   const withPassword = new Set(passwords);
   const unverified = new Set(unproven);
@@ -82,6 +94,8 @@ export async function loadAccessPeople(now: Date): Promise<AccessPeople> {
         fromIdp: [],
         external: external.has(subject),
         unverified: unverified.has(subject),
+        deactivated: gone.has(subject),
+        webhooksStopped: withoutWebhooks.has(subject),
         hasPassword: withPassword.has(subject),
         hasKey: withKey.has(subject),
         grants: [],
@@ -111,6 +125,13 @@ export async function loadAccessPeople(now: Date): Promise<AccessPeople> {
   for (const row of activity) {
     const person = people.get(row.subject);
     if (person) person.lastActive = row.lastUsedAt;
+  }
+  // A session's row goes when it expires; the identity remembers past it.
+  for (const row of seen) {
+    const person = people.get(row.subject);
+    if (person && row.lastSeenAt && (!person.lastActive || row.lastSeenAt > person.lastActive)) {
+      person.lastActive = row.lastSeenAt;
+    }
   }
   for (const row of personRoles) {
     const person = people.get(row.subject);

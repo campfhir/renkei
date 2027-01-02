@@ -1234,13 +1234,17 @@ export interface FileTransfers {
 
 export interface Identities {
   created_at: Generated<Timestamp>;
+  deactivated_at: Timestamp | null;
+  deactivated_by: string | null;
   display_name: string | null;
   email: string;
   email_verified_at: Timestamp | null;
   external: Generated<boolean>;
   idp_groups: Generated<string[]>;
+  last_seen_at: Timestamp | null;
   subject: string;
   updated_at: Generated<Timestamp>;
+  webhooks_stopped_at: Timestamp | null;
 }
 
 export interface ImageUsage {

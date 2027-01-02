@@ -73,6 +73,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   const done = await finishSignIn(attempt, now);
+  if (!done.ok && done.reason === 'deactivated') {
+    return refuse(403, 'This account is deactivated. Ask an administrator.');
+  }
   if (!done.ok) {
     logger.error(
       '{actor} passed their second step, but no session could be made; nobody was signed in',

@@ -51,6 +51,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const done = await finishSignIn(attempt, now);
     if (!done.ok) {
       if (done.reason === 'no-second-step') return refuse(409, 'Set a second step up first.');
+      if (done.reason === 'deactivated') {
+        return refuse(403, 'This account is deactivated. Ask an administrator.');
+      }
       logger.error(
         '{actor} set their second step up, but no session could be made; nobody was signed in',
         { component, ...actor }

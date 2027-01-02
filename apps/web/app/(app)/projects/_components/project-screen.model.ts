@@ -622,12 +622,15 @@ export function pickableNewcomers(state: ScreenState): Person[] {
 
 /** People on the project, as a person box lists them. */
 export const pickableMembers = (members: readonly MemberView[]): PickablePerson[] =>
-  members.map((member) => ({
-    subject: member.subject,
-    displayName: member.name,
-    email: null,
-    note: ROLE_LABEL[member.role],
-  }));
+  // Someone deactivated stays on the project and is handed nothing new.
+  members
+    .filter((member) => !member.inactive)
+    .map((member) => ({
+      subject: member.subject,
+      displayName: member.name,
+      email: null,
+      note: ROLE_LABEL[member.role],
+    }));
 
 // ——— what a form sends ———
 

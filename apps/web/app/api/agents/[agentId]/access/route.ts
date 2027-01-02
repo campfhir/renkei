@@ -12,6 +12,7 @@
  * Removing a share is the [grantId] route's DELETE.
  */
 
+import { DEACTIVATED_REFUSAL, isDeactivated } from '@/lib/people/deactivation';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest } from '@/lib/session';
 import { getIdentityDisplay, listIdentities } from '@/lib/identity';
@@ -78,6 +79,9 @@ export async function POST(
   // typo'd subject would sit granting nothing to nobody, invisibly.
   const grantee = await getIdentityDisplay(granteeSubject);
   if (!grantee) return NextResponse.json({ error: 'No such person in this org' }, { status: 400 });
+  if (await isDeactivated(granteeSubject)) {
+    return NextResponse.json({ error: DEACTIVATED_REFUSAL }, { status: 400 });
+  }
 
   const agent = await getAgent(session.subject, agentId);
   if (!agent) return NextResponse.json({ error: 'Not found' }, { status: 404 });

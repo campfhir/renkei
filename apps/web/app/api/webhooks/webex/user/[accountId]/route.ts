@@ -42,7 +42,7 @@ export async function POST(
   if (!bodyResult.ok) return payloadTooLarge();
   const rawBody = bodyResult.val;
 
-  let grant: { metadata: unknown } | null;
+  let grant: { metadata: unknown; subject: string | null } | null;
   try {
     grant = await getDataStore().providerGrants.find(WEBEX_USER, accountId);
   } catch (error) {
@@ -66,6 +66,13 @@ export async function POST(
   if (!grant || metadata.allSpaces !== true || typeof metadata.allSpacesSecret !== 'string') {
     // 404 rather than 503: a webhook for a revoked/opted-out grant should
     // die (WebEx deactivates persistently-failing registrations).
+    return NextResponse.json({ error: 'No such registration' }, { status: 404 });
+  }
+
+  // Someone whose webhooks are stopped (gone thirty days, stopped by an
+  // administrator, or deactivated) is answered as if the registration were
+  // gone, so WebEx stops sending; the sweep repairs it once they are back.
+  if (grant.subject && (await getDataStore().identities.webhooksStopped(grant.subject))) {
     return NextResponse.json({ error: 'No such registration' }, { status: 404 });
   }
 

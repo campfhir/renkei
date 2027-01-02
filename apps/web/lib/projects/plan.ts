@@ -32,6 +32,11 @@ export interface MemberView {
   sponsor: boolean;
   /** Their rule here: work given to them goes straight to one of their bots. */
   botsLead: boolean;
+  /**
+   * An administrator deactivated them. They stay listed, so the work
+   * they own can be seen and handed on, and are given nothing new.
+   */
+  inactive?: boolean;
 }
 
 export interface DeliverableView {

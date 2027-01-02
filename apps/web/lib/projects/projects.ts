@@ -145,6 +145,7 @@ async function viewsOf(
   for (const agent of await Promise.all(agentIds.map((id) => store.agents.find(id))))
     if (agent) agents.set(agent.id, agent);
   const names = new Map(identities.map((row) => [row.subject, row.displayName ?? row.email]));
+  const inactive = new Set(subjects.length > 0 ? await store.identities.deactivatedSubjects() : []);
 
   const now = Date.now();
   return projects.flatMap((project) => {
@@ -161,6 +162,7 @@ async function viewsOf(
                 note: member.note,
                 sponsor: member.sponsor,
                 botsLead: member.botsLead,
+                ...(inactive.has(member.subject) ? { inactive: true } : {}),
               },
             ]
           : []

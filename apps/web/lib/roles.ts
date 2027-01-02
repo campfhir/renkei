@@ -60,6 +60,8 @@ export async function permissionsAtSignIn(
       await identities.setEmailVerified(subject, identity.email, now);
     }
   }
+  // They are here: seen, and any webhooks stopped for their absence may start again.
+  await getDataStore().identities.markSeen(subject, now);
   return permissionsNow(subject);
 }
 
@@ -67,10 +69,12 @@ export async function permissionsAtSignIn(
  * What a person may do right now: what their roles add up to, once they
  * have proven their email is theirs (lib/email-verification.ts). Until
  * then they hold nothing, and so reach only what asks for nothing:
- * their own preferences, where the address is proven.
+ * their own preferences, where the address is proven. Someone
+ * deactivated holds nothing at all (lib/people/deactivation.ts).
  */
 export async function permissionsNow(subject: string): Promise<string[]> {
   const store = getDataStore();
+  if (await store.identities.deactivatedAt(subject)) return [];
   if (!(await store.identities.emailVerifiedAt(subject))) return [];
   return store.roles.permissionsOf(subject);
 }

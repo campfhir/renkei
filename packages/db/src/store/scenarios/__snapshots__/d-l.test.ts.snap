@@ -2005,6 +2005,37 @@ exports[`scenarios: d-l identities.clearGroups: empties one subject’s groups o
 ]
 `;
 
+exports[`scenarios: d-l identities.deactivate: deactivates once, saying who did; nobody for an unknown subject 1`] = `
+{
+  "again": false,
+  "all": [
+    "p-a",
+    "p-d",
+  ],
+  "at": {
+    "$date": "2030-03-01T00:00:00.000Z",
+  },
+  "done": true,
+  "unknown": false,
+}
+`;
+
+exports[`scenarios: d-l identities.deactivatedAt: when; null for someone active, and for a stranger 1`] = `
+[
+  {
+    "$date": "2030-02-01T00:00:00.000Z",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: d-l identities.deactivatedSubjects: everyone deactivated, ascending 1`] = `
+[
+  "p-d",
+]
+`;
+
 exports[`scenarios: d-l identities.distinctGroups: each group once, collated 1`] = `
 [
   "admins",
@@ -2051,6 +2082,35 @@ exports[`scenarios: d-l identities.get: a recorded subject, and a stranger 1`] =
     "subject": "s-b",
   },
   null,
+]
+`;
+
+exports[`scenarios: d-l identities.lastSeen: the later of the recorded moment and the newest session use; null for someone never seen 1`] = `
+[
+  {
+    "lastSeenAt": {
+      "$date": "2030-01-10T00:00:00.000Z",
+    },
+    "subject": "p-a",
+  },
+  {
+    "lastSeenAt": {
+      "$date": "2030-02-20T00:00:00.000Z",
+    },
+    "subject": "p-b",
+  },
+  {
+    "lastSeenAt": null,
+    "subject": "p-c",
+  },
+  {
+    "lastSeenAt": null,
+    "subject": "p-d",
+  },
+  {
+    "lastSeenAt": null,
+    "subject": "p-e",
+  },
 ]
 `;
 
@@ -2112,6 +2172,53 @@ exports[`scenarios: d-l identities.listBySubjects: known ones among the asked, d
 ]
 `;
 
+exports[`scenarios: d-l identities.markSeen: records the moment and lets stopped webhooks start again, but not a deactivated person’s 1`] = `
+{
+  "seen": [
+    {
+      "lastSeenAt": {
+        "$date": "2030-01-10T00:00:00.000Z",
+      },
+      "subject": "p-a",
+    },
+    {
+      "lastSeenAt": {
+        "$date": "2030-02-20T00:00:00.000Z",
+      },
+      "subject": "p-b",
+    },
+    {
+      "lastSeenAt": null,
+      "subject": "p-c",
+    },
+    {
+      "lastSeenAt": {
+        "$date": "2030-03-01T00:00:00.000Z",
+      },
+      "subject": "p-d",
+    },
+    {
+      "lastSeenAt": {
+        "$date": "2030-03-01T00:00:00.000Z",
+      },
+      "subject": "p-e",
+    },
+  ],
+  "stopped": [
+    "p-d",
+  ],
+}
+`;
+
+exports[`scenarios: d-l identities.reactivate: puts a deactivated person back; false for one who was not 1`] = `
+{
+  "all": [],
+  "at": null,
+  "back": true,
+  "never": false,
+}
+`;
+
 exports[`scenarios: d-l identities.setEmailVerified: records the address as the person’s and proven; nobody for an unknown subject 1`] = `
 {
   "at": {
@@ -2137,6 +2244,20 @@ exports[`scenarios: d-l identities.setExternal: marks one person, and unmarks; n
   "marked": true,
   "unknown": false,
   "unmarked": true,
+}
+`;
+
+exports[`scenarios: d-l identities.stopWebhooks: stops once; false for someone stopped already, and for a stranger 1`] = `
+{
+  "again": false,
+  "all": [
+    "p-a",
+    "p-d",
+    "p-e",
+  ],
+  "already": false,
+  "done": true,
+  "unknown": false,
 }
 `;
 
@@ -2181,6 +2302,22 @@ exports[`scenarios: d-l identities.verifiedEmailHolder: who has proven an addres
   "v-a",
   null,
   null,
+]
+`;
+
+exports[`scenarios: d-l identities.webhooksStopped: true for the stopped and the deactivated; false for the rest, and for a stranger 1`] = `
+[
+  true,
+  true,
+  false,
+  false,
+]
+`;
+
+exports[`scenarios: d-l identities.webhooksStoppedSubjects: the stopped and the deactivated, ascending 1`] = `
+[
+  "p-d",
+  "p-e",
 ]
 `;
 

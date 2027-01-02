@@ -132,6 +132,93 @@ export function postgresIdentities(db: () => Kysely<DB>): IdentityStore {
         .execute();
       return rows.map(record);
     },
+    async deactivate(subject, by, at) {
+      const result = await db()
+        .updateTable('identities')
+        .set({ deactivated_at: at, deactivated_by: by })
+        .where('subject', '=', subject)
+        .where('deactivated_at', 'is', null)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async reactivate(subject) {
+      const result = await db()
+        .updateTable('identities')
+        .set({ deactivated_at: null, deactivated_by: null })
+        .where('subject', '=', subject)
+        .where('deactivated_at', 'is not', null)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async deactivatedAt(subject) {
+      const row = await db()
+        .selectFrom('identities')
+        .select('deactivated_at')
+        .where('subject', '=', subject)
+        .executeTakeFirst();
+      return row?.deactivated_at ?? null;
+    },
+    async deactivatedSubjects() {
+      const rows = await db()
+        .selectFrom('identities')
+        .select('subject')
+        .where('deactivated_at', 'is not', null)
+        .orderBy('subject')
+        .execute();
+      return rows.map((row) => row.subject);
+    },
+    async markSeen(subject, at) {
+      await db()
+        .updateTable('identities')
+        .set({
+          last_seen_at: at,
+          webhooks_stopped_at: sql<Date | null>`CASE WHEN deactivated_at IS NOT NULL THEN webhooks_stopped_at END`,
+        })
+        .where('subject', '=', subject)
+        .execute();
+    },
+    async lastSeen() {
+      const result = await sql<{ subject: string; last_seen_at: Date | null }>`
+        SELECT identities.subject,
+               GREATEST(identities.last_seen_at, max(sessions.last_used_at)) AS last_seen_at
+          FROM identities
+          LEFT JOIN sessions ON sessions.subject = identities.subject
+         GROUP BY identities.subject
+         ORDER BY identities.subject
+      `.execute(db());
+      return result.rows.map((row) => ({
+        subject: row.subject,
+        lastSeenAt: row.last_seen_at ? new Date(row.last_seen_at) : null,
+      }));
+    },
+    async stopWebhooks(subject, at) {
+      const result = await db()
+        .updateTable('identities')
+        .set({ webhooks_stopped_at: at })
+        .where('subject', '=', subject)
+        .where('webhooks_stopped_at', 'is', null)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async webhooksStopped(subject) {
+      const row = await db()
+        .selectFrom('identities')
+        .select(['webhooks_stopped_at', 'deactivated_at'])
+        .where('subject', '=', subject)
+        .executeTakeFirst();
+      return Boolean(row && (row.webhooks_stopped_at || row.deactivated_at));
+    },
+    async webhooksStoppedSubjects() {
+      const rows = await db()
+        .selectFrom('identities')
+        .select('subject')
+        .where((eb) =>
+          eb.or([eb('webhooks_stopped_at', 'is not', null), eb('deactivated_at', 'is not', null)])
+        )
+        .orderBy('subject')
+        .execute();
+      return rows.map((row) => row.subject);
+    },
     async distinctGroups() {
       const result = await sql<{ value: string }>`
         SELECT DISTINCT unnest(idp_groups) AS value FROM identities ORDER BY value

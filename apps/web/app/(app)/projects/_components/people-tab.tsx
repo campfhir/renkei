@@ -10,7 +10,7 @@
 import { useReducer } from 'react';
 import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
-import { Button, Card, IconButton, MultiSelect, Switch, insetClass } from '@renkei/ui';
+import { Badge, Button, Card, IconButton, MultiSelect, Switch, insetClass } from '@renkei/ui';
 import { ORG_WIDE, ORG_WIDE_HINT, type MemberView } from '@/lib/projects/plan';
 import { ROLE_LABEL } from '@/lib/projects/roles';
 import {
@@ -221,7 +221,10 @@ function MemberRow({ member, state, dispatch }: MemberProps) {
         <span className="flex min-w-0 items-center gap-3">
           <PersonFace subject={member.subject} name={member.name} />
           <span className="min-w-0">
-            <span className="block truncate font-medium">{member.name}</span>
+            <span className="flex items-center gap-1.5 font-medium">
+              <span className="truncate">{member.name}</span>
+              {member.inactive ? <Badge size="sm">Inactive</Badge> : null}
+            </span>
             {member.subject === me ? (
               <span className="block text-xs text-gray-500 dark:text-gray-400">You</span>
             ) : null}
@@ -248,6 +251,7 @@ function MemberCard({ member, state, dispatch }: MemberProps) {
           {member.subject === state.me ? (
             <span className="font-normal text-gray-500 dark:text-gray-400"> · You</span>
           ) : null}
+          {member.inactive ? <span className="font-normal text-gray-500"> · Inactive</span> : null}
         </span>
         <span className="block text-gray-600 dark:text-gray-400">{ROLE_LABEL[member.role]}</span>
         {member.note ? (

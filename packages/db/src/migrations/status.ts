@@ -311,6 +311,7 @@ export const EXPECTED_MIGRATIONS = [
   '285-sign-in-logos',
   '286-bot-audience-roles',
   '287-role-token-limits-and-account-roles',
+  '288-deactivated-people-and-webhook-stops',
 ];
 
 export interface MigrationStatus {

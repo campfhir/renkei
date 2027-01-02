@@ -2,17 +2,21 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Badge, Input, MultiSelect } from '@renkei/ui';
+import { Badge, Input, MultiSelect, Select } from '@renkei/ui';
 import LocalTime from '@/components/local-time';
 import RecordList, { type RecordColumn } from '@/components/record-list';
 import {
+  isStanding,
+  peopleStanding,
   peopleWith,
   personHref,
   roleOptions,
   rolesOf,
   searchText,
+  STANDING_OPTIONS,
   type ListedPerson,
   type Role,
+  type Standing,
 } from './people-list.model';
 
 function Name({ person }: { person: ListedPerson }) {
@@ -24,6 +28,7 @@ function Name({ person }: { person: ListedPerson }) {
       >
         {person.name}
       </Link>
+      {person.deactivated && <Badge tone="red">Deactivated</Badge>}
       {person.external && <Badge tone="neutral">External</Badge>}
       {person.unverified && <Badge tone="amber">Unverified</Badge>}
     </span>
@@ -53,8 +58,18 @@ function LastActive({ person }: { person: ListedPerson }) {
  * role. A name opens the person's own page, where what an administrator
  * does for them is. What the filter keeps is people-list.model.ts's.
  */
-export default function PeopleList({ people, roles }: { people: ListedPerson[]; roles: Role[] }) {
+export default function PeopleList({
+  people,
+  roles,
+  now,
+}: {
+  people: ListedPerson[];
+  roles: Role[];
+  /** When the page was read, as an ISO time: what "not seen for 30 days" counts from. */
+  now: string;
+}) {
   const [query, setQuery] = useState('');
+  const [standing, setStanding] = useState<Standing>('active');
   const [chosen, setChosen] = useState<string[]>([]);
   const columns: RecordColumn<ListedPerson>[] = [
     { head: 'Name', cell: (person) => <Name person={person} /> },
@@ -83,10 +98,24 @@ export default function PeopleList({ people, roles }: { people: ListedPerson[]; 
           placeholder="All roles"
           addHint="Add a role"
         />
+        <Select
+          aria-label="Show"
+          className="w-full sm:w-56"
+          value={standing}
+          onChange={(event) => {
+            if (isStanding(event.target.value)) setStanding(event.target.value);
+          }}
+        >
+          {STANDING_OPTIONS.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
       </div>
       <RecordList
         label="People"
-        rows={peopleWith(people, roles, chosen)}
+        rows={peopleWith(peopleStanding(people, standing, now), roles, chosen)}
         columns={columns}
         keyOf={(person) => person.subject}
         textOf={(person) => searchText(person, roles)}

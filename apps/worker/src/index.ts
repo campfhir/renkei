@@ -39,6 +39,7 @@ import {
 } from './health/deployment-health';
 import { createSettledRetentionSweep, SETTLED_RETENTION_SWEEP_MS } from '@renkei/queue';
 import { sweepWebexWebhooks, WEBHOOK_HEALTH_INTERVAL_MS } from './health/webex-webhooks';
+import { sweepInactiveWebhooks, INACTIVE_WEBHOOKS_INTERVAL_MS } from './health/inactive-webhooks';
 import { sweepContentWatches, CONTENT_WATCH_INTERVAL_MS } from './health/content-watches';
 import { sweepWebexWindows, WEBEX_WINDOW_SWEEP_INTERVAL_MS } from './health/webex-windows';
 import {
@@ -99,6 +100,12 @@ async function main(): Promise<void> {
       'microsoft/subscription-health',
       MICROSOFT_SUBSCRIPTION_INTERVAL_MS,
       withSweepLock('microsoft-subscriptions', sweepMicrosoftSubscriptions)
+    ),
+    schedulePeriodicSweep(
+      'inactive webhooks',
+      'health/inactive-webhooks',
+      INACTIVE_WEBHOOKS_INTERVAL_MS,
+      withSweepLock('inactive-webhooks', () => sweepInactiveWebhooks())
     ),
     schedulePeriodicSweep(
       'content watch',

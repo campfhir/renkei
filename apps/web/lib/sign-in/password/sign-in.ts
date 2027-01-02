@@ -180,7 +180,7 @@ export async function secondStepFailed(attempt: SignInAttemptRecord, now: Date):
 
 export type SignedIn =
   | { ok: true; sessionId: string; landing: string }
-  | { ok: false; reason: 'no-second-step' | 'no-session' };
+  | { ok: false; reason: 'no-second-step' | 'no-session' | 'deactivated' };
 
 /**
  * The attempt's second step is done: the person is signed in. An attempt
@@ -193,7 +193,9 @@ export async function finishSignIn(attempt: SignInAttemptRecord, now: Date): Pro
   }
   const permissions = await permissionsAtSignIn(attempt.subject, now);
   const session = await createSession(attempt.subject, permissions, SESSION_TTL_SECONDS);
-  if (!session.ok) return { ok: false, reason: 'no-session' };
+  if (!session.ok) {
+    return { ok: false, reason: session.err.type === 'DEACTIVATED' ? 'deactivated' : 'no-session' };
+  }
   await store.passwordLogins.deleteAttempt(attempt.id);
   await store.passwordLogins.noteSuccess(attempt.loginId);
   const login = (await store.logins.listForSubject(attempt.subject)).find(

@@ -1,4 +1,6 @@
 import {
+  isAway,
+  peopleStanding,
   peopleWith,
   personHref,
   roleOptions,
@@ -20,6 +22,7 @@ const person = (subject: string, roleIds: string[]): ListedPerson => ({
   roleIds,
   external: false,
   unverified: false,
+  deactivated: false,
   connectors: 0,
   lastActive: null,
 });
@@ -66,5 +69,33 @@ describe('the people on Access', () => {
 
   it('each have a page at their subject, whatever characters it holds', () => {
     expect(personHref('a b@x')).toBe('/admin/access/a%20b%40x');
+  });
+});
+
+describe('the people on Access, by how they stand', () => {
+  const NOW = '2026-12-31T00:00:00.000Z';
+  const here = { ...person('here', ['user']), lastActive: '2026-12-20T00:00:00.000Z' };
+  const away = { ...person('away', ['user']), lastActive: '2026-11-01T00:00:00.000Z' };
+  const never = person('never', []);
+  const off = { ...person('off', ['user']), deactivated: true, lastActive: null };
+  const all = [here, away, never, off];
+
+  it('are the ones who can sign in, unless asked otherwise', () => {
+    expect(subjects(peopleStanding(all, 'active', NOW))).toEqual(['here', 'away', 'never']);
+    expect(subjects(peopleStanding(all, 'everyone', NOW))).toEqual([
+      'here',
+      'away',
+      'never',
+      'off',
+    ]);
+  });
+
+  it('“Not seen for 30 days” is whoever may sign in and has not, or never has', () => {
+    expect(subjects(peopleStanding(all, 'away', NOW))).toEqual(['away', 'never']);
+    expect(isAway(off, NOW)).toBe(false);
+  });
+
+  it('“Deactivated” is only the deactivated', () => {
+    expect(subjects(peopleStanding(all, 'deactivated', NOW))).toEqual(['off']);
   });
 });

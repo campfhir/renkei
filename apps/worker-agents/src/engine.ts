@@ -786,6 +786,22 @@ export function createAgentRunHandler(deps: EngineDeps) {
       ownerSubject: run.ownerSubject,
     });
 
+    // Nothing runs for someone an administrator deactivated: their bots
+    // stay as they are and run again once the person is reactivated.
+    if (
+      !isOrganizationBot(run.ownerSubject) &&
+      (await store().identities.deactivatedAt(run.ownerSubject))
+    ) {
+      await finalizeRun(
+        run,
+        'failed',
+        'config',
+        'The owner of this bot is deactivated, so it did not run.',
+        {}
+      );
+      return;
+    }
+
     // The owner's key must be delegated for anything of theirs to open
     // (docs/delegate-key-design.md). Without it the run is PARKED —
     // 'waiting', error_kind 'needs-sign-in' — and the owner's next sign-in

@@ -192,16 +192,25 @@ export interface TenantPerson {
  * Everyone who has ever signed into this tenant, for pickers (e.g. the
  * agent sharing modal). Recorded identity only — a colleague who has never
  * signed in has no subject yet and cannot be picked, which is correct: a
- * grant is addressed to a subject.
+ * grant is addressed to a subject. Someone deactivated is left out:
+ * nothing is shared with them or handed to them.
  */
 export async function listIdentities(): Promise<TenantPerson[]> {
-  const rows = await wrapAsync(() => getDataStore().identities.list(), 'DB_ERROR' as const);
+  const store = getDataStore();
+  const rows = await wrapAsync(
+    () => Promise.all([store.identities.list(), store.identities.deactivatedSubjects()]),
+    'DB_ERROR' as const
+  );
   if (!rows.ok) return [];
-  return rows.val.map((row) => ({
-    subject: row.subject,
-    email: row.email,
-    displayName: row.displayName,
-  }));
+  const [identities, deactivated] = rows.val;
+  const gone = new Set(deactivated);
+  return identities
+    .filter((row) => !gone.has(row.subject))
+    .map((row) => ({
+      subject: row.subject,
+      email: row.email,
+      displayName: row.displayName,
+    }));
 }
 
 /**

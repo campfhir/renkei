@@ -90,7 +90,7 @@ export async function createSession(
   subject: string,
   permissions: string[],
   ttlSeconds: number
-): Promise<Result<Session, 'SESSION_ERROR'>> {
+): Promise<Result<Session, 'SESSION_ERROR' | 'DEACTIVATED'>> {
   const roles = legacyRoles(permissions);
   const id = randomUUID();
   const createdAt = new Date();
@@ -98,6 +98,15 @@ export async function createSession(
 
   const actor = await describeActor(subject);
   try {
+    // Every way of signing in ends here, so this is where a deactivated
+    // person is turned away, whichever login they used.
+    if (await getDataStore().identities.deactivatedAt(subject)) {
+      logger.warn('{actor} tried to sign in, but is deactivated; nobody was signed in', {
+        component: 'auth/session',
+        ...actorFields(actor),
+      });
+      return err('DEACTIVATED' as const);
+    }
     await getDataStore().sessions.create({ id, subject, roles, permissions, expiresAt });
   } catch (error) {
     logger.error('{actor} could not be signed in: the session row was not written: {error}', {

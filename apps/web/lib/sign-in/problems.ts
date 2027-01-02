@@ -4,6 +4,7 @@
  */
 const PROBLEMS: Record<string, string> = {
   'no-account': 'This account has not been invited.',
+  deactivated: 'This account is deactivated. Ask an administrator.',
   cancelled: 'Sign-in was cancelled.',
   expired: 'That took too long. Try again.',
   unavailable: 'That way of signing in is not available right now.',

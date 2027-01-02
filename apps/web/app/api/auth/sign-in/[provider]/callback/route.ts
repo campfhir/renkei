@@ -231,6 +231,7 @@ export async function GET(
 
     const permissions = await permissionsAtSignIn(subject, now);
     const session = await createSession(subject, permissions, SESSION_TTL_SECONDS);
+    if (!session.ok && session.err.type === 'DEACTIVATED') return backToSignIn('deactivated');
     if (!session.ok) {
       logger.error(
         '{actor} could not be signed in through {provider}: no session was created, and they were sent back to the sign-in page',

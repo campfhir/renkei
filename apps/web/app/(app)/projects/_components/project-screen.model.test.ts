@@ -273,6 +273,13 @@ describe('the people', () => {
       note: 'Project manager',
     });
   });
+
+  it('someone deactivated stays on the project and is offered for nothing new', () => {
+    const members = portal().members.map((member, index) =>
+      index === 0 ? { ...member, inactive: true } : member
+    );
+    expect(pickableMembers(members).map((person) => person.subject)).not.toContain(ADA);
+  });
 });
 
 describe('a form', () => {

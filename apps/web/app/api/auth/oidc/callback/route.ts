@@ -420,6 +420,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     // ones an administrator gave them in Renkei (lib/roles.ts).
     const permissions = await permissionsAtSignIn(subject, new Date(), Array.from(userRoles));
     const sessionResult = await createSession(subject, permissions, SESSION_TTL_SECONDS);
+    if (!sessionResult.ok && sessionResult.err.type === 'DEACTIVATED') {
+      return NextResponse.json(
+        { error: 'This account is deactivated. Ask an administrator.' },
+        { status: 403 }
+      );
+    }
     if (!sessionResult.ok) {
       logger.error(
         '{actor} could not be signed in: no session was created, and they saw "Failed to establish session": {error}',

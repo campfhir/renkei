@@ -16,6 +16,8 @@ import { resetOffered } from '../reset-second-step-button.model';
 import RevokeGrantButton from '../revoke-grant-button';
 import RevokeSessionsButton from '../revoke-sessions-button';
 import ShredKeyButton from '../shred-key-button';
+import { StandingButton, StopWebhooksButton } from '../standing-buttons';
+import { standingOffered, stopWebhooksOffered } from '../standing-buttons.model';
 import { removeKeyOffered } from '../shred-key-button.model';
 import VerifyEmailButton from '../verify-email-button';
 
@@ -68,7 +70,10 @@ export default async function PersonPage({
       </Link>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-bold">{person.name}</h1>
+          <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold">
+            <span className="truncate">{person.name}</span>
+            {person.deactivated && <Badge tone="red">Deactivated</Badge>}
+          </h1>
           {person.email && person.email !== person.name && (
             <p className="break-all text-sm text-gray-600 dark:text-gray-400">{person.email}</p>
           )}
@@ -118,6 +123,11 @@ export default async function PersonPage({
           ) : (
             <span>Never signed in</span>
           )}
+          {person.webhooksStopped && !person.deactivated && (
+            <Badge tone="neutral" size="sm">
+              Webhooks stopped
+            </Badge>
+          )}
         </p>
         {person.unverified && <VerifyEmailButton subject={person.subject} />}
         {!own && (
@@ -131,6 +141,16 @@ export default async function PersonPage({
             )}
             {removeKeyOffered(person.subject, session.subject, person.hasKey) && (
               <ShredKeyButton subject={person.subject} displayName={person.name} />
+            )}
+            {stopWebhooksOffered(person) && (
+              <StopWebhooksButton subject={person.subject} displayName={person.name} />
+            )}
+            {standingOffered(person.subject, session.subject) && (
+              <StandingButton
+                subject={person.subject}
+                displayName={person.name}
+                deactivated={person.deactivated}
+              />
             )}
           </div>
         )}

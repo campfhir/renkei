@@ -20,7 +20,124 @@ const verifiedFixture = {
   ],
 };
 
+const AT = new Date('2030-03-01T00:00:00Z');
+const seenFixture = {
+  identities: [
+    { subject: 'p-a', email: 'a@example.test', last_seen_at: new Date('2030-01-10T00:00:00Z') },
+    { subject: 'p-b', email: 'b@example.test', last_seen_at: new Date('2030-01-01T00:00:00Z') },
+    { subject: 'p-c', email: 'c@example.test' },
+    {
+      subject: 'p-d',
+      email: 'd@example.test',
+      deactivated_at: new Date('2030-02-01T00:00:00Z'),
+      deactivated_by: 'p-a',
+      webhooks_stopped_at: new Date('2030-02-01T00:00:00Z'),
+    },
+    {
+      subject: 'p-e',
+      email: 'e@example.test',
+      webhooks_stopped_at: new Date('2030-02-02T00:00:00Z'),
+    },
+  ],
+  sessions: [
+    {
+      id: '00000000-0000-4000-8000-00000000005b',
+      subject: 'p-b',
+      roles: [],
+      expires_at: new Date('2031-01-01T00:00:00Z'),
+      last_used_at: new Date('2030-02-20T00:00:00Z'),
+    },
+  ],
+};
+
 export const identityScenarios: Scenario<DataStore>[] = [
+  {
+    method: 'identities.deactivate',
+    name: 'deactivates once, saying who did; nobody for an unknown subject',
+    fixture: seenFixture,
+    run: async (store) => ({
+      done: await store.identities.deactivate('p-a', 'p-b', AT),
+      again: await store.identities.deactivate('p-a', 'p-b', AT),
+      unknown: await store.identities.deactivate('nobody', 'p-b', AT),
+      at: await store.identities.deactivatedAt('p-a'),
+      all: await store.identities.deactivatedSubjects(),
+    }),
+  },
+  {
+    method: 'identities.reactivate',
+    name: 'puts a deactivated person back; false for one who was not',
+    fixture: seenFixture,
+    run: async (store) => ({
+      back: await store.identities.reactivate('p-d'),
+      never: await store.identities.reactivate('p-a'),
+      at: await store.identities.deactivatedAt('p-d'),
+      all: await store.identities.deactivatedSubjects(),
+    }),
+  },
+  {
+    method: 'identities.deactivatedAt',
+    name: 'when; null for someone active, and for a stranger',
+    fixture: seenFixture,
+    run: async (store) => [
+      await store.identities.deactivatedAt('p-d'),
+      await store.identities.deactivatedAt('p-a'),
+      await store.identities.deactivatedAt('nobody'),
+    ],
+  },
+  {
+    method: 'identities.deactivatedSubjects',
+    name: 'everyone deactivated, ascending',
+    fixture: seenFixture,
+    run: (store) => store.identities.deactivatedSubjects(),
+  },
+  {
+    method: 'identities.markSeen',
+    name: 'records the moment and lets stopped webhooks start again, but not a deactivated person’s',
+    fixture: seenFixture,
+    run: async (store) => {
+      await store.identities.markSeen('p-e', AT);
+      await store.identities.markSeen('p-d', AT);
+      return {
+        stopped: await store.identities.webhooksStoppedSubjects(),
+        seen: await store.identities.lastSeen(),
+      };
+    },
+  },
+  {
+    method: 'identities.lastSeen',
+    name: 'the later of the recorded moment and the newest session use; null for someone never seen',
+    fixture: seenFixture,
+    run: (store) => store.identities.lastSeen(),
+  },
+  {
+    method: 'identities.stopWebhooks',
+    name: 'stops once; false for someone stopped already, and for a stranger',
+    fixture: seenFixture,
+    run: async (store) => ({
+      done: await store.identities.stopWebhooks('p-a', AT),
+      again: await store.identities.stopWebhooks('p-a', AT),
+      already: await store.identities.stopWebhooks('p-e', AT),
+      unknown: await store.identities.stopWebhooks('nobody', AT),
+      all: await store.identities.webhooksStoppedSubjects(),
+    }),
+  },
+  {
+    method: 'identities.webhooksStopped',
+    name: 'true for the stopped and the deactivated; false for the rest, and for a stranger',
+    fixture: seenFixture,
+    run: async (store) => [
+      await store.identities.webhooksStopped('p-e'),
+      await store.identities.webhooksStopped('p-d'),
+      await store.identities.webhooksStopped('p-a'),
+      await store.identities.webhooksStopped('nobody'),
+    ],
+  },
+  {
+    method: 'identities.webhooksStoppedSubjects',
+    name: 'the stopped and the deactivated, ascending',
+    fixture: seenFixture,
+    run: (store) => store.identities.webhooksStoppedSubjects(),
+  },
   {
     method: 'identities.get',
     name: 'a recorded subject, and a stranger',

@@ -11,6 +11,7 @@
  * leader) come back from it and are worded here.
  */
 
+import { DEACTIVATED_REFUSAL, isDeactivated } from '@/lib/people/deactivation';
 import { randomUUID } from 'node:crypto';
 import { getDataStore, type TeamMemberRecord, type TeamRecord } from '@renkei/db';
 import { loadKeyring } from '@renkei/crypto';
@@ -319,6 +320,7 @@ export async function inviteToTeam(
   if (!(await getIdentityDisplay(subject))) {
     return refused(400, 'Only someone who has signed in can be asked.');
   }
+  if (await isDeactivated(subject)) return refused(400, DEACTIVATED_REFUSAL);
   const outcome = await getDataStore().teams.invite(teamId, subject, actor.subject, role);
   if (outcome === 'already') return refused(409, 'They are already on the team, or already asked.');
   notifyInvited(actor, seen.team, subject);

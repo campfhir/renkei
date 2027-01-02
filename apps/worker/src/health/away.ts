@@ -11,9 +11,14 @@
  * So a sweep leaves a person alone once they have not used a session for
  * a week, before it asks the delegate at all. Nothing of theirs is
  * removed: the first pass after they are back picks them up as before.
- * Only someone whose last use is KNOWN to be that old is left out. A
- * person with no session row (signed out, or never signed in here) is
- * still tried, since nothing says how long they have been gone.
+ * Only someone whose last use is KNOWN to be that old is left out: the
+ * later of their newest session use and the day their identity records
+ * them as last seen, which outlives an expired session's row. A person
+ * nothing is known of is still tried.
+ *
+ * Someone whose webhooks were stopped (by an administrator, by thirty
+ * days away, or because they were deactivated) is left alone too, until
+ * they sign in again (inactive-webhooks.ts).
  */
 
 import { getDataStore } from '@renkei/db';
@@ -47,10 +52,19 @@ export function resetAwayReportsForTests(): void {
  */
 export async function awayCheck(now: Date): Promise<AwayCheck> {
   const lastUsed = new Map<string, Date>();
+  const stopped = new Set<string>();
   try {
-    for (const row of await getDataStore().sessions.lastUsedBySubject()) {
+    const store = getDataStore();
+    for (const row of await store.sessions.lastUsedBySubject()) {
       lastUsed.set(row.subject, row.lastUsedAt);
     }
+    for (const row of await store.identities.lastSeen()) {
+      const known = lastUsed.get(row.subject);
+      if (row.lastSeenAt && (!known || row.lastSeenAt > known)) {
+        lastUsed.set(row.subject, row.lastSeenAt);
+      }
+    }
+    for (const subject of await store.identities.webhooksStoppedSubjects()) stopped.add(subject);
   } catch (error) {
     logger.warn(
       'the session table could not be read to see who has been away; this pass checks everyone: {error}',
@@ -65,6 +79,7 @@ export async function awayCheck(now: Date): Promise<AwayCheck> {
   return {
     isAway(subject) {
       if (!subject) return false;
+      if (stopped.has(subject)) return true;
       const seen = lastUsed.get(subject);
       if (!seen || seen.getTime() >= cut) return false;
       left.add(subject);

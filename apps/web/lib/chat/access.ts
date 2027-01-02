@@ -21,6 +21,7 @@
  * is keyed by the owner's subject.
  */
 
+import { isDeactivated } from '@/lib/people/deactivation';
 import { getDataStore } from '@renkei/db';
 import { isUuid } from '@/lib/uuid';
 import { getChatRow, type ChatRow } from './store';
@@ -200,6 +201,8 @@ export async function grantResourceAccess(
   if ((kind === 'chat' || kind === 'artifact') && input.role !== 'viewer') return 'INVALID_ROLE';
   const found = await ownerOf(kind, resourceId);
   if (!found || found.ownerSubject !== ownerSubject) return 'NOT_FOUND';
+  // Nothing is shared with someone deactivated; no list offers them.
+  if (await isDeactivated(input.granteeSubject)) return 'NOT_FOUND';
   await getDataStore().resourceGrants.upsert({
     resourceKind: kind,
     resourceId,

@@ -34,6 +34,36 @@ export interface IdentityStore {
   verifiedEmailHolder(email: string): Promise<string | null>;
   /** Everyone whose address is not proven, ascending. */
   unverifiedSubjects(): Promise<string[]>;
+  /**
+   * Deactivate a person: they sign in no more, hold nothing and are
+   * offered to nobody. False when nobody has the subject, or they are
+   * deactivated already.
+   */
+  deactivate(subject: string, by: string, at: Date): Promise<boolean>;
+  /** Put a deactivated person back as they were; false when they were not deactivated. */
+  reactivate(subject: string): Promise<boolean>;
+  /** When a person was deactivated; null when they are not, or there is no such person. */
+  deactivatedAt(subject: string): Promise<Date | null>;
+  /** Everyone deactivated, ascending. */
+  deactivatedSubjects(): Promise<string[]>;
+  /**
+   * The person signed in or used a session at `at`: they are seen, and
+   * webhooks stopped for their absence may start again. Someone
+   * deactivated stays stopped.
+   */
+  markSeen(subject: string, at: Date): Promise<void>;
+  /**
+   * When each person was last seen, by subject: the later of what
+   * `markSeen` recorded and their newest session use. Null for someone
+   * never seen.
+   */
+  lastSeen(): Promise<{ subject: string; lastSeenAt: Date | null }[]>;
+  /** Record that a person's webhooks were stopped; false when nobody has the subject, or they are stopped already. */
+  stopWebhooks(subject: string, at: Date): Promise<boolean>;
+  /** Whether a person's webhooks are not kept: stopped, or the person deactivated. False for a stranger. */
+  webhooksStopped(subject: string): Promise<boolean>;
+  /** Everyone whose webhooks are not kept: stopped, or deactivated. Ascending. */
+  webhooksStoppedSubjects(): Promise<string[]>;
   /** Every distinct group value anyone carried at sign-in, ascending. */
   distinctGroups(): Promise<string[]>;
 }

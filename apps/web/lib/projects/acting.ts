@@ -10,6 +10,7 @@
  * the sentence.
  */
 
+import { DEACTIVATED_REFUSAL, isDeactivated } from '@/lib/people/deactivation';
 import { getDataStore, type DeliverablePatch, type ProjectRecord } from '@renkei/db';
 import { asRecord, isRecord, isString } from '@renkei/guards';
 import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
@@ -454,6 +455,9 @@ export async function putMember(
   const store = getDataStore();
   if (!(await store.identities.get(member.subject)))
     return invalid('That person is not in your organization.');
+  // Someone deactivated stays on the projects they were on; they are not put on new ones.
+  const onIt = (await membersOf(projectId)).some((one) => one.subject === member.subject);
+  if (!onIt && (await isDeactivated(member.subject))) return invalid(DEACTIVATED_REFUSAL);
   await store.projects.putMember(projectId, { ...member, addedBy: actor.subject });
   await shareProjectKey(actor.project, actor.subject, member.subject);
   return { ok: true, subject: member.subject, role: member.role };

@@ -50,6 +50,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Webhooks stop for people who have stopped coming',
+        detail:
+          "After thirty days without a sign-in a person's Outlook and WebEx webhooks are stopped, and start again when they next sign in. An administrator can stop one person's at once from their page on Organization › Access, and the list there can show who has not been seen for thirty days.",
+      },
+      {
+        kind: 'added',
+        title: 'Deactivate a person',
+        detail:
+          'An administrator can deactivate someone on Organization › Access: they are signed out, cannot sign in, hold no permissions, are offered in no list of people and their bots and webhooks stop. Nothing of theirs is removed, they stay on their projects marked Inactive, and reactivating puts them back as they were.',
+      },
+      {
+        kind: 'added',
         title: "A person's token usage on their page",
         detail:
           "Under Access, a person's page shows what they have used this week and this month against the limits that apply to them, boosts included, with a press through to Token limits.",

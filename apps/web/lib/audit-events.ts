@@ -26,6 +26,12 @@ export type AuditAction =
   | 'user.second_step_added'
   /** An operator ended every session and MCP token of a person (details: subject, counts). */
   | 'user.sessions_revoked'
+  /** An administrator deactivated a person (details: subject, and what ended). */
+  | 'user.deactivated'
+  /** An administrator put a deactivated person back (details: subject). */
+  | 'user.reactivated'
+  /** An administrator stopped a person's webhooks (details: subject, counts). */
+  | 'user.webhooks_stopped'
   /** A person downloaded their own data (details: format — zip or profile — and counts). */
   | 'user.data_exported'
   /**
