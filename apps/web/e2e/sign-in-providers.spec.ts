@@ -1,12 +1,12 @@
 /**
  * The sign-in providers beside the organization's own, in a browser: an operator registers the
- * organization with GitHub on Settings › General, and a signed-out person
+ * organization with GitHub on Organization › Sign-in, and a signed-out person
  * then has a sign-in page with that choice on it, whose start leaves for
  * GitHub carrying the registration.
  *
  * Where the rules went:
  *   - the form (what Save needs and sends, what a refusal leaves) is
- *     app/(app)/admin/settings/sign-in-providers.model.test.ts;
+ *     app/(app)/admin/sign-in/sign-in-providers.model.test.ts;
  *   - what the server stores, seals and refuses is
  *     app/api/admin/sign-in-providers/route.db.test.ts;
  *   - who a provider's answer signs in, and everything that signs nobody
@@ -47,7 +47,7 @@ test('an operator offers GitHub sign-in, and the sign-in page then offers it', a
     await expect(signedOut).toHaveURL(/\/setup$/);
 
     // ── The operator registers GitHub and switches it on ──
-    await page.goto('/admin/settings/general');
+    await page.goto('/admin/sign-in');
     await hydrated(page);
     // A built app can hold a hidden copy of a page's pieces: look at the one shown.
     const row = page.getByRole('main').getByTestId('sign-in-provider-github');

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The organization's sign-in providers, on Settings › General: its own
+ * The organization's sign-in providers, on Organization › Sign-in: its own
  * first, which the page draws, then a row each for Microsoft, Google and
  * GitHub, holding the organization's registration with it and a switch, and
  * last a switch for passwords Renkei keeps itself. The rules are
@@ -86,7 +86,9 @@ export default function SignInProviders({
 
   return (
     <div>
-      <h3 className="mb-2 text-sm font-medium">Sign-in providers</h3>
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        Sign-in providers
+      </h2>
       <ul className="space-y-3">
         <li className={`${insetClass()} p-3`} data-testid="sign-in-provider-organization">
           {organization}

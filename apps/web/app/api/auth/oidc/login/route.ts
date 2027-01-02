@@ -7,7 +7,7 @@ import { safeReturnPath } from '@/lib/return-path';
 import { randomBytes, randomUUID } from 'crypto';
 import { computeS256 } from '@/lib/oauth-pkce';
 import { discoverOidc, entraEndpoints } from '@/lib/sign-in/discovery';
-import { offeredSignInProviders } from '@/lib/sign-in/registrations';
+import { offeredSignInProviders, passwordSignInOffered } from '@/lib/sign-in/registrations';
 import { leaveForProvider, ROUND_TRIP_MS } from '@/lib/sign-in/round-trip';
 import { signInPageUrl } from '@/lib/sign-in-url';
 import { checkInboundLimit } from '@/lib/inbound-rate-limit';
@@ -63,12 +63,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.redirect(new URL('/setup', base));
     }
 
-    // With more than one way in, the person picks on the sign-in page, whose
+    // With more than one way in (another provider, or a password), the person
+    // picks on the sign-in page, whose
     // first button comes back here saying so. A list that cannot be read is
     // no choice: the organization's own sign-in goes ahead.
     if (searchParams.get('choice') !== 'organization') {
-      const offered = await offeredSignInProviders();
-      if (offered.ok && offered.val.length > 0) {
+      const [offered, password] = await Promise.all([
+        offeredSignInProviders(),
+        passwordSignInOffered(),
+      ]);
+      if ((offered.ok && offered.val.length > 0) || password) {
         const originForPage = await getOrigin(request);
         const base = originForPage.ok ? originForPage.val : request.nextUrl.origin;
         const page = new URL(signInPageUrl(redirect || undefined), base);

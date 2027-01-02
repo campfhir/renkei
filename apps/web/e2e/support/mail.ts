@@ -1,6 +1,6 @@
 /**
  * The mail the app sends itself, in a spec: the organization's message
- * service set up as Settings › General sets it up, pointed at the
+ * service set up as Organization › Mail sets it up, pointed at the
  * stand-in (sandbox-stub.mjs), and what the stand-in was sent.
  */
 

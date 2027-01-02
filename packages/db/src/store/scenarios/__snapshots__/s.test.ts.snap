@@ -3888,6 +3888,84 @@ exports[`scenarios: s settings.set: inserts and replaces 1`] = `
 ]
 `;
 
+exports[`scenarios: s signInLogos.get: the picture of one theme, and null where there is none 1`] = `
+[
+  {
+    "contentType": "image/png",
+    "data": "bGlnaHQ=",
+    "theme": "light",
+    "updatedAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s signInLogos.list: light first, without the pictures 1`] = `
+[
+  {
+    "contentType": "image/png",
+    "theme": "light",
+    "updatedAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+  },
+  {
+    "contentType": "image/svg+xml",
+    "theme": "dark",
+    "updatedAt": {
+      "$date": "2026-02-01T00:00:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: s signInLogos.remove: a removed logo is gone, and removing it again says so 1`] = `
+[
+  true,
+  false,
+  [
+    {
+      "contentType": "image/png",
+      "theme": "light",
+      "updatedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s signInLogos.set: a new logo takes the place of the theme’s last 1`] = `
+[
+  {
+    "contentType": "image/webp",
+    "data": "bmV3",
+    "theme": "light",
+    "updatedAt": {
+      "$date": "2026-03-01T00:00:00.000Z",
+    },
+  },
+  [
+    {
+      "contentType": "image/webp",
+      "theme": "light",
+      "updatedAt": {
+        "$date": "2026-03-01T00:00:00.000Z",
+      },
+    },
+    {
+      "contentType": "image/svg+xml",
+      "theme": "dark",
+      "updatedAt": {
+        "$date": "2026-02-01T00:00:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
 exports[`scenarios: s signInProviders.get: one registration, and one that is not there 1`] = `
 [
   {

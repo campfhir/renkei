@@ -1,5 +1,5 @@
 /**
- * The organization's message service, as Settings › General sets it up:
+ * The organization's message service, as Organization › Mail sets it up:
  * where it is and who the app is to it. Operator-only.
  *
  *   GET → { settings: { url, clientId, from }, keySetUrl, keys: [{ kid, createdAt, signs }] }

@@ -1,18 +1,14 @@
 import { redirect } from 'next/navigation';
-import { buttonClass, cardClass, Notice } from '@renkei/ui';
-import SignInProviderIcon from '@/components/sign-in-provider-icon';
+import SignInCard from '@/components/sign-in-card';
 import SignInReady from '@/components/sign-in-ready';
 import { safeReturnPath } from '@/lib/return-path';
-import { PROVIDER_LABELS } from '@/lib/sign-in/providers';
+import { getSignInBranding } from '@/lib/sign-in/branding';
 import { signInProblem } from '@/lib/sign-in/problems';
 import { offeredSignInProviders, passwordSignInOffered } from '@/lib/sign-in/registrations';
 import { organizationSignInUrl, providerSignInUrl } from '@/lib/sign-in-url';
 import PasswordForm from './password-form';
 
 export const dynamic = 'force-dynamic';
-
-/** A button's mark and name, side by side. */
-const ROW = 'flex items-center justify-center gap-2';
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -42,37 +38,18 @@ export default async function SignInPage({
 
   return (
     <div className="flex min-h-screen items-start justify-center bg-gray-50 px-4 py-16 dark:bg-black">
-      <main className={`${cardClass()} w-full max-w-sm`}>
-        <h1 className="mb-4 text-xl font-semibold">Sign in to Renkei</h1>
-        {problem && (
-          <Notice tone="error" className="mb-4">
-            {problem}
-          </Notice>
-        )}
-        <div className="flex flex-col gap-2">
-          <a
-            className={`${buttonClass('primary', 'lg')} ${ROW}`}
-            href={organizationSignInUrl(returnTo, fresh)}
-          >
-            <SignInProviderIcon provider="organization" />
-            {PROVIDER_LABELS.organization}
-          </a>
-          {providers.map((provider) => (
-            <a
-              key={provider}
-              className={`${buttonClass('secondary', 'lg')} ${ROW}`}
-              href={providerSignInUrl(provider, returnTo)}
-            >
-              <SignInProviderIcon provider={provider} />
-              {PROVIDER_LABELS[provider]}
-            </a>
-          ))}
-        </div>
-        {password && (
-          <div className="mt-4 border-t border-gray-200 pt-4 dark:border-gray-800">
-            <PasswordForm redirect={returnTo} />
-          </div>
-        )}
+      <main className="w-full max-w-sm">
+        <SignInCard
+          branding={await getSignInBranding()}
+          organizationHref={organizationSignInUrl(returnTo, fresh)}
+          providers={providers.map((provider) => ({
+            provider,
+            href: providerSignInUrl(provider, returnTo),
+          }))}
+          problem={problem}
+        >
+          {password ? <PasswordForm redirect={returnTo} /> : null}
+        </SignInCard>
       </main>
       <SignInReady />
     </div>

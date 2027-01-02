@@ -1909,6 +1909,13 @@ export interface MessageSigningKeys {
   signs_from: Timestamp;
 }
 
+export interface SignInLogos {
+  content_type: string;
+  data: string;
+  theme: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface PasswordResets {
   created_by: string;
   expires_at: Timestamp;
@@ -2805,6 +2812,7 @@ export interface DB {
   recovery_codes: RecoveryCodes;
   email_checks: EmailChecks;
   message_signing_keys: MessageSigningKeys;
+  sign_in_logos: SignInLogos;
   password_resets: PasswordResets;
   sign_in_attempts: SignInAttempts;
   totp_secrets: TotpSecrets;

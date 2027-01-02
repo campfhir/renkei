@@ -1773,7 +1773,7 @@ a client of (`apps/web/lib/message-service`). With none set up the app
 sends no mail: an administrator marks an email verified on Organization ›
 Access, and whoever makes an invite copies its link.
 
-It is set up on Settings › General › Mail, and nothing of it is in the
+It is set up on Organization › Mail, and nothing of it is in the
 environment:
 
 1. Copy the **Key set URL** shown there (`<your address>/api/auth/jwks`)

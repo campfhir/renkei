@@ -228,7 +228,6 @@ function settingsPageOf(heading: string): string {
 /** The organization's settings sections, by the heading each one carries. */
 const ORGANIZATION_SETTINGS: { title: string; keywords: string }[] = [
   { title: 'Organization', keywords: 'name organization display name branding' },
-  { title: 'Identity', keywords: 'identity sso login oidc claims roles operators' },
   { title: 'Safety', keywords: 'safety guardrails block filter policy' },
   { title: 'Bots', keywords: 'bots automation tasks runs limits' },
   { title: 'Notifications', keywords: 'notifications alerts email' },

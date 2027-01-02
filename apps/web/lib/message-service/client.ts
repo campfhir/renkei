@@ -11,7 +11,7 @@
  * it ends; a 401 on a send fetches a new one and tries once more. The
  * service answers 202: accepted, not delivered.
  *
- * Configured on Settings › General (settings.ts); with nothing set there
+ * Configured on Organization › Mail (settings.ts); with nothing set there
  * is no service, and the app sends no mail of its own.
  */
 

@@ -46,6 +46,29 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2027-01-02',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'The sign-in page shows when a password is the only other way in',
+        detail:
+          "With password sign-in switched on and no other provider, a signed-out visitor was sent straight to the organization's sign-in. They now get the sign-in page, with both.",
+      },
+      {
+        kind: 'changed',
+        title: 'Sign-in and Mail moved to People and records',
+        detail:
+          'How people sign in and the mail setup are now their own pages under Organization › People and records, no longer part of Settings › General.',
+      },
+      {
+        kind: 'added',
+        title: 'Your logo and your words on the sign-in page',
+        detail:
+          "An administrator can upload a logo for light pages and one for dark pages, and choose what the organization's sign-in button says, on Organization › Sign-in. A preview beside the form shows the sign-in page as people will see it.",
+      },
+    ],
+  },
+  {
     date: '2027-01-01',
     entries: [
       {

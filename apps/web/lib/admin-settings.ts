@@ -53,9 +53,9 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
     id: 'general',
     label: 'General',
     icon: 'building',
-    blurb: 'The organization’s name, sign-in, mail, roles and code themes',
+    blurb: 'The organization’s name, its app themes and code themes',
     parts: ['Organization', 'AD Manager'],
-    also: ['Identity', 'Mail', 'Code themes'],
+    also: ['Code themes'],
   },
   {
     id: 'safety',

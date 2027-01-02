@@ -383,9 +383,9 @@ export const ORGANIZATION_TOURS: CoachMarkTour[] = [
       },
       {
         id: 'identity',
-        title: 'Identity',
-        target: 'admin-settings-identity',
-        path: '/admin/settings/general',
+        title: 'Sign-in',
+        target: 'admin-sign-in-providers',
+        path: '/admin/sign-in',
         placement: 'auto',
         body: 'How people sign in, and which claims carry their role and groups — the groups that connector audiences and share grants refer to.',
       },

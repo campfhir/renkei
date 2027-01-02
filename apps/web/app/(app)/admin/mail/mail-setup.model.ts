@@ -1,5 +1,5 @@
 /**
- * The mail setup on Settings › General: where the organization's message
+ * The mail setup on Organization › Mail: where the organization's message
  * service is and who the app is to it, the keys the app signs with, and
  * a test message. Save is for what was typed; a key and a test act at
  * once. A test goes by what is saved, so it waits for a change to be

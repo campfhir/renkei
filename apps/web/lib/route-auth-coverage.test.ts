@@ -150,6 +150,9 @@ const PUBLIC: Record<string, string> = {
     "posts with the SETUP_SECRET from the app's environment (lib/setup-secret.ts), " +
     'and the page redirects home once a provider exists',
   'api/auth/oidc/login/route.ts': 'starts the OIDC redirect — the thing that creates sessions',
+  'api/auth/branding/logo/[theme]/route.ts':
+    'the organization’s logo on the sign-in page, drawn before anyone has signed in; a ' +
+    'picture and nothing else, answered sandboxed so an uploaded SVG cannot run',
   'api/auth/sign-in/[provider]/route.ts':
     'starts the redirect to a provider the organization offers beside its own; throttled like ' +
     'the OIDC start',

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The mail the app sends itself, on Settings › General: the
+ * The mail the app sends itself, on Organization › Mail: the
  * organization's message service, the keys the app signs with, and a
  * test message. The rules are mail-setup.model.ts's.
  */
@@ -75,12 +75,12 @@ export default function MailSetup({ initial, me }: { initial: Setup; me: string 
   }
 
   return (
-    <section className={`${cardClass()} mt-4 text-sm`} aria-labelledby="settings-mail">
+    <section className={`${cardClass()} text-sm`} aria-labelledby="mail-service">
       <h2
-        id="settings-mail"
+        id="mail-service"
         className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500"
       >
-        Mail
+        Message service
       </h2>
       <form
         className="space-y-3"
