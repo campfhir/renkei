@@ -481,7 +481,8 @@ test('an operator removes a departed person’s key from the Access page, never 
   await expect(page.getByTestId(`shred-key-${person.subject}`)).toHaveCount(0);
   await page.goto(`/admin/access/${encodeURIComponent(leaver.subject)}`);
   await hydrated(page);
-  const button = page.getByTestId(`shred-key-${leaver.subject}`);
+  // A built page can hold a hidden copy while it streams in: the one shown.
+  const button = page.getByTestId(`shred-key-${leaver.subject}`).filter({ visible: true });
   await expect(button).toBeVisible();
   await shot(page, testInfo, 'keys-admin-01-access');
 
