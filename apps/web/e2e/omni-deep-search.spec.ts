@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { askAndWait, createChat } from './support/code-host';
+import { registerMicrosoft } from './support/connectors';
 
 // The stub model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -44,6 +45,10 @@ test('a connector is found by a product inside it and opens its card or the cata
   person: _person,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-light', 'A desktop check.');
+  // Microsoft 365 is on offer whatever ran on this server before: a server
+  // where only another connector is registered offers neither its card nor
+  // a list to search.
+  await registerMicrosoft(page.request);
   await page.goto('/agents');
   const results = await search(page, 'sharepoint');
   const option = results.getByRole('option', { name: /Microsoft 365/ });
